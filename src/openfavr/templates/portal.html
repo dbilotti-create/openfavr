@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenFAVR Self-Service Portal — FAVR Workspace</title>
+  <style>
+    :root { --bg:#0b101b; --side:#0e1525; --card:#121a2b; --border:#23304c; --text:#e6edf7; --muted:#93a4c3; --accent:#38bdf8; --ok:#22c55e; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--bg); color:var(--text); }
+    header { background:var(--side); border-bottom:1px solid var(--border); padding:14px 22px; display:flex; justify-content:space-between; align-items:center; }
+    .shell { display:grid; grid-template-columns:230px 1fr; min-height:calc(100vh - 58px); }
+    aside { background:var(--side); border-right:1px solid var(--border); padding:16px; display:flex; flex-direction:column; gap:8px; }
+    aside a, aside button.nav-btn { display:block; width:100%; text-align:left; background:transparent; color:var(--text); border:1px solid transparent; border-radius:8px; padding:9px 11px; text-decoration:none; font-size:.88rem; cursor:pointer; }
+    aside a:hover, aside button.nav-btn:hover { background:#162238; border-color:var(--border); }
+    main { padding:22px; display:grid; gap:18px; align-content:start; }
+    .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(350px,1fr)); gap:16px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; }
+    h1 { margin:0; font-size:1.15rem; }
+    h2 { margin:0 0 10px; font-size:.98rem; color:var(--accent); }
+    label { display:block; font-size:.82rem; color:var(--muted); margin:8px 0 4px; }
+    input, textarea, select { width:100%; background:#0b101b; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px; }
+    button { margin-top:10px; background:var(--accent); color:#06121f; border:0; border-radius:8px; padding:9px 13px; font-weight:600; cursor:pointer; }
+    button.secondary { background:transparent; color:var(--text); border:1px solid var(--border); }
+    table { width:100%; border-collapse:collapse; font-size:.83rem; }
+    th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--border); }
+    th { color:var(--muted); }
+    .mono { font-family:ui-monospace,Consolas,monospace; font-size:.8rem; color:var(--muted); white-space:pre-wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>OpenFAVR Self-Service Portal</h1>
+      <div class="mono" id="principalBadge">Checking session...</div>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center;">
+      <a href="/login" style="color:#38bdf8;text-decoration:none;">Sign In</a>
+      <button id="btnSignOut" class="secondary" style="margin-top:0;">Sign Out</button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside>
+      <a href="#secDrivers">Drivers &amp; Dossiers</a>
+      <a href="#secOnboard">Driver §6.06 &amp; Mileage</a>
+      <a href="#secWizard">5-Step Close Wizard</a>
+      <a href="#secTeam">Team &amp; Access</a>
+      <a href="#secAudit">Auditor &amp; Exports</a>
+      <hr style="border-color:var(--border);width:100%;" />
+      <a href="/xray" style="color:#22c55e;font-weight:700;">CFO X-Ray Audit</a>
+      <a href="/">Program Designer</a>
+    </aside>
+
+    <main>
+      <div class="card" id="secDrivers">
+        <h2>1. Drivers &amp; Compliance Dossiers</h2>
+        <button id="btnLoadDrivers">Load Fleet Drivers</button>
+        <div style="overflow-x:auto;margin-top:10px;">
+          <table>
+            <thead>
+              <tr><th>Employee</th><th>Territory</th><th>Fixed/Mo</th><th>Var/Mi</th><th>Insurance Granularity</th><th>YTD Mi</th><th>Dossier</th></tr>
+            </thead>
+            <tbody id="driversBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2" id="secOnboard">
+        <div class="card">
+          <h2>2. Driver §6.06 Onboarding &amp; E-Sign</h2>
+          <label for="dEmpId">Employee ID</label><input id="dEmpId" value="EMP001" />
+          <label for="dVin">17-Char VIN (ISO-3779 check-digit verified)</label><input id="dVin" placeholder="1FA6P8CF..." />
+          <label for="dCost">Purchase / Cap Cost ($)</label><input id="dCost" value="32000.00" />
+          <label for="dOdo">Odometer Reading</label><input id="dOdo" value="14200" />
+          <label for="dPdfFile">Insurance Declarations Page PDF</label><input type="file" id="dPdfFile" accept=".pdf" />
+          <label for="dSigner">Electronic Signature Name</label><input id="dSigner" placeholder="Driver Full Name" />
+          <button id="btnOnboard">Parse Dec Page &amp; E-Sign §6.06</button>
+          <div id="onboardOut" class="mono"></div>
+        </div>
+
+        <div class="card">
+          <h2>3. Driver §274(d) Mileage &amp; Single-Trip Logger</h2>
+          <label for="mCsvFile">Upload MileIQ / Stride / OpenFAVR CSV</label>
+          <input type="file" id="mCsvFile" accept=".csv" />
+          <label for="mCsv">Or Paste CSV Rows</label>
+          <textarea id="mCsv" rows="3">trip_id,employee_id,trip_date,submitted_date,origin,destination,business_purpose,miles,classification</textarea>
+          <button id="btnUploadMiles">Validate &amp; Save Trips</button>
+          <div id="milesOut" class="mono"></div>
+          <hr style="border-color:var(--border);margin:12px 0;" />
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <input id="tMiles" value="42.5" placeholder="Miles" />
+            <input id="tOrigin" value="Office" placeholder="Origin" />
+            <input id="tDest" value="Client HQ" placeholder="Destination" />
+          </div>
+          <button id="btnLogTrip">Submit Single Business Trip</button>
+          <div id="claimOut" class="mono"></div>
+        </div>
+      </div>
+
+      <div class="card" id="secWizard">
+        <h2>4. Guided 5-Step Monthly Close Wizard &amp; Zero-Login Driver Links</h2>
+        <div class="grid-2">
+          <div>
+            <label for="closePeriod">Step 1-4 Target Period (YYYY-MM)</label>
+            <input id="closePeriod" value="2026-01" />
+            <button id="btnClosePreview">Step 1-3: Preview Clocks, Queue &amp; §2802 Auto-Heal</button>
+            <button id="btnCloseMonth">Step 4-5: Seal Month &amp; Generate Payroll Exports</button>
+            <button id="btnLoadQueue" class="secondary">Inspect Review Queue</button>
+          </div>
+          <div>
+            <label for="actEmpId">Zero-Login Driver Link / Email-In Alias (Employee ID)</label>
+            <input id="actEmpId" value="EMP001" />
+            <button id="btnIssueAction">Issue Zero-Login Action Link &amp; Email-In Alias</button>
+            <button id="btnSweepClocks" class="secondary">Run 30/60-Day Compliance Clock Sweep</button>
+          </div>
+        </div>
+        <div id="adminOut" class="mono" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card" id="secTeam">
+          <h2>5. Team &amp; Role Management</h2>
+          <label for="uEmail">Invite User Email</label><input id="uEmail" placeholder="payroll@company.com" />
+          <label for="uRole">Role</label>
+          <select id="uRole">
+            <option value="payroll">payroll</option>
+            <option value="auditor">auditor (read-only CPA)</option>
+            <option value="admin">admin</option>
+            <option value="driver">driver</option>
+          </select>
+          <label for="uEmpId">Employee ID (required for driver role)</label><input id="uEmpId" placeholder="EMP001" />
+          <button id="btnInviteUser">Invite Team Member</button>
+          <button id="btnListUsers" class="secondary">Refresh Team List</button>
+          <div id="teamOut" class="mono"></div>
+        </div>
+
+        <div class="card" id="secAudit">
+          <h2>6. External Auditor Binder &amp; Downloadable Exports</h2>
+          <label for="auditYear">Tax Year</label><input id="auditYear" value="2026" />
+          <button id="btnAuditBundle">Verify Hash Chain &amp; Load Auditor Bundle</button>
+          <button id="btnListExports" class="secondary">List Downloadable CSV &amp; PDF Exports</button>
+          <div id="auditOut" class="mono"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (async function checkMe() {
+      const resp = await fetch("/api/portal/auth/me");
+      if (!resp.ok) {
+        document.getElementById("principalBadge").textContent = "Not signed in — visit /setup or /login";
+        return;
+      }
+      const data = await resp.json();
+      document.getElementById("principalBadge").textContent =
+        `Signed in: ${data.principal.email} (${data.principal.role})`;
+    })();
+    document.getElementById("btnSignOut").addEventListener("click", async () => {
+      await fetch("/api/portal/auth/cookie-logout", { method: "POST" });
+      window.location.href = "/login";
+    });
+    document.getElementById("btnLoadDrivers").addEventListener("click", async () => {
+      const data = await fetch("/api/portal/drivers").then(r => r.json());
+      const body = document.getElementById("driversBody");
+      body.innerHTML = "";
+      for (const d of (data.drivers || [])) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${d.employee_id} — ${d.name}</td><td>${d.residence.city}, ${d.residence.state} ${d.residence.zip_code}</td>
+          <td>$${d.monthly_fixed_payment}</td><td>$${d.variable_rate_per_mile}</td>
+          <td><span class="mono">${d.insurance_granularity}</span></td><td>${d.ytd_miles}</td>
+          <td><a style="color:#38bdf8;" href="/portal/drivers/${encodeURIComponent(d.employee_id)}">Open Dossier →</a></td>`;
+        body.appendChild(tr);
+      }
+    });
+    document.getElementById("btnClosePreview").addEventListener("click", async () => {
+      const res = await fetch("/api/portal/admin/close-preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ program_id: "MAIN", period_ym: document.getElementById("closePeriod").value.trim() }),
+      }).then(r => r.json());
+      document.getElementById("adminOut").textContent = JSON.stringify(res, null, 2);
+    });
+    document.getElementById("btnCloseMonth").addEventListener("click", async () => {
+      const res = await fetch("/api/portal/admin/close-month", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ program_id: "MAIN", period_ym: document.getElementById("closePeriod").value.trim() }),
+      }).then(r => r.json());
+      document.getElementById("adminOut").textContent = JSON.stringify(res, null, 2);
+    });
+    document.getElementById("btnSweepClocks").addEventListener("click", async () => {
+      const res = await fetch("/api/portal/clocks?program_id=MAIN&as_of_date=2026-07-15").then(r => r.json());
+      document.getElementById("adminOut").textContent = JSON.stringify(res, null, 2);
+    });
+    document.getElementById("btnIssueAction").addEventListener("click", async () => {
+      const res = await fetch("/api/portal/admin/action-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          employee_id: document.getElementById("actEmpId").value.trim(),
+          action_type: "email_in_mileage",
+          program_id: "MAIN",
+          base_url: window.location.origin,
+        }),
+      }).then(r => r.json());
+      document.getElementById("adminOut").textContent = JSON.stringify(res, null, 2);
+    });
+    document.getElementById("btnLoadQueue").addEventListener("click", async () => {
+      const res = await fetch("/api/portal/admin/review-queue").then(r => r.json());
+      document.getElementById("adminOut").textContent = JSON.stringify(res, null, 2);
+    });
+    document.getElementById("btnInviteUser").addEventListener("click", async () => {
+      const res = await fetch("/api/portal/admin/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: document.getElementById("uEmail").value.trim(),
+          role: document.getElementById("uRole").value,
+          employee_id: document.getElementById("uEmpId").value.trim() || null,
+          base_url: window.location.origin,
+        }),
+      }).then(r => r.json());
+      document.getElementById("teamOut").textContent = JSON.stringify(res, null, 2);
+    });
+    document.getElementById("btnListUsers").addEventListener("click", async () => {
+      const res = await fetch("/api/portal/admin/users").then(r => r.json());
+      document.getElementById("teamOut").textContent = JSON.stringify(res, null, 2);
+    });
+    document.getElementById("btnListExports").addEventListener("click", async () => {
+      const res = await fetch("/api/portal/exports").then(r => r.json());
+      document.getElementById("auditOut").textContent = JSON.stringify(res, null, 2);
+    });
+    document.getElementById("btnAuditBundle").addEventListener("click", async () => {
+      const yr = document.getElementById("auditYear").value.trim();
+      const res = await fetch(`/api/portal/auditor/bundle?program_id=MAIN&tax_year=${yr}`).then(r => r.json());
+      document.getElementById("auditOut").textContent = JSON.stringify(res, null, 2);
+    });
+    document.getElementById("mCsvFile").addEventListener("change", (ev) => {
+      const f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { document.getElementById("mCsv").value = String(r.result || ""); };
+      r.readAsText(f);
+    });
+    document.getElementById("btnUploadMiles").addEventListener("click", async () => {
+      const res = await fetch("/api/portal/driver/mileage-csv", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          program_id: "MAIN",
+          employee_id: document.getElementById("dEmpId").value.trim(),
+          csv_text: document.getElementById("mCsv").value,
+        }),
+      }).then(r => r.json());
+      document.getElementById("milesOut").textContent = JSON.stringify(res, null, 2);
+    });
+    document.getElementById("btnLogTrip").addEventListener("click", async () => {
+      const today = new Date().toISOString().slice(0, 10);
+      const res = await fetch("/api/portal/driver/trip", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          program_id: "MAIN",
+          employee_id: document.getElementById("dEmpId").value.trim(),
+          trip_date: today,
+          origin: document.getElementById("tOrigin").value.trim(),
+          destination: document.getElementById("tDest").value.trim(),
+          business_purpose: "Customer field visit",
+          miles: document.getElementById("tMiles").value.trim(),
+        }),
+      }).then(r => r.json());
+      document.getElementById("claimOut").textContent = JSON.stringify(res, null, 2);
+    });
+    document.getElementById("btnOnboard").addEventListener("click", async () => {
+      const fIn = document.getElementById("dPdfFile");
+      if (!fIn.files || !fIn.files[0]) {
+        document.getElementById("onboardOut").textContent = "Select an insurance declarations PDF first.";
+        return;
+      }
+      const arrBuf = await fIn.files[0].arrayBuffer();
+      const bytes = new Uint8Array(arrBuf);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      const b64 = btoa(bin);
+      const res = await fetch("/api/portal/driver/section-606", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          program_id: "MAIN",
+          employee_id: document.getElementById("dEmpId").value.trim(),
+          vin: document.getElementById("dVin").value.trim(),
+          make: "Toyota",
+          model: "RAV4",
+          model_year: 2026,
+          purchase_or_cap_cost: document.getElementById("dCost").value.trim(),
+          odometer_reading: Number(document.getElementById("dOdo").value.trim() || "0"),
+          dec_page_pdf_b64: b64,
+          signer_name: document.getElementById("dSigner").value.trim() || "Driver E-Sign",
+        }),
+      }).then(r => r.json());
+      document.getElementById("onboardOut").textContent = JSON.stringify(res, null, 2);
+    });
+  </script>
+</body>
+</html>

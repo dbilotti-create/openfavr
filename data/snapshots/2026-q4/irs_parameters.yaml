@@ -1,0 +1,47 @@
+schema_version: "1.0"
+snapshot_id: "2026-q4"
+source: "IRS Rev. Proc. 2019-46, IRS Notice 2025-05, IRS Notice 2026-10, IRS Announcement 2026-11"
+
+statutory_rules:
+  min_employees: 5
+  min_annual_business_miles: 5000
+  min_program_mileage_pct: "0.80"
+  min_employee_vehicle_cost_pct: "0.90"
+  max_business_use_pct: "0.75"
+  min_retention_years: 2
+  declaration_deadline_days: 30
+  substantiation_safe_harbor_days: 60
+  excess_return_safe_harbor_days: 120
+  valid_payment_cadences:
+    - weekly
+    - biweekly
+    - semi_monthly
+    - monthly
+    - quarterly
+
+safe_harbor_residual_pct:
+  2: "0.70"
+  3: "0.60"
+  4: "0.50"
+
+tax_years:
+  2025:
+    max_standard_auto_cost: "61200.00"
+    max_standard_auto_citation: "IRS Notice 2025-05"
+    standard_mileage_periods:
+      - start: "2025-01-01"
+        end: "2025-12-31"
+        rate: "0.700"
+        citation: "IRS Notice 2025-05"
+  2026:
+    max_standard_auto_cost: "61700.00"
+    max_standard_auto_citation: "IRS Notice 2026-10"
+    standard_mileage_periods:
+      - start: "2026-01-01"
+        end: "2026-06-30"
+        rate: "0.725"
+        citation: "IRS Notice 2026-10"
+      - start: "2026-07-01"
+        end: "2026-12-31"
+        rate: "0.760"
+        citation: "IRS Announcement 2026-11"

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenFAVR Employee Dossier</title>
+  <style>
+    :root { --bg:#0b101b; --card:#121a2b; --border:#23304c; --text:#e6edf7; --muted:#93a4c3; --accent:#38bdf8; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--bg); color:var(--text); }
+    header { background:#0e1525; border-bottom:1px solid var(--border); padding:14px 24px; display:flex; justify-content:space-between; align-items:center; }
+    main { max-width:1240px; margin:0 auto; padding:22px; display:grid; gap:18px; }
+    .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(360px,1fr)); gap:16px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; }
+    h1 { margin:0; font-size:1.15rem; }
+    h2 { margin:0 0 10px; font-size:.98rem; color:var(--accent); }
+    .mono { font-family:ui-monospace,Consolas,monospace; font-size:.8rem; color:var(--muted); white-space:pre-wrap; }
+    iframe { width:100%; height:440px; border:1px solid var(--border); border-radius:8px; background:#fff; }
+  </style>
+</head>
+<body>
+  <header>
+    <div><h1>Employee Compliance Dossier: <span id="hdrEmp">{{ employee_id }}</span></h1></div>
+    <a href="/portal" style="color:#38bdf8;text-decoration:none;">← Back to Portal Workspace</a>
+  </header>
+  <main>
+    <div class="grid-2">
+      <div class="card">
+        <h2>Profile &amp; Localized Rate Card</h2>
+        <div id="rateBox" class="mono">Loading dossier...</div>
+      </div>
+      <div class="card">
+        <h2>§6.06 Declarations, Mileage &amp; §6.07 Statements</h2>
+        <div id="declBox" class="mono">Loading...</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Encrypted Declarations Page Inline Viewer (Signed Expiring URL)</h2>
+      <div id="docLinks" class="mono" style="margin-bottom:10px;"></div>
+      <iframe id="pdfFrame" title="Declarations PDF Preview"></iframe>
+    </div>
+  </main>
+  <script>
+    const empId = {{ employee_id | tojson }};
+    (async function loadDossier() {
+      const resp = await fetch(`/api/portal/drivers/${encodeURIComponent(empId)}/dossier`);
+      if (!resp.ok) {
+        document.getElementById("rateBox").textContent = "Sign in at /login to view this dossier.";
+        return;
+      }
+      const d = await resp.json();
+      document.getElementById("hdrEmp").textContent = `${d.employee.employee_id} — ${d.employee.name}`;
+      document.getElementById("rateBox").textContent = JSON.stringify({
+        employee: d.employee,
+        monthly_fixed: d.rate_card.breakdown.monthly_fixed_payment,
+        variable_per_mile: d.rate_card.breakdown.variable_rate_per_mile,
+        insurance_granularity: d.rate_card.breakdown.insurance_granularity,
+        serff_citations: d.rate_card.breakdown.insurance_serff_citations,
+      }, null, 2);
+      document.getElementById("declBox").textContent = JSON.stringify({
+        ytd_business_miles: d.ytd_business_miles,
+        declarations: d.declarations,
+        artifacts: d.artifacts,
+        claims: d.shortfall_claims,
+      }, null, 2);
+      if (d.documents && d.documents.length > 0 && d.documents[0].preview_url) {
+        document.getElementById("pdfFrame").src = d.documents[0].preview_url;
+        document.getElementById("docLinks").innerHTML = d.documents.map(doc =>
+          `<a style="color:#38bdf8;margin-right:14px;" href="${doc.download_url}">Download ${doc.doc_id} (SHA-256 ${doc.sha256.slice(0,12)})</a>`
+        ).join("");
+      } else {
+        document.getElementById("docLinks").textContent = "No insurance declarations PDF uploaded yet.";
+      }
+    })();
+  </script>
+</body>
+</html>

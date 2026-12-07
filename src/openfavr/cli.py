@@ -1,0 +1,659 @@
+"""Click CLI for OpenFAVR."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import click
+
+from .audit_pack import build_audit_pack
+from .calculator import calculate_fleet_rates
+from .comparator import compare_programs
+from .compliance import evaluate_program_compliance, reconcile_annual_payroll
+from .data_loader import DEFAULT_SNAPSHOT_DIR, SnapshotStore
+from .io_helpers import load_declarations_json, load_program_config, load_roster_csv
+from .judges import run_audit_replay_judge, run_benchmark_judge, run_statutory_fuzzer_judge
+from .mileage_validator import audit_mileage_logs, parse_mileage_csv
+from .openratebook.judges import run_openratebook_judges
+from .openratebook.serff_compiler import compile_filing_from_pdf, parse_cdi_survey_csv
+from .openratebook.store import OpenRatebookStore
+from .state_indemnification import simulate_state_indemnification
+
+
+@click.group()
+def main() -> None:
+    """OpenFAVR: Open-source FAVR program creator, auditor, and compliance engine."""
+
+
+@main.command("init-demo")
+@click.option("--out", default="demo_fleet", show_default=True, help="Destination directory for sample fleet files.")
+def init_demo(out: str) -> None:
+    """Copy the 10-driver multi-state demo fleet into a directory."""
+    src_dir = Path(__file__).resolve().parents[2] / "examples" / "demo_fleet"
+    dst = Path(out)
+    dst.mkdir(parents=True, exist_ok=True)
+    for item in src_dir.iterdir():
+        if item.is_file():
+            shutil.copy2(item, dst / item.name)
+    click.echo(f"Initialized demo fleet in {dst.resolve()}")
+
+
+@main.command("build")
+@click.option("--config", required=True, type=click.Path(exists=True), help="Path to program.yaml")
+@click.option("--roster", required=True, type=click.Path(exists=True), help="Path to roster.csv")
+@click.option("--declarations", required=True, type=click.Path(exists=True), help="Path to declarations.json")
+@click.option("--logs", required=True, type=click.Path(exists=True), help="Path to mileage_logs.csv")
+@click.option("--out", default="build/audit_pack", show_default=True, help="Output directory for audit pack")
+@click.option("--snapshot", default=str(DEFAULT_SNAPSHOT_DIR), show_default=False, help="Snapshot directory")
+@click.option("--ratebook-db", default=None, required=False, type=click.Path(exists=True), help="Optional OpenRatebook SQLite DB for ZIP insurance")
+def build_cmd(config: str, roster: str, declarations: str, logs: str, out: str, snapshot: str, ratebook_db: str | None) -> None:
+    """Build rates, validate compliance, simulate §2802 risk, and seal an audit pack."""
+    store = SnapshotStore(snapshot, ratebook_db=ratebook_db)
+    program = load_program_config(config)
+    employees = load_roster_csv(roster)
+    decls = load_declarations_json(declarations)
+    trips = parse_mileage_csv(logs)
+
+    res = build_audit_pack(program, employees, decls, trips, store, out, deterministic=True)
+    click.echo(f"Built OpenFAVR audit pack in {res.output_dir} ({len(res.files)} files) in {res.elapsed_seconds}s")
+    click.echo(f"Snapshot {res.snapshot_id} SHA-256: {res.snapshot_manifest_sha256}")
+
+
+@main.command("validate-logs")
+@click.option("--logs", required=True, type=click.Path(exists=True), help="Path to mileage_logs.csv")
+@click.option("--roster", required=True, type=click.Path(exists=True), help="Path to roster.csv")
+@click.option("--config", required=True, type=click.Path(exists=True), help="Path to program.yaml")
+@click.option("--declarations", required=False, type=click.Path(exists=True), help="Optional declarations.json")
+def validate_logs_cmd(logs: str, roster: str, config: str, declarations: str | None) -> None:
+    """Audit mileage logs against IRC §274(d), Treas. Reg. §1.62-2 (60-day rule), and odometer deltas."""
+    program = load_program_config(config)
+    employees = load_roster_csv(roster)
+    decls = load_declarations_json(declarations) if declarations else []
+    trips = parse_mileage_csv(logs)
+
+    audit = audit_mileage_logs(trips, employees, decls, program)
+    click.echo(f"Valid trips: {len(audit.valid_trips)} | Rejected trips: {len(audit.rejected_trips)} | Issues: {len(audit.issues)}")
+    for issue in audit.issues:
+        click.echo(f"  [{issue.severity}] {issue.employee_id} {issue.trip_id} ({issue.rule_id}): {issue.message}")
+
+
+@main.command("compare")
+@click.option("--config", required=True, type=click.Path(exists=True), help="Path to program.yaml")
+@click.option("--roster", required=True, type=click.Path(exists=True), help="Path to roster.csv")
+@click.option("--saas-monthly", default="40.00", show_default=True, help="Commercial SaaS fee per driver/month")
+@click.option("--flat-monthly", default="600.00", show_default=True, help="Taxable flat car allowance per month")
+def compare_cmd(config: str, roster: str, saas_monthly: str, flat_monthly: str) -> None:
+    """Compare OpenFAVR vs Commercial FAVR SaaS vs IRS Standard Mileage vs Flat Allowance."""
+    from decimal import Decimal
+
+    store = SnapshotStore(DEFAULT_SNAPSHOT_DIR)
+    program = load_program_config(config)
+    employees = load_roster_csv(roster)
+    rates = calculate_fleet_rates(program, employees, store)
+    indem = simulate_state_indemnification(program, employees, rates, store)
+    comp = compare_programs(
+        program,
+        employees,
+        rates,
+        [],
+        indem,
+        store,
+        commercial_saas_monthly_per_driver=Decimal(saas_monthly),
+        flat_allowance_monthly=Decimal(flat_monthly),
+    )
+    click.echo(f"CFO Program Comparison ({comp.employee_count} drivers, {comp.total_projected_business_miles:,} projected business mi)")
+    for alt in comp.alternatives:
+        click.echo(
+            f"  - {alt.name}: Employer Total ${alt.total_employer_cost:,.2f} "
+            f"(FICA ${alt.annual_employer_fica:,.2f}, SaaS ${alt.annual_saas_fee:,.2f}, Reserve ${alt.annual_true_up_reserve:,.2f})"
+        )
+    click.echo(f"Savings vs Flat Allowance: ${comp.savings_vs_flat_allowance:,.2f}/yr")
+    click.echo(f"Savings vs Commercial SaaS: ${comp.savings_vs_commercial_saas:,.2f}/yr")
+
+
+@main.command("judge")
+@click.option("--trials", default=10000, show_default=True, help="Number of fuzzed rosters for Statutory Judge")
+def judge_cmd(trials: int) -> None:
+    """Run all three independent outside judges (Statutory Fuzzer, AAA Benchmark, Audit Replay)."""
+    store = SnapshotStore(DEFAULT_SNAPSHOT_DIR)
+    j1 = run_statutory_fuzzer_judge(store, trials=trials)
+    j2 = run_benchmark_judge(store)
+    j3 = run_audit_replay_judge(store)
+
+    scorecard = {
+        "judge_1_statutory_fuzzer": j1,
+        "judge_2_aaa_benchmark": j2,
+        "judge_3_audit_replay": j3,
+        "all_passed": j1["passed"] and j2["passed"] and j3["passed"],
+    }
+    click.echo(json.dumps(scorecard, indent=2))
+    if not scorecard["all_passed"]:
+        raise SystemExit(1)
+
+
+@main.command("serve")
+@click.option("--host", default="127.0.0.1", show_default=True)
+@click.option("--port", default=8000, show_default=True, type=int)
+def serve_cmd(host: str, port: int) -> None:
+    """Launch the local OpenFAVR Web UI."""
+    import uvicorn
+    from .web import app
+
+    uvicorn.run(app, host=host, port=port)
+
+
+@main.group("ratebook")
+def ratebook_group() -> None:
+    """OpenRatebook: SERFF PDF & State DOI ZIP-level auto insurance tools."""
+
+
+@ratebook_group.command("ingest-pdf")
+@click.option("--pdf", required=True, type=click.Path(exists=True), help="Path to SERFF rate manual PDF")
+@click.option("--db", default="build/openratebook.sqlite", show_default=True, help="SQLite store path")
+def ratebook_ingest_pdf(pdf: str, db: str) -> None:
+    """Parse a SERFF rate-manual PDF via PyMuPDF and load it into OpenRatebook SQLite."""
+    filing = compile_filing_from_pdf(pdf, source_type="serff_pdf")
+    qstore = OpenRatebookStore(db)
+    inserted = qstore.upsert_compiled_filing(filing)
+    click.echo(f"Ingested {filing.carrier} ({filing.serff_tracking_number}): {inserted} ZIP-class rates into {db}")
+
+
+@ratebook_group.command("ingest-cdi-csv")
+@click.option("--csv", "csv_path", required=True, type=click.Path(exists=True), help="Path to CA CDI survey CSV")
+@click.option("--state", default="CA", show_default=True)
+@click.option("--db", default="build/openratebook.sqlite", show_default=True, help="SQLite store path")
+def ratebook_ingest_cdi_csv(csv_path: str, state: str, db: str) -> None:
+    """Ingest a State DOI / CA CDI survey CSV into OpenRatebook SQLite."""
+    from .data_loader import sha256_file
+
+    p = Path(csv_path)
+    rows = parse_cdi_survey_csv(p)
+    qstore = OpenRatebookStore(db)
+    count = qstore.upsert_cdi_survey_rows(rows, state=state, source_sha256=sha256_file(p))
+    click.echo(f"Ingested {count} CDI survey rows for {state} into {db}")
+
+
+@ratebook_group.command("lookup")
+@click.option("--zip", "zip_code", required=True, help="5-digit ZIP code")
+@click.option("--state", default="CA", show_default=True)
+@click.option("--vehicle-class", default="compact_suv", show_default=True)
+@click.option("--db", default="build/openratebook.sqlite", show_default=True)
+def ratebook_lookup(zip_code: str, state: str, vehicle_class: str, db: str) -> None:
+    """Look up market-share-weighted ZIP insurance rate and SERFF provenance."""
+    qstore = OpenRatebookStore(db)
+    res = qstore.lookup_zip(state, zip_code, vehicle_class)
+    if res is None:
+        click.echo(f"No OpenRatebook coverage found for {zip_code}, {state} ({vehicle_class})")
+        raise SystemExit(1)
+    click.echo(res.model_dump_json(indent=2))
+
+
+@ratebook_group.command("judge")
+def ratebook_judge_cmd() -> None:
+    """Run all three OpenRatebook outside judges (PDF Exact-Match, DOI Cross-Check, Spatial & Integration)."""
+    scorecard = run_openratebook_judges()
+    click.echo(json.dumps(scorecard, indent=2))
+    if not scorecard["all_passed"]:
+        raise SystemExit(1)
+
+
+@ratebook_group.command("build-ca-real")
+@click.option("--raw-dir", default="data/raw_filings/CA", show_default=True, type=click.Path(exists=True))
+@click.option("--db", default="build/openratebook_ca.sqlite", show_default=True)
+def ratebook_build_ca_real(raw_dir: str, db: str) -> None:
+    """Parse real CA SERFF PDFs, calibrate to 2026 CDI survey, and build build/openratebook_ca.sqlite."""
+    from .openratebook.ca_serff_parsers import build_real_ca_openratebook_db
+
+    res = build_real_ca_openratebook_db(raw_dir, db)
+    click.echo(json.dumps(res, indent=2))
+
+
+@ratebook_group.command("judge-ca-real")
+@click.option("--raw-dir", default="data/raw_filings/CA", show_default=True, type=click.Path(exists=True))
+def ratebook_judge_ca_real(raw_dir: str) -> None:
+    """Run the real California SERFF + 2026 CDI LOOCV judge."""
+    from .openratebook.judges import run_real_ca_serff_judge
+
+    res = run_real_ca_serff_judge(raw_ca_dir=raw_dir)
+    click.echo(json.dumps(res, indent=2))
+    if not res["all_passed"]:
+        raise SystemExit(1)
+
+
+@ratebook_group.command("ingest-state-csv")
+@click.option("--state", required=True, type=click.Choice(["CA", "TX", "FL", "NY", "IL"], case_sensitive=False))
+@click.option("--csv", "csv_path", required=True, type=click.Path(exists=True), help="Path to State DOI / SERFF CSV")
+@click.option("--db", default="build/openratebook_multistate.sqlite", show_default=True)
+@click.option("--origin", default="state_doi_survey", show_default=True, help="Data provenance tag")
+def ratebook_ingest_state_csv(state: str, csv_path: str, db: str, origin: str) -> None:
+    """Ingest TX/FL/NY/IL/CA State DOI or SERFF CSV rates into OpenRatebook SQLite."""
+    from .openratebook.multistate import ingest_state_doi_csv
+
+    res = ingest_state_doi_csv(state=state, csv_path=csv_path, db_path=db, data_origin=origin)
+    click.echo(json.dumps(res, indent=2))
+
+
+@main.group("ledger")
+def ledger_group() -> None:
+    """Monthly/quarterly FAVR payroll close ledger, exports, and PDFs."""
+
+
+@ledger_group.command("judge-live-ops")
+def ledger_judge_live_ops() -> None:
+    """Run Outside Judge 8: 50-driver, 12-state, 12-month Live-Ops Replay Judge."""
+    from .live_ops_judge import run_live_ops_replay_judge
+
+    res = run_live_ops_replay_judge()
+    click.echo(json.dumps(res, indent=2))
+    if not res["all_passed"]:
+        raise SystemExit(1)
+
+
+@ledger_group.command("export-payroll")
+@click.option("--db", required=True, type=click.Path(exists=True), help="Ledger SQLite path")
+@click.option("--period", required=True, help="Period YYYY-MM")
+@click.option("--format", "fmt", type=click.Choice(["gusto", "adp", "rippling", "gl"]), default="gusto")
+@click.option("--out", required=True, help="Output CSV path")
+def ledger_export_payroll(db: str, period: str, fmt: str, out: str) -> None:
+    """Export Gusto, ADP, Rippling, or balanced GL journal CSV for a closed month."""
+    from .exporters import export_adp_csv, export_gl_journal_csv, export_gusto_csv, export_rippling_csv
+    from .ledger import FavrLedger
+
+    items = FavrLedger(db).get_period_line_items(period)
+    if fmt == "gusto":
+        export_gusto_csv(items, out)
+    elif fmt == "adp":
+        export_adp_csv(items, out)
+    elif fmt == "rippling":
+        export_rippling_csv(items, out)
+    else:
+        res = export_gl_journal_csv(items, period, out)
+        click.echo(json.dumps(res, indent=2))
+        return
+    click.echo(f"Exported {fmt} CSV ({len(items)} rows) to {out}")
+
+
+@ledger_group.command("export-w2")
+@click.option("--db", required=True, type=click.Path(exists=True), help="Ledger SQLite path")
+@click.option("--year", required=True, type=int)
+@click.option("--out", required=True, help="Output W-2 Box 12L CSV path")
+def ledger_export_w2(db: str, year: int, out: str) -> None:
+    """Export year-end Form W-2 Box 12 Code L & Box 1/3/5 summary CSV."""
+    from .exporters import export_w2_box12l_csv
+    from .ledger import FavrLedger
+
+    rows = FavrLedger(db).annual_w2_summary(year)
+    export_w2_box12l_csv(rows, year, out)
+    click.echo(f"Exported W-2 Box 12 Code L summary ({len(rows)} employees) to {out}")
+
+
+@ledger_group.command("render-pdfs")
+@click.option("--db", required=True, type=click.Path(exists=True), help="Ledger SQLite path")
+@click.option("--program-id", default="MAIN", show_default=True)
+@click.option("--year", required=True, type=int)
+@click.option("--out", required=True, help="Output directory for PDFs")
+def ledger_render_pdfs(db: str, program_id: str, year: int, out: str) -> None:
+    """Render CPA Sign-Off Binder PDF and per-employee §6.07 Depreciation Statement PDFs."""
+    from .ledger import FavrLedger
+    from .pdf_renderer import render_cpa_signoff_binder_pdf, render_section_607_pdf
+
+    store = SnapshotStore(DEFAULT_SNAPSHOT_DIR)
+    ledger = FavrLedger(db)
+    prog = ledger.get_program(program_id)
+    w2_rows = ledger.annual_w2_summary(year)
+    q941s = [ledger.quarterly_941_summary(year, q) for q in range(1, 5)]
+    out_dir = Path(out)
+    render_cpa_signoff_binder_pdf(prog, w2_rows, q941s, store.manifest_sha256, out_dir / f"cpa_signoff_binder_{year}.pdf")
+    for w in w2_rows:
+        render_section_607_pdf(prog, w, out_dir / f"section_607_{w['employee_id']}_{year}.pdf")
+    click.echo(f"Rendered {len(w2_rows) + 1} PDFs into {out_dir}")
+
+
+@ledger_group.command("export-erp")
+@click.option("--db", required=True, type=click.Path(exists=True), help="Ledger SQLite path")
+@click.option("--period", required=True, help="Period YYYY-MM")
+@click.option("--format", "fmt", type=click.Choice(["qbo", "netsuite", "xero", "gl-cost-center"]), required=True)
+@click.option("--out", required=True, help="Output CSV/IIF path")
+def ledger_export_erp(db: str, period: str, fmt: str, out: str) -> None:
+    """Export QuickBooks IIF, NetSuite CSV, Xero CSV, or Cost-Center GL journal."""
+    from .crypto import PiiVault
+    from .exporters import (
+        export_gl_journal_by_cost_center_csv,
+        export_netsuite_journal_csv,
+        export_quickbooks_iif,
+        export_xero_manual_journal_csv,
+    )
+    from .ledger import FavrLedger
+
+    ledger = FavrLedger(db, pii_vault=PiiVault.from_env())
+    items = ledger.get_period_line_items(period)
+    employees = ledger.list_employees()
+    if fmt == "qbo":
+        res = export_quickbooks_iif(items, period, out)
+    elif fmt == "netsuite":
+        res = export_netsuite_journal_csv(items, employees, period, out)
+    elif fmt == "xero":
+        res = export_xero_manual_journal_csv(items, employees, period, out)
+    else:
+        res = export_gl_journal_by_cost_center_csv(items, employees, period, out)
+    click.echo(json.dumps(res, indent=2))
+
+
+@ledger_group.command("rollover-year")
+@click.option("--db", required=True, type=click.Path(exists=True), help="Portal/Ledger SQLite path")
+@click.option("--program-id", default="MAIN", show_default=True)
+@click.option("--from-year", required=True, type=int)
+@click.option("--to-year", required=True, type=int)
+@click.option("--out", required=True, help="Output directory for §6.07 & CPA year-end pack")
+def ledger_rollover_year(db: str, program_id: str, from_year: int, to_year: int, out: str) -> None:
+    """Generate W-2/§6.07 year-end tax pack and issue next-year annual §6.06 renewal links."""
+    from .crypto import PiiVault
+    from .portal import FavrPortalService
+    from .rollover import execute_year_end_rollover
+
+    portal = FavrPortalService(db, pii_vault=PiiVault.from_env())
+    res = execute_year_end_rollover(portal, program_id, from_year, to_year, out)
+    click.echo(json.dumps(res, indent=2))
+
+
+@main.group("portal")
+def portal_group() -> None:
+    """Driver self-service portal, RBAC auth, dec-page parsing, and compliance clocks."""
+
+
+@portal_group.command("judge-e2e")
+def portal_judge_e2e() -> None:
+    """Run Outside Judge 9: Portal E2E, RBAC Red-Team, Dec-Page PDF, Clocks & Tamper Detection."""
+    from .portal_judge import run_portal_e2e_judge
+
+    res = run_portal_e2e_judge()
+    click.echo(json.dumps(res, indent=2))
+    if not res["all_passed"]:
+        raise SystemExit(1)
+
+
+@portal_group.command("bootstrap-admin")
+@click.option("--db", default="build/openfavr_portal.sqlite", show_default=True)
+@click.option("--email", required=True)
+@click.option("--password", required=True)
+@click.option("--user-id", default="U-ADMIN", show_default=True)
+def portal_bootstrap_admin(db: str, email: str, password: str, user_id: str) -> None:
+    """Bootstrap initial portal administrator account with scrypt password."""
+    from .crypto import PiiVault
+    from .portal import FavrPortalService
+
+    svc = FavrPortalService(db, pii_vault=PiiVault.from_env())
+    p = svc.auth.create_user(user_id=user_id, email=email, role="admin", password=password)
+    click.echo(p.model_dump_json(indent=2))
+
+
+@portal_group.command("ingest-email")
+@click.option("--db", required=True, type=click.Path(exists=True))
+@click.option("--eml", required=True, type=click.Path(exists=True), help="Path to RFC-5322 .eml message")
+def portal_ingest_email(db: str, eml: str) -> None:
+    """Ingest a driver .eml message (MileIQ/Stride CSV or dec-page PDF attachment) via capability token."""
+    from .crypto import PiiVault
+    from .portal import FavrPortalService
+
+    svc = FavrPortalService(db, pii_vault=PiiVault.from_env())
+    res = svc.ingest_inbound_email(Path(eml).read_bytes())
+    click.echo(json.dumps(res, indent=2))
+
+
+@main.group("xray")
+def xray_group() -> None:
+    """Move 37: Zero-InfoSec CFO Shadow Audit (Flat Allowance / Vendor Rate Replay)."""
+
+
+@xray_group.command("run")
+@click.option("--csv", "csv_path", required=True, type=click.Path(exists=True), help="Existing allowance or vendor rate CSV")
+@click.option("--mode", type=click.Choice(["flat_allowance", "commercial_vendor"]), default="flat_allowance", show_default=True)
+@click.option("--out", default="build/xray_cutover", show_default=True, help="Output directory for Board Brief & cutover pack")
+@click.option("--logs", "logs_path", default=None, required=False, type=click.Path(exists=True), help="Optional historical mileage logs CSV for IRS bomb scan")
+@click.option("--ratebook-db", default=None, required=False, type=click.Path(exists=True), help="Optional OpenRatebook SQLite DB")
+@click.option("--vendor-name", default=None, help="Display name of incumbent vendor or allowance program")
+def xray_run_cmd(
+    csv_path: str,
+    mode: str,
+    out: str,
+    logs_path: str | None,
+    ratebook_db: str | None,
+    vendor_name: str | None,
+) -> None:
+    """Run 60-second CFO Shadow X-Ray and export Board Switching Brief PDF + ready-to-launch configs."""
+    from .crypto import PiiVault
+    from .xray import export_xray_cutover_pack, run_shadow_xray
+
+    store = SnapshotStore(DEFAULT_SNAPSHOT_DIR, ratebook_db=ratebook_db)
+    report = run_shadow_xray(
+        fleet_csv=Path(csv_path),
+        mode="commercial_vendor" if mode == "commercial_vendor" else "flat_allowance",
+        store=store,
+        mileage_logs_csv=Path(logs_path) if logs_path else None,
+        vendor_name=vendor_name,
+    )
+    exported = export_xray_cutover_pack(
+        report,
+        store=store,
+        output_dir=out,
+        pii_encryption_enabled=PiiVault.from_env() is not None,
+    )
+    click.echo(json.dumps(exported, indent=2))
+
+
+@xray_group.command("judge")
+def xray_judge_cmd() -> None:
+    """Run Outside Judge 11: Move 37 X-Ray, Zero-Login Driver Actions, Self-Healing §2802 & Production Security."""
+    from .move37_judge import run_move37_and_frictionless_judge
+
+    res = run_move37_and_frictionless_judge()
+    click.echo(json.dumps(res, indent=2))
+    if not res["all_passed"]:
+        raise SystemExit(1)
+
+
+@main.command("refresh-data")
+@click.option("--base-snapshot", default=str(DEFAULT_SNAPSHOT_DIR), help="Base snapshot directory")
+@click.option("--out", required=True, help="Target snapshot directory (e.g. data/snapshots/2027-q1)")
+@click.option("--snapshot-id", required=True, help="New snapshot identifier (e.g. 2027-q1)")
+@click.option("--live/--offline", default=False, help="Fetch live EIA/BLS updates when True")
+@click.option("--eia-api-key", envvar="EIA_API_KEY", default=None, help="EIA API v2 key")
+@click.option("--bls-api-key", envvar="BLS_API_KEY", default=None, help="Optional BLS Public API v2 registration key")
+def refresh_data_cmd(
+    base_snapshot: str,
+    out: str,
+    snapshot_id: str,
+    live: bool,
+    eia_api_key: str | None,
+    bls_api_key: str | None,
+) -> None:
+    """Create a new SHA-256 sealed quarterly public data snapshot (offline clone or live EIA/BLS refresh)."""
+    from .refresh import build_quarterly_snapshot
+
+    res = build_quarterly_snapshot(
+        base_snapshot_dir=base_snapshot,
+        target_snapshot_dir=out,
+        snapshot_id=snapshot_id,
+        eia_api_key=eia_api_key,
+        bls_api_key=bls_api_key,
+        live=live,
+    )
+    click.echo(json.dumps(res, indent=2))
+
+
+@main.command("signoff-pack")
+@click.option("--config", required=True, type=click.Path(exists=True), help="Path to program.yaml")
+@click.option("--roster", required=True, type=click.Path(exists=True), help="Path to roster.csv")
+@click.option("--out", default="build/signoff_pack", show_default=True, help="Output directory")
+@click.option("--snapshot", default=str(DEFAULT_SNAPSHOT_DIR), help="Snapshot directory")
+@click.option("--ratebook-db", default=None, required=False, type=click.Path(exists=True), help="Optional OpenRatebook SQLite DB")
+def signoff_pack_cmd(
+    config: str,
+    roster: str,
+    out: str,
+    snapshot: str,
+    ratebook_db: str | None,
+) -> None:
+    """Generate CPA & Employment Counsel Pre-Launch Sign-Off Binder PDF and checklist JSON."""
+    from .crypto import PiiVault
+    from .signoff_pack import build_prelaunch_signoff_pack
+
+    store = SnapshotStore(snapshot, ratebook_db=ratebook_db)
+    program = load_program_config(config)
+    employees = load_roster_csv(roster)
+    res = build_prelaunch_signoff_pack(
+        program=program,
+        employees=employees,
+        store=store,
+        output_dir=out,
+        pii_encryption_enabled=PiiVault.from_env() is not None,
+    )
+    click.echo(json.dumps(res, indent=2))
+
+
+@main.group("deploy")
+def deploy_group() -> None:
+    """Self-hosting key generation, readiness, and Rung 3 enterprise verification."""
+
+
+@deploy_group.command("generate-pii-key")
+def deploy_generate_pii_key() -> None:
+    """Generate a random 256-bit AES-GCM key for OPENFAVR_PII_KEY."""
+    from .crypto import PiiVault
+
+    click.echo(PiiVault.generate_key())
+
+
+@deploy_group.command("judge-rung3")
+def deploy_judge_rung3() -> None:
+    """Run Outside Judge 10: PII Encryption, Snapshot Refresh, Multi-State DOI, CPA Binder & Self-Hosting."""
+    from .rung3_judge import run_rung3_enterprise_judge
+
+    res = run_rung3_enterprise_judge()
+    click.echo(json.dumps(res, indent=2))
+    if not res["all_passed"]:
+        raise SystemExit(1)
+
+
+@deploy_group.command("backup")
+@click.option("--db", required=True, type=click.Path(exists=True), help="Source SQLite DB path")
+@click.option("--out", required=True, help="Backup directory")
+def deploy_backup_cmd(db: str, out: str) -> None:
+    """Create a consistent, optionally encrypted SQLite backup with SHA-256 manifest."""
+    from .backup import create_verified_backup
+    from .crypto import PiiVault
+
+    res = create_verified_backup(db, out, pii_vault=PiiVault.from_env())
+    click.echo(json.dumps(res, indent=2))
+
+
+@deploy_group.command("restore")
+@click.option("--backup-dir", required=True, type=click.Path(exists=True), help="Backup directory")
+@click.option("--target-db", required=True, help="Destination restored SQLite DB path")
+def deploy_restore_cmd(backup_dir: str, target_db: str) -> None:
+    """Verify SHA-256 checksums, decrypt if needed, and restore SQLite DB."""
+    from .backup import restore_verified_backup
+    from .crypto import PiiVault
+
+    res = restore_verified_backup(backup_dir, target_db, pii_vault=PiiVault.from_env())
+    click.echo(json.dumps(res, indent=2))
+
+
+@deploy_group.command("retention-purge")
+@click.option("--db", required=True, type=click.Path(exists=True), help="SQLite DB path")
+@click.option("--as-of", default=None, help="Reference ISO date (defaults to today)")
+@click.option("--min-retention-years", default=7, show_default=True, type=int)
+def deploy_retention_purge_cmd(db: str, as_of: str | None, min_retention_years: int) -> None:
+    """Anonymize separated employee PII strictly older than 7-year IRS retention floor."""
+    from datetime import date as dt_date
+    from .auth import AuthStore
+    from .backup import purge_expired_pii
+    from .crypto import PiiVault
+    from .ledger import FavrLedger
+
+    vault = PiiVault.from_env()
+    ref_dt = dt_date.fromisoformat(as_of) if as_of else dt_date.today()
+    res = purge_expired_pii(FavrLedger(db, pii_vault=vault), AuthStore(db), ref_dt, min_retention_years)
+    click.echo(json.dumps(res, indent=2))
+
+
+@deploy_group.command("judge-enterprise-full")
+def deploy_judge_enterprise_full() -> None:
+    """Run Outside Judges 12, 13 & 14 (Phases 5-7 Full Workflows, ERP/Rollover & Backups/Retention)."""
+    from .enterprise_judges import run_enterprise_judges_12_13_14
+
+    res = run_enterprise_judges_12_13_14()
+    click.echo(json.dumps(res, indent=2))
+    if not res["all_passed"]:
+        raise SystemExit(1)
+
+
+@deploy_group.command("judge-operability")
+def deploy_judge_operability() -> None:
+    """Run Outside Judge 15: Turnkey Self-Hosting Operability (Setup Wizard, Dossier, Signed URLs, Worker & S3)."""
+    from .operability_judge import run_operability_judge
+
+    res = run_operability_judge()
+    click.echo(json.dumps(res, indent=2))
+    if not res["all_passed"]:
+        raise SystemExit(1)
+
+
+@deploy_group.command("judge-m3-m4")
+def deploy_judge_m3_m4() -> None:
+    """Run Outside Judge 16: Formula CFO .xlsx Model, Vision OCR, Playbooks & Docs."""
+    from .m3_m4_judge import run_m3_m4_judge
+
+    res = run_m3_m4_judge()
+    click.echo(json.dumps(res, indent=2))
+    if not res["all_passed"]:
+        raise SystemExit(1)
+
+
+@main.group("playbooks")
+def playbooks_group() -> None:
+    """List and inspect shareable FAVR fleet policy playbooks."""
+
+
+@playbooks_group.command("list")
+def playbooks_list_cmd() -> None:
+    """List pre-built FAVR policy playbooks and IRS audit checklists."""
+    from .playbooks import list_playbook_checklists, list_playbooks
+
+    click.echo(json.dumps({"playbooks": list_playbooks(), "checklists": list_playbook_checklists()}, indent=2))
+
+
+@playbooks_group.command("show")
+@click.argument("playbook_id")
+def playbooks_show_cmd(playbook_id: str) -> None:
+    """Show a fleet policy playbook validated against the active 2026 data snapshot."""
+    from .playbooks import load_playbook
+
+    store = SnapshotStore(DEFAULT_SNAPSHOT_DIR)
+    loaded = load_playbook(playbook_id, store=store)
+    out = {k: v for k, v in loaded.items() if not k.startswith("_")}
+    click.echo(json.dumps(out, indent=2))
+
+
+@main.command("worker")
+@click.option("--db", default="build/openfavr_portal.sqlite", show_default=True)
+@click.option("--program-id", default="MAIN", show_default=True)
+@click.option("--once", is_flag=True, default=False, help="Run a single worker cycle and exit")
+@click.option("--interval", default=3600, show_default=True, type=int, help="Seconds between cycles when looping")
+@click.option("--admin-email", multiple=True, help="Optional admin alert recipient override")
+def worker_cmd(db: str, program_id: str, once: bool, interval: int, admin_email: tuple[str, ...]) -> None:
+    """Run scheduled compliance clock sweeps, snapshot age checks, and IMAP email-in ingestion."""
+    from .worker import run_worker_cycle, run_worker_loop
+
+    admins = list(admin_email) if admin_email else None
+    if once:
+        res = run_worker_cycle(db_path=db, program_id=program_id, admin_emails=admins)
+        click.echo(json.dumps(res, indent=2))
+        return
+    run_worker_loop(interval_seconds=interval, db_path=db, program_id=program_id, admin_emails=admins)
+
+
+if __name__ == "__main__":
+    main()

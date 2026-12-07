@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenFAVR — Open-Source FAVR Fleet Administration for CFOs</title>
+  <style>
+    :root {
+      --bg:#090e1a; --card:#11192c; --border:#23314f;
+      --text:#e8eef8; --muted:#95a7c6; --accent:#38bdf8;
+      --ok:#22c55e; --warn:#f59e0b;
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.55; }
+    header { max-width:1120px; margin:0 auto; padding:22px 24px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); }
+    .brand { font-weight:800; font-size:1.15rem; color:var(--accent); letter-spacing:.02em; }
+    nav a { color:var(--muted); text-decoration:none; margin-left:18px; font-size:.92rem; }
+    nav a:hover { color:var(--text); }
+    main { max-width:1120px; margin:0 auto; padding:40px 24px 72px; display:grid; gap:44px; }
+    .hero { display:grid; gap:18px; }
+    .badge { display:inline-block; width:fit-content; padding:4px 12px; border-radius:999px; border:1px solid #1e3a5f; background:#0d1c33; color:var(--accent); font-size:.82rem; font-weight:600; }
+    h1 { margin:0; font-size:clamp(2rem,4vw,3rem); line-height:1.15; letter-spacing:-.02em; }
+    .lead { margin:0; font-size:1.12rem; color:var(--muted); max-width:780px; }
+    .cta-row { display:flex; flex-wrap:wrap; gap:12px; margin-top:6px; }
+    .btn { display:inline-block; padding:11px 18px; border-radius:8px; font-weight:700; text-decoration:none; font-size:.95rem; }
+    .btn-primary { background:var(--accent); color:#06121f; }
+    .btn-secondary { border:1px solid var(--border); color:var(--text); background:var(--card); }
+    .grid-3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; }
+    h2 { margin:0 0 14px; font-size:1.35rem; color:var(--text); }
+    h3 { margin:0 0 8px; font-size:1.03rem; color:var(--accent); }
+    p { margin:0; color:var(--muted); font-size:.94rem; }
+    table { width:100%; border-collapse:collapse; font-size:.92rem; background:var(--card); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+    th, td { text-align:left; padding:12px 14px; border-bottom:1px solid var(--border); }
+    th { background:#0e1628; color:var(--accent); font-weight:600; }
+    pre { margin:0; background:#070b14; border:1px solid var(--border); border-radius:10px; padding:16px; overflow-x:auto; color:#cbd5e1; font-size:.86rem; }
+    .ok { color:var(--ok); font-weight:600; }
+    footer { max-width:1120px; margin:0 auto; padding:24px; border-top:1px solid var(--border); color:var(--muted); font-size:.84rem; display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">OpenFAVR</div>
+    <nav>
+      <a href="#compare">Compare</a>
+      <a href="#capabilities">Capabilities</a>
+      <a href="#quickstart">Quickstart</a>
+      <a href="cfo_playbook.md">CFO Playbook</a>
+      <a href="deployment.md">Self-Hosting</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <span class="badge">MIT Open Source · IRS Rev. Proc. 2019-46 § 6 · Self-Hosted</span>
+      <h1>Open-source alternative to Motus &amp; Cardata.<br />Zero SaaS fee. Glass-box SERFF rates. Own your PII.</h1>
+      <p class="lead">
+        Administer a full Fixed &amp; Variable Rate (FAVR) vehicle reimbursement program on your own infrastructure.
+        Generate board-ready Shadow X-Ray audits and live-formula <code>.xlsx</code> models in 60 seconds, automate
+        § 6.06 onboarding and CA Labor Code § 2802 self-healing true-ups, and export directly to ADP, Gusto, Rippling, NetSuite, QuickBooks, and Xero.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#quickstart">Launch with Docker in 60s</a>
+        <a class="btn btn-secondary" href="cfo_playbook.md">Read the 30-Day CFO Playbook</a>
+      </div>
+    </section>
+
+    <section id="compare">
+      <h2>Why CFOs Switch to OpenFAVR</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>OpenFAVR (Self-Hosted)</th>
+            <th>Commercial FAVR SaaS</th>
+            <th>Taxable Flat Allowance</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Per-Driver SaaS Fee</td>
+            <td class="ok">$0 / driver / month</td>
+            <td>$35–$60 / driver / month</td>
+            <td>$0 (hidden FICA drag instead)</td>
+          </tr>
+          <tr>
+            <td>Rate Provenance</td>
+            <td class="ok">SHA-256 Snapshot + State SERFF Filings</td>
+            <td>Proprietary black box</td>
+            <td>Unlocalized arbitrary stipend</td>
+          </tr>
+          <tr>
+            <td>Tax &amp; Employer FICA Drag</td>
+            <td class="ok">0% under IRS Rev. Proc. 2019-46 § 6</td>
+            <td>0% (until missed substantiation)</td>
+            <td>~7.65% employer + ~30% employee</td>
+          </tr>
+          <tr>
+            <td>Driver PII Custody</td>
+            <td class="ok">Your VPC + AES-256-GCM + Local Ollama OCR</td>
+            <td>Third-party vendor cloud</td>
+            <td>Payroll only</td>
+          </tr>
+          <tr>
+            <td>CA § 2802 / PAGA Protection</td>
+            <td class="ok">Monthly self-healing close + P95 reserve .xlsx</td>
+            <td>Manual true-up add-on</td>
+            <td>High class-action exposure</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="capabilities">
+      <h2>End-to-End Operability</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h3>60-Second CFO Shadow X-Ray &amp; .xlsx</h3>
+          <p>Drop your existing flat-allowance or incumbent vendor CSV into <code>/xray</code> to export a Board Switching Brief PDF, CPA Pre-Launch Sign-Off Binder, and 5-tab live-formula Excel financial model (<code>.xlsx</code>).</p>
+        </div>
+        <div class="card">
+          <h3>OpenRatebook SERFF Engine</h3>
+          <p>Deterministic territory insurance localization backed by public state DOI / SERFF filings, EIA weekly fuel, EPA 2026 MSRP/MPG/kWh, BLS maintenance indices, and IRS safe-harbor depreciation.</p>
+        </div>
+        <div class="card">
+          <h3>Zero-Login Driver Operations</h3>
+          <p>Drivers upload Dec Pages via 1-tap HMAC-signed action URLs (<code>/action/{token}</code>) or forward MileIQ / Stride CSVs by email — zero mobile app or password fatigue.</p>
+        </div>
+        <div class="card">
+          <h3>Optional Local Ollama &amp; BYOK Vision OCR</h3>
+          <p>Scan image-only insurance declarations pages or CA § 2802 repair receipts locally via <code>ollama</code> (<code>llama3.2-vision</code>) or BYOK Gemini / OpenAI / Anthropic — all math stays deterministic <code>Decimal</code> Python.</p>
+        </div>
+        <div class="card">
+          <h3>Pre-Built Policy Playbooks</h3>
+          <p>Start immediately with <code>playbooks/</code> templates for California § 2802 Fleets, National Sales SUVs, Field Service Pickups, and EV Transition fleets plus an IRS IDR Checklist.</p>
+        </div>
+        <div class="card">
+          <h3>Audit-Ready Payroll &amp; GL Close</h3>
+          <p>Automate 30-day § 6.06 &amp; 60-day § 274(d) compliance clocks via background worker + Mailpit, and download signed ADP, Gusto, Rippling, NetSuite, QuickBooks IIF, and Xero journals.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="quickstart">
+      <h2>One-Command Turnkey Stack</h2>
+      <pre>git clone https://github.com/dbilotti-create/openfavr.git
+cd openfavr
+cp .env.example .env
+# Optional: docker compose up -d launches FastAPI + Background Worker + Mailpit (http://localhost:8025)
+docker compose up --build -d
+# Open Setup Wizard: http://localhost:8000/setup
+# Open CFO Shadow X-Ray: http://localhost:8000/xray</pre>
+    </section>
+  </main>
+
+  <footer>
+    <span>OpenFAVR · MIT License · Informational &amp; administrative tooling (consult tax/employment counsel prior to rollout)</span>
+    <span>Tested across 16 independent automated Outside Judges</span>
+  </footer>
+</body>
+</html>

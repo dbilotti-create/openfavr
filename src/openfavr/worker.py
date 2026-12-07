@@ -1,0 +1,138 @@
+"""Background worker for scheduled 30/60-day compliance clocks, snapshot checks, and IMAP ingestion."""
+
+from __future__ import annotations
+
+import imaplib
+import os
+import time
+from datetime import date
+from pathlib import Path
+from typing import Any, Callable
+
+from .clocks import dispatch_alerts, evaluate_compliance_clocks
+from .crypto import PiiVault
+from .data_loader import DEFAULT_SNAPSHOT_DIR, SnapshotStore
+from .notify import SlackWebhookSender, SmtpEmailSender
+from .portal import FavrPortalService
+
+
+ImapFetcher = Callable[[], list[bytes]]
+
+
+def fetch_unseen_imap_emails() -> list[bytes]:
+    """Poll an IMAP mailbox for unseen driver .eml attachments when OPENFAVR_IMAP_HOST is set."""
+    host = os.environ.get("OPENFAVR_IMAP_HOST", "").strip()
+    user = os.environ.get("OPENFAVR_IMAP_USER", "").strip()
+    password = os.environ.get("OPENFAVR_IMAP_PASSWORD", "")
+    if not (host and user and password):
+        return []
+    port = int(os.environ.get("OPENFAVR_IMAP_PORT", "993").strip() or "993")
+    folder = os.environ.get("OPENFAVR_IMAP_FOLDER", "INBOX").strip() or "INBOX"
+
+    raw_messages: list[bytes] = []
+    client = imaplib.IMAP4_SSL(host, port)
+    try:
+        client.login(user, password)
+        client.select(folder)
+        status, data = client.search(None, "UNSEEN")
+        if status != "OK" or not data or not data[0]:
+            return []
+        for msg_num in data[0].split():
+            st_f, msg_data = client.fetch(msg_num, "(RFC822)")
+            if st_f == "OK" and msg_data and isinstance(msg_data[0], tuple):
+                raw_messages.append(msg_data[0][1])
+                client.store(msg_num, "+FLAGS", "\\Seen")
+    finally:
+        try:
+            client.logout()
+        except Exception:
+            pass
+    return raw_messages
+
+
+def run_worker_cycle(
+    db_path: Path | str = "build/openfavr_portal.sqlite",
+    program_id: str = "MAIN",
+    as_of_date: date | None = None,
+    snapshot_dir: Path | str = DEFAULT_SNAPSHOT_DIR,
+    ratebook_db: Path | str | None = None,
+    pii_vault: PiiVault | None = None,
+    email_sender: Any | None = None,
+    admin_emails: list[str] | None = None,
+    slack_sender: Any | None = None,
+    imap_fetcher: ImapFetcher | None = None,
+) -> dict[str, Any]:
+    """Execute one deterministic background worker cycle (clocks, snapshot age, IMAP email-in)."""
+    ref_date = as_of_date or date.today()
+    vault = pii_vault if pii_vault is not None else PiiVault.from_env()
+    svc = FavrPortalService(
+        db_path,
+        ratebook_db=ratebook_db,
+        snapshot_dir=snapshot_dir,
+        pii_vault=vault,
+    )
+    if svc.auth.needs_setup():
+        return {"status": "waiting_for_setup", "as_of_date": ref_date.isoformat()}
+
+    try:
+        svc.ledger.get_program(program_id)
+    except KeyError:
+        return {"status": "waiting_for_program", "as_of_date": ref_date.isoformat(), "program_id": program_id}
+
+    store = SnapshotStore(snapshot_dir, ratebook_db=ratebook_db, verify=True)
+    fuel_week = date.fromisoformat(str(store.eia_fuel["week_ending"]))
+    fuel_age_days = (ref_date - fuel_week).days
+
+    clocks = evaluate_compliance_clocks(svc.ledger, program_id, ref_date, store)
+    em_sender = email_sender if email_sender is not None else SmtpEmailSender.from_env()
+    sl_sender = slack_sender if slack_sender is not None else SlackWebhookSender.from_env()
+    resolved_admins = admin_emails or [
+        u["email"] for u in svc.auth.list_users() if u["role"] == "admin" and u["active"]
+    ]
+
+    dispatched: dict[str, Any] = {"deliveries": []}
+    if clocks.alerts:
+        dispatched = dispatch_alerts(
+            clocks,
+            auth_store=svc.auth,
+            actor_user_id="openfavr_worker",
+            email_sender=em_sender,
+            admin_emails=resolved_admins,
+            slack_sender=sl_sender,
+        )
+
+    fetcher = imap_fetcher or fetch_unseen_imap_emails
+    ingested_emails: list[dict[str, Any]] = []
+    for raw_eml in fetcher():
+        ingested_emails.append(svc.ingest_inbound_email(raw_eml, as_of_date=ref_date))
+
+    return {
+        "status": "ok",
+        "as_of_date": ref_date.isoformat(),
+        "program_id": program_id,
+        "snapshot_id": store.snapshot_id,
+        "fuel_age_days": fuel_age_days,
+        "snapshot_stale": fuel_age_days > 45,
+        "alerts_critical": clocks.critical_count,
+        "alerts_warning": clocks.warning_count,
+        "deliveries_count": len(dispatched.get("deliveries", [])),
+        "emails_ingested": len(ingested_emails),
+        "ingested_details": ingested_emails,
+    }
+
+
+def run_worker_loop(
+    interval_seconds: int = 3600,
+    max_cycles: int | None = None,
+    **kwargs: Any,
+) -> list[dict[str, Any]]:
+    """Run scheduled worker ticks in a loop (sleeping between cycles)."""
+    reports: list[dict[str, Any]] = []
+    count = 0
+    while max_cycles is None or count < max_cycles:
+        reports.append(run_worker_cycle(**kwargs))
+        count += 1
+        if max_cycles is not None and count >= max_cycles:
+            break
+        time.sleep(max(1, interval_seconds))
+    return reports

@@ -1,0 +1,23 @@
+id: ca_strict_2802_fleet
+title: "California Strict § 2802 / PAGA Protection Fleet"
+description: "Pre-configured FAVR policy tailored for California, Illinois, and Massachusetts drivers with monthly strict-state indemnification checks, P95 reserve guidance, and 100/300/50 coverage."
+target_fleet: "CA / IL / MA Field Representatives (12,000-20,000 business mi/yr)"
+strict_states:
+  - CA
+  - IL
+  - MA
+statutory_notes:
+  - "IRS Rev. Proc. 2019-46 Section 6 safe harbor with 4-year retention (70% residual benchmark)"
+  - "CA Labor Code § 2802 self-healing true-up reserve on monthly close + documented receipt escape hatch"
+  - "90% MSRP minimum vehicle cost rule enforced under § 6.03(3)"
+program_config:
+  program_name: "CA Strict 2802 Field Fleet 2026"
+  tax_year: 2026
+  standard_vehicle_id: "toyota_rav4_le_2026"
+  retention_years: 4
+  projected_annual_business_miles: 15000
+  projected_total_annual_miles: 20000
+  payment_cadence: "monthly"
+  required_insurance_limits: "100/300/50"
+  optional_high_mileage_rate: "0.00"
+  high_mileage_threshold: null

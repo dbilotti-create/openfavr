@@ -1,0 +1,243 @@
+trip_id,employee_id,trip_date,submitted_date,origin,destination,business_purpose,miles,classification
+T0001,EMP001,2026-01-10,2026-01-15,San Francisco Office,San Jose Client Site,Territory sales review #1,666.67,business
+T0002,EMP001,2026-01-24,2026-01-29,San Francisco Office,San Jose Client Site,Territory sales review #2,666.67,business
+T0003,EMP001,2026-02-07,2026-02-12,San Francisco Office,San Jose Client Site,Territory sales review #3,666.67,business
+T0004,EMP001,2026-02-21,2026-02-26,San Francisco Office,San Jose Client Site,Territory sales review #4,666.67,business
+T0005,EMP001,2026-03-07,2026-03-12,San Francisco Office,San Jose Client Site,Territory sales review #5,666.67,business
+T0006,EMP001,2026-03-21,2026-03-26,San Francisco Office,San Jose Client Site,Territory sales review #6,666.67,business
+T0007,EMP001,2026-04-04,2026-04-09,San Francisco Office,San Jose Client Site,Territory sales review #7,666.67,business
+T0008,EMP001,2026-04-18,2026-04-23,San Francisco Office,San Jose Client Site,Territory sales review #8,666.67,business
+T0009,EMP001,2026-05-02,2026-05-07,San Francisco Office,San Jose Client Site,Territory sales review #9,666.67,business
+T0010,EMP001,2026-05-16,2026-05-21,San Francisco Office,San Jose Client Site,Territory sales review #10,666.67,business
+T0011,EMP001,2026-05-30,2026-06-04,San Francisco Office,San Jose Client Site,Territory sales review #11,666.67,business
+T0012,EMP001,2026-06-13,2026-06-18,San Francisco Office,San Jose Client Site,Territory sales review #12,666.67,business
+T0013,EMP001,2026-06-27,2026-07-02,San Francisco Office,San Jose Client Site,Territory sales review #13,666.67,business
+T0014,EMP001,2026-07-11,2026-07-16,San Francisco Office,San Jose Client Site,Territory sales review #14,666.67,business
+T0015,EMP001,2026-07-25,2026-07-30,San Francisco Office,San Jose Client Site,Territory sales review #15,666.67,business
+T0016,EMP001,2026-08-08,2026-08-13,San Francisco Office,San Jose Client Site,Territory sales review #16,666.67,business
+T0017,EMP001,2026-08-22,2026-08-27,San Francisco Office,San Jose Client Site,Territory sales review #17,666.67,business
+T0018,EMP001,2026-09-05,2026-09-10,San Francisco Office,San Jose Client Site,Territory sales review #18,666.67,business
+T0019,EMP001,2026-09-19,2026-09-24,San Francisco Office,San Jose Client Site,Territory sales review #19,666.67,business
+T0020,EMP001,2026-10-03,2026-10-08,San Francisco Office,San Jose Client Site,Territory sales review #20,666.67,business
+T0021,EMP001,2026-10-17,2026-10-22,San Francisco Office,San Jose Client Site,Territory sales review #21,666.67,business
+T0022,EMP001,2026-10-31,2026-11-05,San Francisco Office,San Jose Client Site,Territory sales review #22,666.67,business
+T0023,EMP001,2026-11-14,2026-11-19,San Francisco Office,San Jose Client Site,Territory sales review #23,666.67,business
+T0024,EMP001,2026-11-28,2026-12-03,San Francisco Office,San Jose Client Site,Territory sales review #24,666.59,business
+T0025,EMP002,2026-01-10,2026-01-15,Downtown LA HQ,Irvine Medical Center,Territory sales review #1,645.83,business
+T0026,EMP002,2026-01-24,2026-01-29,Downtown LA HQ,Irvine Medical Center,Territory sales review #2,645.83,business
+T0027,EMP002,2026-02-07,2026-02-12,Downtown LA HQ,Irvine Medical Center,Territory sales review #3,645.83,business
+T0028,EMP002,2026-02-21,2026-02-26,Downtown LA HQ,Irvine Medical Center,Territory sales review #4,645.83,business
+T0029,EMP002,2026-03-07,2026-03-12,Downtown LA HQ,Irvine Medical Center,Territory sales review #5,645.83,business
+T0030,EMP002,2026-03-21,2026-03-26,Downtown LA HQ,Irvine Medical Center,Territory sales review #6,645.83,business
+T0031,EMP002,2026-04-04,2026-04-09,Downtown LA HQ,Irvine Medical Center,Territory sales review #7,645.83,business
+T0032,EMP002,2026-04-18,2026-04-23,Downtown LA HQ,Irvine Medical Center,Territory sales review #8,645.83,business
+T0033,EMP002,2026-05-02,2026-05-07,Downtown LA HQ,Irvine Medical Center,Territory sales review #9,645.83,business
+T0034,EMP002,2026-05-16,2026-05-21,Downtown LA HQ,Irvine Medical Center,Territory sales review #10,645.83,business
+T0035,EMP002,2026-05-30,2026-06-04,Downtown LA HQ,Irvine Medical Center,Territory sales review #11,645.83,business
+T0036,EMP002,2026-06-13,2026-06-18,Downtown LA HQ,Irvine Medical Center,Territory sales review #12,645.83,business
+T0037,EMP002,2026-06-27,2026-07-02,Downtown LA HQ,Irvine Medical Center,Territory sales review #13,645.83,business
+T0038,EMP002,2026-07-11,2026-07-16,Downtown LA HQ,Irvine Medical Center,Territory sales review #14,645.83,business
+T0039,EMP002,2026-07-25,2026-07-30,Downtown LA HQ,Irvine Medical Center,Territory sales review #15,645.83,business
+T0040,EMP002,2026-08-08,2026-08-13,Downtown LA HQ,Irvine Medical Center,Territory sales review #16,645.83,business
+T0041,EMP002,2026-08-22,2026-08-27,Downtown LA HQ,Irvine Medical Center,Territory sales review #17,645.83,business
+T0042,EMP002,2026-09-05,2026-09-10,Downtown LA HQ,Irvine Medical Center,Territory sales review #18,645.83,business
+T0043,EMP002,2026-09-19,2026-09-24,Downtown LA HQ,Irvine Medical Center,Territory sales review #19,645.83,business
+T0044,EMP002,2026-10-03,2026-10-08,Downtown LA HQ,Irvine Medical Center,Territory sales review #20,645.83,business
+T0045,EMP002,2026-10-17,2026-10-22,Downtown LA HQ,Irvine Medical Center,Territory sales review #21,645.83,business
+T0046,EMP002,2026-10-31,2026-11-05,Downtown LA HQ,Irvine Medical Center,Territory sales review #22,645.83,business
+T0047,EMP002,2026-11-14,2026-11-19,Downtown LA HQ,Irvine Medical Center,Territory sales review #23,645.83,business
+T0048,EMP002,2026-11-28,2026-12-03,Downtown LA HQ,Irvine Medical Center,Territory sales review #24,645.91,business
+T0049,EMP003,2026-01-10,2026-01-15,Manhattan Hub,Stamford Regional Partner,Territory sales review #1,583.33,business
+T0050,EMP003,2026-01-24,2026-01-29,Manhattan Hub,Stamford Regional Partner,Territory sales review #2,583.33,business
+T0051,EMP003,2026-02-07,2026-02-12,Manhattan Hub,Stamford Regional Partner,Territory sales review #3,583.33,business
+T0052,EMP003,2026-02-21,2026-02-26,Manhattan Hub,Stamford Regional Partner,Territory sales review #4,583.33,business
+T0053,EMP003,2026-03-07,2026-03-12,Manhattan Hub,Stamford Regional Partner,Territory sales review #5,583.33,business
+T0054,EMP003,2026-03-21,2026-03-26,Manhattan Hub,Stamford Regional Partner,Territory sales review #6,583.33,business
+T0055,EMP003,2026-04-04,2026-04-09,Manhattan Hub,Stamford Regional Partner,Territory sales review #7,583.33,business
+T0056,EMP003,2026-04-18,2026-04-23,Manhattan Hub,Stamford Regional Partner,Territory sales review #8,583.33,business
+T0057,EMP003,2026-05-02,2026-05-07,Manhattan Hub,Stamford Regional Partner,Territory sales review #9,583.33,business
+T0058,EMP003,2026-05-16,2026-05-21,Manhattan Hub,Stamford Regional Partner,Territory sales review #10,583.33,business
+T0059,EMP003,2026-05-30,2026-06-04,Manhattan Hub,Stamford Regional Partner,Territory sales review #11,583.33,business
+T0060,EMP003,2026-06-13,2026-06-18,Manhattan Hub,Stamford Regional Partner,Territory sales review #12,583.33,business
+T0061,EMP003,2026-06-27,2026-07-02,Manhattan Hub,Stamford Regional Partner,Territory sales review #13,583.33,business
+T0062,EMP003,2026-07-11,2026-07-16,Manhattan Hub,Stamford Regional Partner,Territory sales review #14,583.33,business
+T0063,EMP003,2026-07-25,2026-07-30,Manhattan Hub,Stamford Regional Partner,Territory sales review #15,583.33,business
+T0064,EMP003,2026-08-08,2026-08-13,Manhattan Hub,Stamford Regional Partner,Territory sales review #16,583.33,business
+T0065,EMP003,2026-08-22,2026-08-27,Manhattan Hub,Stamford Regional Partner,Territory sales review #17,583.33,business
+T0066,EMP003,2026-09-05,2026-09-10,Manhattan Hub,Stamford Regional Partner,Territory sales review #18,583.33,business
+T0067,EMP003,2026-09-19,2026-09-24,Manhattan Hub,Stamford Regional Partner,Territory sales review #19,583.33,business
+T0068,EMP003,2026-10-03,2026-10-08,Manhattan Hub,Stamford Regional Partner,Territory sales review #20,583.33,business
+T0069,EMP003,2026-10-17,2026-10-22,Manhattan Hub,Stamford Regional Partner,Territory sales review #21,583.33,business
+T0070,EMP003,2026-10-31,2026-11-05,Manhattan Hub,Stamford Regional Partner,Territory sales review #22,583.33,business
+T0071,EMP003,2026-11-14,2026-11-19,Manhattan Hub,Stamford Regional Partner,Territory sales review #23,583.33,business
+T0072,EMP003,2026-11-28,2026-12-03,Manhattan Hub,Stamford Regional Partner,Territory sales review #24,583.41,business
+T0073,EMP004,2026-01-10,2026-01-15,Dallas Office,Fort Worth Distribution Hub,Territory sales review #1,750.00,business
+T0074,EMP004,2026-01-24,2026-01-29,Dallas Office,Fort Worth Distribution Hub,Territory sales review #2,750.00,business
+T0075,EMP004,2026-02-07,2026-02-12,Dallas Office,Fort Worth Distribution Hub,Territory sales review #3,750.00,business
+T0076,EMP004,2026-02-21,2026-02-26,Dallas Office,Fort Worth Distribution Hub,Territory sales review #4,750.00,business
+T0077,EMP004,2026-03-07,2026-03-12,Dallas Office,Fort Worth Distribution Hub,Territory sales review #5,750.00,business
+T0078,EMP004,2026-03-21,2026-03-26,Dallas Office,Fort Worth Distribution Hub,Territory sales review #6,750.00,business
+T0079,EMP004,2026-04-04,2026-04-09,Dallas Office,Fort Worth Distribution Hub,Territory sales review #7,750.00,business
+T0080,EMP004,2026-04-18,2026-04-23,Dallas Office,Fort Worth Distribution Hub,Territory sales review #8,750.00,business
+T0081,EMP004,2026-05-02,2026-05-07,Dallas Office,Fort Worth Distribution Hub,Territory sales review #9,750.00,business
+T0082,EMP004,2026-05-16,2026-05-21,Dallas Office,Fort Worth Distribution Hub,Territory sales review #10,750.00,business
+T0083,EMP004,2026-05-30,2026-06-04,Dallas Office,Fort Worth Distribution Hub,Territory sales review #11,750.00,business
+T0084,EMP004,2026-06-13,2026-06-18,Dallas Office,Fort Worth Distribution Hub,Territory sales review #12,750.00,business
+T0085,EMP004,2026-06-27,2026-07-02,Dallas Office,Fort Worth Distribution Hub,Territory sales review #13,750.00,business
+T0086,EMP004,2026-07-11,2026-07-16,Dallas Office,Fort Worth Distribution Hub,Territory sales review #14,750.00,business
+T0087,EMP004,2026-07-25,2026-07-30,Dallas Office,Fort Worth Distribution Hub,Territory sales review #15,750.00,business
+T0088,EMP004,2026-08-08,2026-08-13,Dallas Office,Fort Worth Distribution Hub,Territory sales review #16,750.00,business
+T0089,EMP004,2026-08-22,2026-08-27,Dallas Office,Fort Worth Distribution Hub,Territory sales review #17,750.00,business
+T0090,EMP004,2026-09-05,2026-09-10,Dallas Office,Fort Worth Distribution Hub,Territory sales review #18,750.00,business
+T0091,EMP004,2026-09-19,2026-09-24,Dallas Office,Fort Worth Distribution Hub,Territory sales review #19,750.00,business
+T0092,EMP004,2026-10-03,2026-10-08,Dallas Office,Fort Worth Distribution Hub,Territory sales review #20,750.00,business
+T0093,EMP004,2026-10-17,2026-10-22,Dallas Office,Fort Worth Distribution Hub,Territory sales review #21,750.00,business
+T0094,EMP004,2026-10-31,2026-11-05,Dallas Office,Fort Worth Distribution Hub,Territory sales review #22,750.00,business
+T0095,EMP004,2026-11-14,2026-11-19,Dallas Office,Fort Worth Distribution Hub,Territory sales review #23,750.00,business
+T0096,EMP004,2026-11-28,2026-12-03,Dallas Office,Fort Worth Distribution Hub,Territory sales review #24,750.00,business
+T0097,EMP005,2026-01-10,2026-01-15,Miami Branch,Boca Raton Customer Clinic,Territory sales review #1,625.00,business
+T0098,EMP005,2026-01-24,2026-01-29,Miami Branch,Boca Raton Customer Clinic,Territory sales review #2,625.00,business
+T0099,EMP005,2026-02-07,2026-02-12,Miami Branch,Boca Raton Customer Clinic,Territory sales review #3,625.00,business
+T0100,EMP005,2026-02-21,2026-02-26,Miami Branch,Boca Raton Customer Clinic,Territory sales review #4,625.00,business
+T0101,EMP005,2026-03-07,2026-03-12,Miami Branch,Boca Raton Customer Clinic,Territory sales review #5,625.00,business
+T0102,EMP005,2026-03-21,2026-03-26,Miami Branch,Boca Raton Customer Clinic,Territory sales review #6,625.00,business
+T0103,EMP005,2026-04-04,2026-04-09,Miami Branch,Boca Raton Customer Clinic,Territory sales review #7,625.00,business
+T0104,EMP005,2026-04-18,2026-04-23,Miami Branch,Boca Raton Customer Clinic,Territory sales review #8,625.00,business
+T0105,EMP005,2026-05-02,2026-05-07,Miami Branch,Boca Raton Customer Clinic,Territory sales review #9,625.00,business
+T0106,EMP005,2026-05-16,2026-05-21,Miami Branch,Boca Raton Customer Clinic,Territory sales review #10,625.00,business
+T0107,EMP005,2026-05-30,2026-06-04,Miami Branch,Boca Raton Customer Clinic,Territory sales review #11,625.00,business
+T0108,EMP005,2026-06-13,2026-06-18,Miami Branch,Boca Raton Customer Clinic,Territory sales review #12,625.00,business
+T0109,EMP005,2026-06-27,2026-07-02,Miami Branch,Boca Raton Customer Clinic,Territory sales review #13,625.00,business
+T0110,EMP005,2026-07-11,2026-07-16,Miami Branch,Boca Raton Customer Clinic,Territory sales review #14,625.00,business
+T0111,EMP005,2026-07-25,2026-07-30,Miami Branch,Boca Raton Customer Clinic,Territory sales review #15,625.00,business
+T0112,EMP005,2026-08-08,2026-08-13,Miami Branch,Boca Raton Customer Clinic,Territory sales review #16,625.00,business
+T0113,EMP005,2026-08-22,2026-08-27,Miami Branch,Boca Raton Customer Clinic,Territory sales review #17,625.00,business
+T0114,EMP005,2026-09-05,2026-09-10,Miami Branch,Boca Raton Customer Clinic,Territory sales review #18,625.00,business
+T0115,EMP005,2026-09-19,2026-09-24,Miami Branch,Boca Raton Customer Clinic,Territory sales review #19,625.00,business
+T0116,EMP005,2026-10-03,2026-10-08,Miami Branch,Boca Raton Customer Clinic,Territory sales review #20,625.00,business
+T0117,EMP005,2026-10-17,2026-10-22,Miami Branch,Boca Raton Customer Clinic,Territory sales review #21,625.00,business
+T0118,EMP005,2026-10-31,2026-11-05,Miami Branch,Boca Raton Customer Clinic,Territory sales review #22,625.00,business
+T0119,EMP005,2026-11-14,2026-11-19,Miami Branch,Boca Raton Customer Clinic,Territory sales review #23,625.00,business
+T0120,EMP005,2026-11-28,2026-12-03,Miami Branch,Boca Raton Customer Clinic,Territory sales review #24,625.00,business
+T0121,EMP006,2026-01-10,2026-01-15,Chicago Loop,Naperville Territory Account,Territory sales review #1,604.17,business
+T0122,EMP006,2026-01-24,2026-01-29,Chicago Loop,Naperville Territory Account,Territory sales review #2,604.17,business
+T0123,EMP006,2026-02-07,2026-02-12,Chicago Loop,Naperville Territory Account,Territory sales review #3,604.17,business
+T0124,EMP006,2026-02-21,2026-02-26,Chicago Loop,Naperville Territory Account,Territory sales review #4,604.17,business
+T0125,EMP006,2026-03-07,2026-03-12,Chicago Loop,Naperville Territory Account,Territory sales review #5,604.17,business
+T0126,EMP006,2026-03-21,2026-03-26,Chicago Loop,Naperville Territory Account,Territory sales review #6,604.17,business
+T0127,EMP006,2026-04-04,2026-04-09,Chicago Loop,Naperville Territory Account,Territory sales review #7,604.17,business
+T0128,EMP006,2026-04-18,2026-04-23,Chicago Loop,Naperville Territory Account,Territory sales review #8,604.17,business
+T0129,EMP006,2026-05-02,2026-05-07,Chicago Loop,Naperville Territory Account,Territory sales review #9,604.17,business
+T0130,EMP006,2026-05-16,2026-05-21,Chicago Loop,Naperville Territory Account,Territory sales review #10,604.17,business
+T0131,EMP006,2026-05-30,2026-06-04,Chicago Loop,Naperville Territory Account,Territory sales review #11,604.17,business
+T0132,EMP006,2026-06-13,2026-06-18,Chicago Loop,Naperville Territory Account,Territory sales review #12,604.17,business
+T0133,EMP006,2026-06-27,2026-07-02,Chicago Loop,Naperville Territory Account,Territory sales review #13,604.17,business
+T0134,EMP006,2026-07-11,2026-07-16,Chicago Loop,Naperville Territory Account,Territory sales review #14,604.17,business
+T0135,EMP006,2026-07-25,2026-07-30,Chicago Loop,Naperville Territory Account,Territory sales review #15,604.17,business
+T0136,EMP006,2026-08-08,2026-08-13,Chicago Loop,Naperville Territory Account,Territory sales review #16,604.17,business
+T0137,EMP006,2026-08-22,2026-08-27,Chicago Loop,Naperville Territory Account,Territory sales review #17,604.17,business
+T0138,EMP006,2026-09-05,2026-09-10,Chicago Loop,Naperville Territory Account,Territory sales review #18,604.17,business
+T0139,EMP006,2026-09-19,2026-09-24,Chicago Loop,Naperville Territory Account,Territory sales review #19,604.17,business
+T0140,EMP006,2026-10-03,2026-10-08,Chicago Loop,Naperville Territory Account,Territory sales review #20,604.17,business
+T0141,EMP006,2026-10-17,2026-10-22,Chicago Loop,Naperville Territory Account,Territory sales review #21,604.17,business
+T0142,EMP006,2026-10-31,2026-11-05,Chicago Loop,Naperville Territory Account,Territory sales review #22,604.17,business
+T0143,EMP006,2026-11-14,2026-11-19,Chicago Loop,Naperville Territory Account,Territory sales review #23,604.17,business
+T0144,EMP006,2026-11-28,2026-12-03,Chicago Loop,Naperville Territory Account,Territory sales review #24,604.09,business
+T0145,EMP007,2026-01-10,2026-01-15,Denver Office,Boulder Field Account,Territory sales review #1,687.50,business
+T0146,EMP007,2026-01-24,2026-01-29,Denver Office,Boulder Field Account,Territory sales review #2,687.50,business
+T0147,EMP007,2026-02-07,2026-02-12,Denver Office,Boulder Field Account,Territory sales review #3,687.50,business
+T0148,EMP007,2026-02-21,2026-02-26,Denver Office,Boulder Field Account,Territory sales review #4,687.50,business
+T0149,EMP007,2026-03-07,2026-03-12,Denver Office,Boulder Field Account,Territory sales review #5,687.50,business
+T0150,EMP007,2026-03-21,2026-03-26,Denver Office,Boulder Field Account,Territory sales review #6,687.50,business
+T0151,EMP007,2026-04-04,2026-04-09,Denver Office,Boulder Field Account,Territory sales review #7,687.50,business
+T0152,EMP007,2026-04-18,2026-04-23,Denver Office,Boulder Field Account,Territory sales review #8,687.50,business
+T0153,EMP007,2026-05-02,2026-05-07,Denver Office,Boulder Field Account,Territory sales review #9,687.50,business
+T0154,EMP007,2026-05-16,2026-05-21,Denver Office,Boulder Field Account,Territory sales review #10,687.50,business
+T0155,EMP007,2026-05-30,2026-06-04,Denver Office,Boulder Field Account,Territory sales review #11,687.50,business
+T0156,EMP007,2026-06-13,2026-06-18,Denver Office,Boulder Field Account,Territory sales review #12,687.50,business
+T0157,EMP007,2026-06-27,2026-07-02,Denver Office,Boulder Field Account,Territory sales review #13,687.50,business
+T0158,EMP007,2026-07-11,2026-07-16,Denver Office,Boulder Field Account,Territory sales review #14,687.50,business
+T0159,EMP007,2026-07-25,2026-07-30,Denver Office,Boulder Field Account,Territory sales review #15,687.50,business
+T0160,EMP007,2026-08-08,2026-08-13,Denver Office,Boulder Field Account,Territory sales review #16,687.50,business
+T0161,EMP007,2026-08-22,2026-08-27,Denver Office,Boulder Field Account,Territory sales review #17,687.50,business
+T0162,EMP007,2026-09-05,2026-09-10,Denver Office,Boulder Field Account,Territory sales review #18,687.50,business
+T0163,EMP007,2026-09-19,2026-09-24,Denver Office,Boulder Field Account,Territory sales review #19,687.50,business
+T0164,EMP007,2026-10-03,2026-10-08,Denver Office,Boulder Field Account,Territory sales review #20,687.50,business
+T0165,EMP007,2026-10-17,2026-10-22,Denver Office,Boulder Field Account,Territory sales review #21,687.50,business
+T0166,EMP007,2026-10-31,2026-11-05,Denver Office,Boulder Field Account,Territory sales review #22,687.50,business
+T0167,EMP007,2026-11-14,2026-11-19,Denver Office,Boulder Field Account,Territory sales review #23,687.50,business
+T0168,EMP007,2026-11-28,2026-12-03,Denver Office,Boulder Field Account,Territory sales review #24,687.50,business
+T0169,EMP008,2026-01-10,2026-01-15,Seattle Hub,Tacoma Logistics Site,Territory sales review #1,625.00,business
+T0170,EMP008,2026-01-24,2026-01-29,Seattle Hub,Tacoma Logistics Site,Territory sales review #2,625.00,business
+T0171,EMP008,2026-02-07,2026-02-12,Seattle Hub,Tacoma Logistics Site,Territory sales review #3,625.00,business
+T0172,EMP008,2026-02-21,2026-02-26,Seattle Hub,Tacoma Logistics Site,Territory sales review #4,625.00,business
+T0173,EMP008,2026-03-07,2026-03-12,Seattle Hub,Tacoma Logistics Site,Territory sales review #5,625.00,business
+T0174,EMP008,2026-03-21,2026-03-26,Seattle Hub,Tacoma Logistics Site,Territory sales review #6,625.00,business
+T0175,EMP008,2026-04-04,2026-04-09,Seattle Hub,Tacoma Logistics Site,Territory sales review #7,625.00,business
+T0176,EMP008,2026-04-18,2026-04-23,Seattle Hub,Tacoma Logistics Site,Territory sales review #8,625.00,business
+T0177,EMP008,2026-05-02,2026-05-07,Seattle Hub,Tacoma Logistics Site,Territory sales review #9,625.00,business
+T0178,EMP008,2026-05-16,2026-05-21,Seattle Hub,Tacoma Logistics Site,Territory sales review #10,625.00,business
+T0179,EMP008,2026-05-30,2026-06-04,Seattle Hub,Tacoma Logistics Site,Territory sales review #11,625.00,business
+T0180,EMP008,2026-06-13,2026-06-18,Seattle Hub,Tacoma Logistics Site,Territory sales review #12,625.00,business
+T0181,EMP008,2026-06-27,2026-07-02,Seattle Hub,Tacoma Logistics Site,Territory sales review #13,625.00,business
+T0182,EMP008,2026-07-11,2026-07-16,Seattle Hub,Tacoma Logistics Site,Territory sales review #14,625.00,business
+T0183,EMP008,2026-07-25,2026-07-30,Seattle Hub,Tacoma Logistics Site,Territory sales review #15,625.00,business
+T0184,EMP008,2026-08-08,2026-08-13,Seattle Hub,Tacoma Logistics Site,Territory sales review #16,625.00,business
+T0185,EMP008,2026-08-22,2026-08-27,Seattle Hub,Tacoma Logistics Site,Territory sales review #17,625.00,business
+T0186,EMP008,2026-09-05,2026-09-10,Seattle Hub,Tacoma Logistics Site,Territory sales review #18,625.00,business
+T0187,EMP008,2026-09-19,2026-09-24,Seattle Hub,Tacoma Logistics Site,Territory sales review #19,625.00,business
+T0188,EMP008,2026-10-03,2026-10-08,Seattle Hub,Tacoma Logistics Site,Territory sales review #20,625.00,business
+T0189,EMP008,2026-10-17,2026-10-22,Seattle Hub,Tacoma Logistics Site,Territory sales review #21,625.00,business
+T0190,EMP008,2026-10-31,2026-11-05,Seattle Hub,Tacoma Logistics Site,Territory sales review #22,625.00,business
+T0191,EMP008,2026-11-14,2026-11-19,Seattle Hub,Tacoma Logistics Site,Territory sales review #23,625.00,business
+T0192,EMP008,2026-11-28,2026-12-03,Seattle Hub,Tacoma Logistics Site,Territory sales review #24,625.00,business
+T0193,EMP009,2026-01-10,2026-01-15,Phoenix Office,Tucson Regional Client,Territory sales review #1,708.33,business
+T0194,EMP009,2026-01-24,2026-01-29,Phoenix Office,Tucson Regional Client,Territory sales review #2,708.33,business
+T0195,EMP009,2026-02-07,2026-02-12,Phoenix Office,Tucson Regional Client,Territory sales review #3,708.33,business
+T0196,EMP009,2026-02-21,2026-02-26,Phoenix Office,Tucson Regional Client,Territory sales review #4,708.33,business
+T0197,EMP009,2026-03-07,2026-03-12,Phoenix Office,Tucson Regional Client,Territory sales review #5,708.33,business
+T0198,EMP009,2026-03-21,2026-03-26,Phoenix Office,Tucson Regional Client,Territory sales review #6,708.33,business
+T0199,EMP009,2026-04-04,2026-04-09,Phoenix Office,Tucson Regional Client,Territory sales review #7,708.33,business
+T0200,EMP009,2026-04-18,2026-04-23,Phoenix Office,Tucson Regional Client,Territory sales review #8,708.33,business
+T0201,EMP009,2026-05-02,2026-05-07,Phoenix Office,Tucson Regional Client,Territory sales review #9,708.33,business
+T0202,EMP009,2026-05-16,2026-05-21,Phoenix Office,Tucson Regional Client,Territory sales review #10,708.33,business
+T0203,EMP009,2026-05-30,2026-06-04,Phoenix Office,Tucson Regional Client,Territory sales review #11,708.33,business
+T0204,EMP009,2026-06-13,2026-06-18,Phoenix Office,Tucson Regional Client,Territory sales review #12,708.33,business
+T0205,EMP009,2026-06-27,2026-07-02,Phoenix Office,Tucson Regional Client,Territory sales review #13,708.33,business
+T0206,EMP009,2026-07-11,2026-07-16,Phoenix Office,Tucson Regional Client,Territory sales review #14,708.33,business
+T0207,EMP009,2026-07-25,2026-07-30,Phoenix Office,Tucson Regional Client,Territory sales review #15,708.33,business
+T0208,EMP009,2026-08-08,2026-08-13,Phoenix Office,Tucson Regional Client,Territory sales review #16,708.33,business
+T0209,EMP009,2026-08-22,2026-08-27,Phoenix Office,Tucson Regional Client,Territory sales review #17,708.33,business
+T0210,EMP009,2026-09-05,2026-09-10,Phoenix Office,Tucson Regional Client,Territory sales review #18,708.33,business
+T0211,EMP009,2026-09-19,2026-09-24,Phoenix Office,Tucson Regional Client,Territory sales review #19,708.33,business
+T0212,EMP009,2026-10-03,2026-10-08,Phoenix Office,Tucson Regional Client,Territory sales review #20,708.33,business
+T0213,EMP009,2026-10-17,2026-10-22,Phoenix Office,Tucson Regional Client,Territory sales review #21,708.33,business
+T0214,EMP009,2026-10-31,2026-11-05,Phoenix Office,Tucson Regional Client,Territory sales review #22,708.33,business
+T0215,EMP009,2026-11-14,2026-11-19,Phoenix Office,Tucson Regional Client,Territory sales review #23,708.33,business
+T0216,EMP009,2026-11-28,2026-12-03,Phoenix Office,Tucson Regional Client,Territory sales review #24,708.41,business
+T0217,EMP010,2026-01-10,2026-01-15,Des Moines Office,Ames Enterprise Account,Territory sales review #1,625.00,business
+T0218,EMP010,2026-01-24,2026-01-29,Des Moines Office,Ames Enterprise Account,Territory sales review #2,625.00,business
+T0219,EMP010,2026-02-07,2026-02-12,Des Moines Office,Ames Enterprise Account,Territory sales review #3,625.00,business
+T0220,EMP010,2026-02-21,2026-02-26,Des Moines Office,Ames Enterprise Account,Territory sales review #4,625.00,business
+T0221,EMP010,2026-03-07,2026-03-12,Des Moines Office,Ames Enterprise Account,Territory sales review #5,625.00,business
+T0222,EMP010,2026-03-21,2026-03-26,Des Moines Office,Ames Enterprise Account,Territory sales review #6,625.00,business
+T0223,EMP010,2026-04-04,2026-04-09,Des Moines Office,Ames Enterprise Account,Territory sales review #7,625.00,business
+T0224,EMP010,2026-04-18,2026-04-23,Des Moines Office,Ames Enterprise Account,Territory sales review #8,625.00,business
+T0225,EMP010,2026-05-02,2026-05-07,Des Moines Office,Ames Enterprise Account,Territory sales review #9,625.00,business
+T0226,EMP010,2026-05-16,2026-05-21,Des Moines Office,Ames Enterprise Account,Territory sales review #10,625.00,business
+T0227,EMP010,2026-05-30,2026-06-04,Des Moines Office,Ames Enterprise Account,Territory sales review #11,625.00,business
+T0228,EMP010,2026-06-13,2026-06-18,Des Moines Office,Ames Enterprise Account,Territory sales review #12,625.00,business
+T0229,EMP010,2026-06-27,2026-07-02,Des Moines Office,Ames Enterprise Account,Territory sales review #13,625.00,business
+T0230,EMP010,2026-07-11,2026-07-16,Des Moines Office,Ames Enterprise Account,Territory sales review #14,625.00,business
+T0231,EMP010,2026-07-25,2026-07-30,Des Moines Office,Ames Enterprise Account,Territory sales review #15,625.00,business
+T0232,EMP010,2026-08-08,2026-08-13,Des Moines Office,Ames Enterprise Account,Territory sales review #16,625.00,business
+T0233,EMP010,2026-08-22,2026-08-27,Des Moines Office,Ames Enterprise Account,Territory sales review #17,625.00,business
+T0234,EMP010,2026-09-05,2026-09-10,Des Moines Office,Ames Enterprise Account,Territory sales review #18,625.00,business
+T0235,EMP010,2026-09-19,2026-09-24,Des Moines Office,Ames Enterprise Account,Territory sales review #19,625.00,business
+T0236,EMP010,2026-10-03,2026-10-08,Des Moines Office,Ames Enterprise Account,Territory sales review #20,625.00,business
+T0237,EMP010,2026-10-17,2026-10-22,Des Moines Office,Ames Enterprise Account,Territory sales review #21,625.00,business
+T0238,EMP010,2026-10-31,2026-11-05,Des Moines Office,Ames Enterprise Account,Territory sales review #22,625.00,business
+T0239,EMP010,2026-11-14,2026-11-19,Des Moines Office,Ames Enterprise Account,Territory sales review #23,625.00,business
+T0240,EMP010,2026-11-28,2026-12-03,Des Moines Office,Ames Enterprise Account,Territory sales review #24,625.00,business
+T0241,EMP001,2026-03-01,2026-06-15,San Francisco Office,Oakland Warehouse,Quarterly inventory audit,48.00,business
+T0242,EMP004,2026-08-12,2026-08-14,Dallas Office,Plano Site,business,35.00,business

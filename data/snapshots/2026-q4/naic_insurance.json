@@ -1,0 +1,62 @@
+{
+  "source": "NAIC Auto Insurance Database Average Expenditures (2023 report) + AAA Full-Coverage Uplift + State DOI Metro Territory Relativities",
+  "notes": "NAIC state figures measure all-driver average expenditure (including liability-only vehicles). FAVR plans mandate full coverage (e.g., 100/300/50 liability + collision + comprehensive), anchored via full_coverage_favr_uplift = 2098 / 1282 = 1.6365.",
+  "national_average_expenditure": "1282.00",
+  "full_coverage_favr_uplift": "1.6365",
+  "bls_cpi_auto_insurance": {
+    "source": "BLS Consumer Price Index (CPI-U) Motor Vehicle Insurance, U.S. City Average (CUUR0000SETE)",
+    "series_id": "CUUR0000SETE",
+    "avg_2023": "716.01",
+    "dec_2025": "892.88",
+    "oct_2026": "854.60",
+    "factor_2023_to_oct_2026": "1.1936",
+    "factor_2025_to_oct_2026": "0.9571"
+  },
+  "state_average_expenditure": {
+    "AL": "1168.00", "AK": "1185.00", "AZ": "1344.00", "AR": "1145.00", "CA": "1225.00",
+    "CO": "1453.00", "CT": "1420.00", "DE": "1540.00", "DC": "1590.00", "FL": "1865.00",
+    "GA": "1555.00", "HI": "1135.00", "ID": "945.00", "IL": "1153.00", "IN": "980.00",
+    "IA": "873.00", "KS": "1065.00", "KY": "1240.00", "LA": "1795.00", "ME": "910.00",
+    "MD": "1480.00", "MA": "1310.00", "MI": "1495.00", "MN": "1145.00", "MS": "1235.00",
+    "MO": "1185.00", "MT": "1095.00", "NE": "1050.00", "NV": "1525.00", "NH": "965.00",
+    "NJ": "1595.00", "NM": "1175.00", "NY": "1753.00", "NC": "1050.00", "ND": "935.00",
+    "OH": "995.00", "OK": "1230.00", "OR": "1260.00", "PA": "1210.00", "RI": "1490.00",
+    "SC": "1320.00", "SD": "960.00", "TN": "1160.00", "TX": "1429.00", "UT": "1195.00",
+    "VT": "935.00", "VA": "1155.00", "WA": "1152.00", "WV": "1125.00", "WI": "960.00",
+    "WY": "1015.00"
+  },
+  "vehicle_class_multipliers": {
+    "small_sedan": "0.92",
+    "medium_sedan": "0.98",
+    "compact_suv": "1.00",
+    "midsize_suv": "1.06",
+    "pickup": "1.08",
+    "ev": "1.15"
+  },
+  "metro_territory_relativities": {
+    "San Francisco, CA": "1.24",
+    "Los Angeles, CA": "1.32",
+    "San Diego, CA": "1.14",
+    "Sacramento, CA": "1.08",
+    "New York, NY": "1.22",
+    "Miami, FL": "1.28",
+    "Tampa, FL": "1.14",
+    "Chicago, IL": "1.14",
+    "Dallas, TX": "1.10",
+    "Houston, TX": "1.16",
+    "Austin, TX": "1.02",
+    "Denver, CO": "1.08",
+    "Des Moines, IA": "0.96",
+    "Phoenix, AZ": "1.07",
+    "Seattle, WA": "1.10",
+    "Atlanta, GA": "1.15",
+    "Boston, MA": "1.12",
+    "Philadelphia, PA": "1.18",
+    "Charlotte, NC": "1.04",
+    "Columbus, OH": "1.01"
+  },
+  "uncertainty_bands": {
+    "state_doi_territory_adjusted": "0.12",
+    "naic_state_average": "0.22"
+  }
+}

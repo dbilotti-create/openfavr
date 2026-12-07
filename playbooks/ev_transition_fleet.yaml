@@ -1,0 +1,22 @@
+id: ev_transition_fleet
+title: "EV Transition & Home-Charging Fleet"
+description: "Electric-vehicle FAVR standard automobile policy anchored to the 2026 Tesla Model 3 RWD using DOE/EIA 51-state residential electricity cents/kWh rates instead of retail gasoline."
+target_fleet: "Metro Account Managers & ESG-Aligned Fleets (10,000-18,000 business mi/yr)"
+strict_states:
+  - CA
+  - NY
+  - WA
+statutory_notes:
+  - "Uses EPA combined kWh/100mi efficiency and state residential kWh tariffs from EIA snapshot"
+  - "Includes zero-emission urban charging buffer in regional variable rate schedule"
+program_config:
+  program_name: "EV Transition Fleet 2026"
+  tax_year: 2026
+  standard_vehicle_id: "tesla_model3_rwd_2026"
+  retention_years: 4
+  projected_annual_business_miles: 14000
+  projected_total_annual_miles: 18500
+  payment_cadence: "monthly"
+  required_insurance_limits: "100/300/50"
+  optional_high_mileage_rate: "0.00"
+  high_mileage_threshold: null

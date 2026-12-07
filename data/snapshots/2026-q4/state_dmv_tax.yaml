@@ -1,0 +1,302 @@
+schema_version: "1.0"
+source: "State DMV Statutory Fee Schedules, Tax Foundation Combined Sales Tax Rates, and State Expense Indemnification Statutes"
+
+strict_indemnification_states:
+  CA:
+    statute: "California Labor Code § 2802 & PAGA (Lab. Code § 2698)"
+    requires_actual_cost_true_up: true
+    statutory_interest_pct: "0.10"
+  IL:
+    statute: "Illinois Wage Payment and Collection Act (820 ILCS 115/9.5)"
+    requires_actual_cost_true_up: true
+    statutory_interest_pct: "0.05"
+  MA:
+    statute: "Massachusetts Wage Act (M.G.L. c. 149 § 148A)"
+    requires_actual_cost_true_up: true
+    statutory_interest_pct: "0.12"
+  DC:
+    statute: "D.C. Mun. Regs. tit. 7 § 910"
+    requires_actual_cost_true_up: true
+    statutory_interest_pct: "0.06"
+  IA:
+    statute: "Iowa Code § 91A.3(6)"
+    requires_actual_cost_true_up: true
+    statutory_interest_pct: "0.05"
+  MT:
+    statute: "Mont. Code Ann. § 39-2-701"
+    requires_actual_cost_true_up: true
+    statutory_interest_pct: "0.10"
+  ND:
+    statute: "N.D. Cent. Code § 34-02-01"
+    requires_actual_cost_true_up: true
+    statutory_interest_pct: "0.06"
+  NH:
+    statute: "N.H. Rev. Stat. Ann. § 275:57"
+    requires_actual_cost_true_up: true
+    statutory_interest_pct: "0.05"
+  SD:
+    statute: "S.D. Codified Laws § 60-2-1"
+    requires_actual_cost_true_up: true
+    statutory_interest_pct: "0.10"
+
+states:
+  AL:
+    sales_tax_rate: "0.0425"
+    annual_registration_flat: "23.00"
+    ad_valorem_rate: "0.0080"
+    citation: "Ala. Code § 40-23-2(4) (2% state + local auto tax) & § 40-12-242"
+  AK:
+    sales_tax_rate: "0.0180"
+    annual_registration_flat: "50.00"
+    ad_valorem_rate: "0.0000"
+    citation: "AS 28.10.421 (biennial $100 registration) & local borough sales tax"
+  AZ:
+    sales_tax_rate: "0.0830"
+    annual_registration_flat: "45.00"
+    ad_valorem_rate: "0.0110"
+    citation: "A.R.S. § 28-5801 (Vehicle License Tax)"
+  AR:
+    sales_tax_rate: "0.0650"
+    annual_registration_flat: "25.00"
+    ad_valorem_rate: "0.0070"
+    citation: "Ark. Code § 26-52-510 & § 27-14-601 (county personal property tax)"
+  CA:
+    sales_tax_rate: "0.0885"
+    annual_registration_flat: "215.00"
+    ad_valorem_rate: "0.0065"
+    citation: "CA Veh. Code § 9250 & Rev. & Tax Code § 10752 (0.65% VLF)"
+  CO:
+    sales_tax_rate: "0.0780"
+    annual_registration_flat: "95.00"
+    ad_valorem_rate: "0.0090"
+    citation: "C.R.S. § 42-3-107 (Specific Ownership Tax)"
+  CT:
+    sales_tax_rate: "0.0635"
+    annual_registration_flat: "60.00"
+    ad_valorem_rate: "0.0140"
+    citation: "Conn. Gen. Stat. § 14-49 & § 12-71e (municipal motor vehicle mill cap)"
+  DE:
+    sales_tax_rate: "0.0425"
+    annual_registration_flat: "40.00"
+    ad_valorem_rate: "0.0000"
+    citation: "30 Del. C. § 3002 (4.25% document fee) & 21 Del. C. § 2151"
+  DC:
+    sales_tax_rate: "0.0700"
+    annual_registration_flat: "115.00"
+    ad_valorem_rate: "0.0000"
+    citation: "D.C. Code § 50-2201.03 (excise title tax) & § 50-1501.03"
+  FL:
+    sales_tax_rate: "0.0680"
+    annual_registration_flat: "65.00"
+    ad_valorem_rate: "0.0000"
+    citation: "FL Stat. § 320.08 & § 212.05"
+  GA:
+    sales_tax_rate: "0.0700"
+    annual_registration_flat: "25.00"
+    ad_valorem_rate: "0.0000"
+    citation: "GA Code § 48-5C-1 (7% TAVT) & § 40-2-151"
+  HI:
+    sales_tax_rate: "0.0450"
+    annual_registration_flat: "145.00"
+    ad_valorem_rate: "0.0000"
+    citation: "HRS § 249-31 & § 237-13 (GET + county weight tax)"
+  ID:
+    sales_tax_rate: "0.0600"
+    annual_registration_flat: "69.00"
+    ad_valorem_rate: "0.0000"
+    citation: "Idaho Code § 49-402 & § 63-3619"
+  IL:
+    sales_tax_rate: "0.0885"
+    annual_registration_flat: "151.00"
+    ad_valorem_rate: "0.0000"
+    citation: "625 ILCS 5/3-806 ($151 passenger registration)"
+  IN:
+    sales_tax_rate: "0.0700"
+    annual_registration_flat: "21.35"
+    ad_valorem_rate: "0.0075"
+    citation: "IC 6-6-5 (Vehicle Excise Tax) & IC 9-18.1-5"
+  IA:
+    sales_tax_rate: "0.0500"
+    annual_registration_flat: "40.00"
+    ad_valorem_rate: "0.0080"
+    citation: "Iowa Code § 321.109 (1% weight/value reg fee + 5% new reg fee)"
+  KS:
+    sales_tax_rate: "0.0870"
+    annual_registration_flat: "42.25"
+    ad_valorem_rate: "0.0110"
+    citation: "K.S.A. § 79-5105 (county motor vehicle property tax) & § 8-143"
+  KY:
+    sales_tax_rate: "0.0600"
+    annual_registration_flat: "21.00"
+    ad_valorem_rate: "0.0095"
+    citation: "KRS § 138.460 (6% usage tax) & § 132.487 (ad valorem tax)"
+  LA:
+    sales_tax_rate: "0.0950"
+    annual_registration_flat: "20.00"
+    ad_valorem_rate: "0.0000"
+    citation: "La. R.S. 47:302 & 47:463 (biennial registration)"
+  ME:
+    sales_tax_rate: "0.0550"
+    annual_registration_flat: "35.00"
+    ad_valorem_rate: "0.0115"
+    citation: "36 M.R.S. § 1482 (municipal excise tax) & 29-A M.R.S. § 501"
+  MD:
+    sales_tax_rate: "0.0600"
+    annual_registration_flat: "110.50"
+    ad_valorem_rate: "0.0000"
+    citation: "Md. Transp. Code § 13-809 (6% excise tax) & § 13-912"
+  MA:
+    sales_tax_rate: "0.0625"
+    annual_registration_flat: "60.00"
+    ad_valorem_rate: "0.0125"
+    citation: "M.G.L. c. 60A § 1 (Motor Vehicle Excise) & c. 90 § 33"
+  MI:
+    sales_tax_rate: "0.0600"
+    annual_registration_flat: "35.00"
+    ad_valorem_rate: "0.0055"
+    citation: "MCL 257.801 (MSRP-based registration tax) & MCL 205.52"
+  MN:
+    sales_tax_rate: "0.06875"
+    annual_registration_flat: "35.00"
+    ad_valorem_rate: "0.0110"
+    citation: "Minn. Stat. § 168.013 (1.54% depreciated registration tax) & § 297B.02"
+  MS:
+    sales_tax_rate: "0.0500"
+    annual_registration_flat: "14.00"
+    ad_valorem_rate: "0.0120"
+    citation: "Miss. Code § 27-65-17 (5% auto sales tax) & § 27-51-19 (ad valorem)"
+  MO:
+    sales_tax_rate: "0.0830"
+    annual_registration_flat: "33.00"
+    ad_valorem_rate: "0.0100"
+    citation: "RSMo § 144.070 & § 137.115 (county personal property tax)"
+  MT:
+    sales_tax_rate: "0.0000"
+    annual_registration_flat: "217.00"
+    ad_valorem_rate: "0.0040"
+    citation: "Mont. Code § 61-3-321 (tiered registration + county option tax, 0% sales tax)"
+  NE:
+    sales_tax_rate: "0.0700"
+    annual_registration_flat: "30.00"
+    ad_valorem_rate: "0.0095"
+    citation: "Neb. Rev. Stat. § 60-3,187 (Motor Vehicle Tax) & § 77-2703"
+  NV:
+    sales_tax_rate: "0.0825"
+    annual_registration_flat: "33.00"
+    ad_valorem_rate: "0.0115"
+    citation: "NRS § 371.040 (Governmental Services Tax) & § 482.480"
+  NH:
+    sales_tax_rate: "0.0000"
+    annual_registration_flat: "43.20"
+    ad_valorem_rate: "0.0105"
+    citation: "N.H. RSA § 261:153 (municipal permit fee) & § 261:141 (0% sales tax)"
+  NJ:
+    sales_tax_rate: "0.06625"
+    annual_registration_flat: "84.00"
+    ad_valorem_rate: "0.0000"
+    citation: "N.J.S.A. 39:3-8 & 54:32B-3"
+  NM:
+    sales_tax_rate: "0.0400"
+    annual_registration_flat: "62.00"
+    ad_valorem_rate: "0.0000"
+    citation: "NMSA § 7-14-4 (4% MV Excise Tax) & § 66-6-2"
+  NY:
+    sales_tax_rate: "0.0850"
+    annual_registration_flat: "85.00"
+    ad_valorem_rate: "0.0000"
+    citation: "NY VTL § 401 & NY Tax Law § 1105"
+  NC:
+    sales_tax_rate: "0.0300"
+    annual_registration_flat: "46.00"
+    ad_valorem_rate: "0.0085"
+    citation: "N.C.G.S. § 105-187.3 (3% Highway Use Tax) & § 105-330 (county property tax)"
+  ND:
+    sales_tax_rate: "0.0500"
+    annual_registration_flat: "95.00"
+    ad_valorem_rate: "0.0000"
+    citation: "N.D.C.C. § 57-40.3-02 (5% MV Excise Tax) & § 39-04-19"
+  OH:
+    sales_tax_rate: "0.0725"
+    annual_registration_flat: "55.00"
+    ad_valorem_rate: "0.0000"
+    citation: "ORC § 4503.04 & § 5739.02"
+  OK:
+    sales_tax_rate: "0.0450"
+    annual_registration_flat: "96.00"
+    ad_valorem_rate: "0.0000"
+    citation: "68 O.S. § 2103 (MV Excise Tax) & 47 O.S. § 1132"
+  OR:
+    sales_tax_rate: "0.0050"
+    annual_registration_flat: "68.00"
+    ad_valorem_rate: "0.0000"
+    citation: "ORS § 320.405 (0.5% privilege tax) & § 803.420 (biennial registration)"
+  PA:
+    sales_tax_rate: "0.0650"
+    annual_registration_flat: "45.00"
+    ad_valorem_rate: "0.0000"
+    citation: "75 Pa.C.S. § 1912 & 72 P.S. § 7202"
+  RI:
+    sales_tax_rate: "0.0700"
+    annual_registration_flat: "45.00"
+    ad_valorem_rate: "0.0000"
+    citation: "R.I. Gen. Laws § 44-18-18 & § 31-6-1 (auto excise phased out)"
+  SC:
+    sales_tax_rate: "0.0165"
+    annual_registration_flat: "20.00"
+    ad_valorem_rate: "0.0145"
+    citation: "S.C. Code § 12-36-2110 ($500 IMF cap) & § 12-37-2640 (county vehicle PPT)"
+  SD:
+    sales_tax_rate: "0.0400"
+    annual_registration_flat: "85.00"
+    ad_valorem_rate: "0.0000"
+    citation: "SDCL § 32-5B-1 (4% MV Excise Tax) & § 32-5-6"
+  TN:
+    sales_tax_rate: "0.0925"
+    annual_registration_flat: "29.00"
+    ad_valorem_rate: "0.0000"
+    citation: "Tenn. Code § 67-6-202 & § 55-4-111"
+  TX:
+    sales_tax_rate: "0.0625"
+    annual_registration_flat: "75.00"
+    ad_valorem_rate: "0.0000"
+    citation: "TX Tax Code § 152.021 (6.25% motor vehicle tax) & Transp. Code § 502.252"
+  UT:
+    sales_tax_rate: "0.0725"
+    annual_registration_flat: "44.00"
+    ad_valorem_rate: "0.0065"
+    citation: "Utah Code § 59-2-405.1 (age-based uniform fee) & § 41-1a-1206"
+  VT:
+    sales_tax_rate: "0.0600"
+    annual_registration_flat: "89.00"
+    ad_valorem_rate: "0.0000"
+    citation: "32 V.S.A. § 8903 (6% Purchase & Use Tax) & 23 V.S.A. § 361"
+  VA:
+    sales_tax_rate: "0.0415"
+    annual_registration_flat: "40.00"
+    ad_valorem_rate: "0.0150"
+    citation: "Va. Code § 58.1-2402 (4.15% Motor Vehicle Sales Tax) & § 58.1-3503 (local PPT)"
+  WA:
+    sales_tax_rate: "0.0950"
+    annual_registration_flat: "120.00"
+    ad_valorem_rate: "0.0040"
+    citation: "RCW 46.17 & 82.08 (plus RTA MVET proxy)"
+  WV:
+    sales_tax_rate: "0.0600"
+    annual_registration_flat: "51.50"
+    ad_valorem_rate: "0.0110"
+    citation: "W. Va. Code § 11-15-3c (6% privilege tax) & § 11-5-1 (personal property tax)"
+  WI:
+    sales_tax_rate: "0.0550"
+    annual_registration_flat: "85.00"
+    ad_valorem_rate: "0.0000"
+    citation: "Wis. Stat. § 77.52 & § 341.25 ($85 auto registration)"
+  WY:
+    sales_tax_rate: "0.0550"
+    annual_registration_flat: "30.00"
+    ad_valorem_rate: "0.0110"
+    citation: "Wyo. Stat. § 31-3-101 (county registration valuation tax) & § 39-15-104"
+  DEFAULT:
+    sales_tax_rate: "0.0650"
+    annual_registration_flat: "140.00"
+    ad_valorem_rate: "0.0050"
+    citation: "National baseline composite (6.5% combined sales tax, $140 flat registration, 0.5% ad-valorem proxy)"

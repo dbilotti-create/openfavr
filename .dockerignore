@@ -1,0 +1,10 @@
+.git
+.pytest_cache
+__pycache__
+*.pyc
+*.pyo
+build/
+data/raw_filings/
+*.sqlite
+*.db
+.env

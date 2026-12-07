@@ -1,0 +1,22 @@
+id: field_service_pickup
+title: "High-Mileage Field Service Pickup Fleet"
+description: "5-year retention policy designed for technical field service, construction, and telecom crews driving light-duty pickups with higher property-damage liability protection (100/300/100)."
+target_fleet: "Field Engineers & Service Technicians (18,000-28,000 business mi/yr)"
+strict_states:
+  - CA
+  - TX
+  - FL
+statutory_notes:
+  - "2026 Ford F-150 XL ($39,800 MSRP) well under the $61,700 IRS Notice 2026-10 standard auto cap"
+  - "Elevated 100/300/100 liability floor + mandatory § 6.06 VIN and dec-page expiration tracking"
+program_config:
+  program_name: "Field Service Pickup Fleet 2026"
+  tax_year: 2026
+  standard_vehicle_id: "ford_f150_xl_2026"
+  retention_years: 5
+  projected_annual_business_miles: 20000
+  projected_total_annual_miles: 24000
+  payment_cadence: "biweekly"
+  required_insurance_limits: "100/300/100"
+  optional_high_mileage_rate: "0.00"
+  high_mileage_threshold: null

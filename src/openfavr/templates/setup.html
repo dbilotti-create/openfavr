@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenFAVR Setup — First-Run CFO Workspace Initialization</title>
+  <style>
+    :root { --bg:#0b101b; --card:#121a2b; --border:#23304c; --text:#e6edf7; --muted:#93a4c3; --accent:#38bdf8; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--bg); color:var(--text); padding:28px; }
+    .card { max-width:660px; margin:24px auto; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:26px; }
+    h1 { margin:0 0 6px; font-size:1.3rem; color:var(--accent); }
+    label { display:block; font-size:.84rem; color:var(--muted); margin:12px 0 4px; }
+    input, select, textarea { width:100%; background:#0b101b; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:9px 11px; }
+    button { margin-top:18px; width:100%; background:var(--accent); color:#06121f; border:0; border-radius:8px; padding:11px; font-weight:700; cursor:pointer; }
+    .mono { margin-top:10px; font-family:ui-monospace,Consolas,monospace; font-size:.82rem; color:var(--muted); white-space:pre-wrap; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Welcome to OpenFAVR</h1>
+    <div class="mono">First-Run Setup Wizard — Zero CLI Required. Creates your CFO Admin &amp; initializes IRS §6 fleet ledger.</div>
+
+    <label for="sEmail">CFO / Administrator Work Email</label>
+    <input id="sEmail" type="email" placeholder="cfo@company.com" />
+
+    <label for="sPass">Admin Password (minimum 8 characters)</label>
+    <input id="sPass" type="password" placeholder="StrongPassword2026!" />
+
+    <label for="sPlaybook">Quick-Start Fleet Policy Playbook (Optional)</label>
+    <select id="sPlaybook">
+      <option value="">-- Custom / Select Playbook Preset --</option>
+    </select>
+
+    <label for="sProg">Program Name</label>
+    <input id="sProg" value="Company FAVR Vehicle Program 2026" />
+
+    <label for="sVeh">Standard Automobile (EPA 2026)</label>
+    <select id="sVeh">
+      <option value="toyota_rav4_le_2026" selected>2026 Toyota RAV4 LE ($31,500)</option>
+      <option value="honda_accord_lx_2026">2026 Honda Accord LX ($29,400)</option>
+      <option value="ford_f150_xl_2026">2026 Ford F-150 XL ($39,800)</option>
+      <option value="tesla_model3_rwd_2026">2026 Tesla Model 3 RWD ($42,490)</option>
+    </select>
+
+    <label for="sRosterFile">Optional Custom Roster CSV (leave blank to preload 10-driver multi-state demo fleet)</label>
+    <input id="sRosterFile" type="file" accept=".csv" />
+
+    <button id="btnBootstrap">Initialize Workspace &amp; Launch Portal →</button>
+    <div id="setupStatus" class="mono"></div>
+  </div>
+  <script>
+    let customRosterCsv = null;
+    const playbooksById = {};
+    fetch("/api/playbooks").then(r => r.json()).then(data => {
+      const sel = document.getElementById("sPlaybook");
+      for (const pb of (data.playbooks || [])) {
+        playbooksById[pb.id] = pb;
+        const opt = document.createElement("option");
+        opt.value = pb.id;
+        opt.textContent = `${pb.title} (${pb.program_config.standard_vehicle_id})`;
+        sel.appendChild(opt);
+      }
+    }).catch(() => {});
+    document.getElementById("sPlaybook").addEventListener("change", (ev) => {
+      const pb = playbooksById[ev.target.value];
+      if (!pb) return;
+      document.getElementById("sProg").value = pb.program_config.program_name;
+      const vehSel = document.getElementById("sVeh");
+      for (const opt of vehSel.options) {
+        if (opt.value === pb.program_config.standard_vehicle_id) {
+          vehSel.value = opt.value;
+          return;
+        }
+      }
+      const extra = document.createElement("option");
+      extra.value = pb.program_config.standard_vehicle_id;
+      extra.textContent = pb.program_config.standard_vehicle_id;
+      vehSel.appendChild(extra);
+      vehSel.value = extra.value;
+    });
+    document.getElementById("sRosterFile").addEventListener("change", (ev) => {
+      const f = ev.target.files && ev.target.files[0];
+      if (!f) { customRosterCsv = null; return; }
+      const r = new FileReader();
+      r.onload = () => { customRosterCsv = String(r.result || ""); };
+      r.readAsText(f);
+    });
+    document.getElementById("btnBootstrap").addEventListener("click", async () => {
+      const resp = await fetch("/api/portal/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          admin_email: document.getElementById("sEmail").value.trim(),
+          admin_password: document.getElementById("sPass").value,
+          program_name: document.getElementById("sProg").value.trim(),
+          standard_vehicle_id: document.getElementById("sVeh").value,
+          load_demo_fleet: !customRosterCsv,
+          roster_csv_text: customRosterCsv,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        document.getElementById("setupStatus").textContent = JSON.stringify(data, null, 2);
+        return;
+      }
+      window.location.href = "/portal";
+    });
+  </script>
+</body>
+</html>

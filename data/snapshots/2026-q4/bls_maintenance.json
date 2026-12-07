@@ -1,0 +1,30 @@
+{
+  "source": "BLS CPI Motor Vehicle Maintenance & Repair + AAA Your Driving Costs Class Baselines",
+  "base_per_mile_by_class": {
+    "small_sedan": "0.1110",
+    "medium_sedan": "0.1142",
+    "compact_suv": "0.1206",
+    "midsize_suv": "0.1250",
+    "pickup": "0.1310",
+    "ev": "0.0850"
+  },
+  "regional_labor_multipliers": {
+    "national": "1.00",
+    "west": "1.08",
+    "northeast": "1.07",
+    "midwest": "0.96",
+    "south": "0.95"
+  },
+  "state_to_census_region": {
+    "CT": "northeast", "ME": "northeast", "MA": "northeast", "NH": "northeast", "NJ": "northeast",
+    "NY": "northeast", "PA": "northeast", "RI": "northeast", "VT": "northeast",
+    "IL": "midwest", "IN": "midwest", "IA": "midwest", "KS": "midwest", "MI": "midwest",
+    "MN": "midwest", "MO": "midwest", "NE": "midwest", "ND": "midwest", "OH": "midwest",
+    "SD": "midwest", "WI": "midwest",
+    "AL": "south", "AR": "south", "DE": "south", "DC": "south", "FL": "south", "GA": "south",
+    "KY": "south", "LA": "south", "MD": "south", "MS": "south", "NC": "south", "OK": "south",
+    "SC": "south", "TN": "south", "TX": "south", "VA": "south", "WV": "south",
+    "AK": "west", "AZ": "west", "CA": "west", "CO": "west", "HI": "west", "ID": "west",
+    "MT": "west", "NV": "west", "NM": "west", "OR": "west", "UT": "west", "WA": "west", "WY": "west"
+  }
+}

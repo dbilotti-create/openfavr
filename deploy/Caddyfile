@@ -1,0 +1,8 @@
+{
+  email {$OPENFAVR_ADMIN_EMAIL:admin@example.com}
+}
+
+{$OPENFAVR_DOMAIN:localhost} {
+  encode zstd gzip
+  reverse_proxy openfavr:8000
+}

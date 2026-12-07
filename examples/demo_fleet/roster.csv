@@ -1,0 +1,11 @@
+employee_id,name,residence_city,residence_state,residence_zip,territory_city,territory_state,territory_zip,hire_date,termination_date,is_control_employee,is_management,projected_annual_business_miles,projected_total_annual_miles
+EMP001,Elena Rostova,San Francisco,CA,94107,San Francisco,CA,94107,2024-03-01,,false,false,16000,21000
+EMP002,Marcus Vance,Los Angeles,CA,90012,Los Angeles,CA,90012,2023-06-15,,false,true,15500,20000
+EMP003,Nadia Chen,New York,NY,10013,New York,NY,10013,2024-01-10,,false,false,14000,19000
+EMP004,Travis Boone,Dallas,TX,75201,Dallas,TX,75201,2022-09-01,,false,false,18000,23000
+EMP005,Camila Ortiz,Miami,FL,33131,Miami,FL,33131,2025-02-01,,false,true,15000,20000
+EMP006,Devon Brooks,Chicago,IL,60607,Chicago,IL,60607,2024-07-01,,false,false,14500,19500
+EMP007,Hannah Lind,Denver,CO,80202,Denver,CO,80202,2023-11-12,,false,false,16500,21500
+EMP008,Julian Park,Seattle,WA,98101,Seattle,WA,98101,2024-05-20,,false,true,15000,20000
+EMP009,Sofia Alvarez,Phoenix,AZ,85004,Phoenix,AZ,85004,2025-01-15,,false,false,17000,22000
+EMP010,Owen Miller,Des Moines,IA,50309,Des Moines,IA,50309,2023-04-01,,false,false,15000,20000

@@ -1,0 +1,74 @@
+services:
+  openfavr:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      OPENFAVR_PRODUCTION: "1"
+      OPENFAVR_SQLITE_WAL: "1"
+      OPENFAVR_SNAPSHOT_DIR: /app/data/snapshots/2026-q4
+      OPENFAVR_PORTAL_DB: /data/state/openfavr_portal.sqlite
+      OPENFAVR_PII_KEY: ${OPENFAVR_PII_KEY:?OPENFAVR_PII_KEY must be set in .env}
+      OPENFAVR_PII_KEY_ID: ${OPENFAVR_PII_KEY_ID:-k1}
+      OPENFAVR_DOWNLOAD_SECRET: ${OPENFAVR_DOWNLOAD_SECRET:?OPENFAVR_DOWNLOAD_SECRET must be set in .env}
+      OPENFAVR_BASE_URL: https://${OPENFAVR_DOMAIN:-localhost}
+      OPENFAVR_SMTP_HOST: ${OPENFAVR_SMTP_HOST:-}
+      OPENFAVR_SMTP_PORT: ${OPENFAVR_SMTP_PORT:-587}
+      OPENFAVR_SMTP_USER: ${OPENFAVR_SMTP_USER:-}
+      OPENFAVR_SMTP_PASSWORD: ${OPENFAVR_SMTP_PASSWORD:-}
+      OPENFAVR_SMTP_FROM: ${OPENFAVR_SMTP_FROM:-noreply@openfavr.local}
+      OPENFAVR_SLACK_WEBHOOK_URL: ${OPENFAVR_SLACK_WEBHOOK_URL:-}
+      OPENFAVR_S3_BUCKET: ${OPENFAVR_S3_BUCKET:-}
+      OPENFAVR_S3_ENDPOINT: ${OPENFAVR_S3_ENDPOINT:-}
+      OPENFAVR_S3_ACCESS_KEY: ${OPENFAVR_S3_ACCESS_KEY:-}
+      OPENFAVR_S3_SECRET_KEY: ${OPENFAVR_S3_SECRET_KEY:-}
+      DATABASE_URL: ${DATABASE_URL:-}
+    volumes:
+      - openfavr_state:/data/state
+    restart: unless-stopped
+
+  openfavr-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["openfavr", "worker", "--db", "/data/state/openfavr_portal.sqlite", "--interval", "3600"]
+    environment:
+      OPENFAVR_SQLITE_WAL: "1"
+      OPENFAVR_SNAPSHOT_DIR: /app/data/snapshots/2026-q4
+      OPENFAVR_PORTAL_DB: /data/state/openfavr_portal.sqlite
+      OPENFAVR_PII_KEY: ${OPENFAVR_PII_KEY:?OPENFAVR_PII_KEY must be set in .env}
+      OPENFAVR_SMTP_HOST: ${OPENFAVR_SMTP_HOST:-}
+      OPENFAVR_SMTP_PORT: ${OPENFAVR_SMTP_PORT:-587}
+      OPENFAVR_SMTP_USER: ${OPENFAVR_SMTP_USER:-}
+      OPENFAVR_SMTP_PASSWORD: ${OPENFAVR_SMTP_PASSWORD:-}
+      OPENFAVR_SMTP_FROM: ${OPENFAVR_SMTP_FROM:-noreply@openfavr.local}
+      OPENFAVR_SLACK_WEBHOOK_URL: ${OPENFAVR_SLACK_WEBHOOK_URL:-}
+      OPENFAVR_IMAP_HOST: ${OPENFAVR_IMAP_HOST:-}
+      OPENFAVR_IMAP_USER: ${OPENFAVR_IMAP_USER:-}
+      OPENFAVR_IMAP_PASSWORD: ${OPENFAVR_IMAP_PASSWORD:-}
+    volumes:
+      - openfavr_state:/data/state
+    depends_on:
+      - openfavr
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.8-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      OPENFAVR_DOMAIN: ${OPENFAVR_DOMAIN:-localhost}
+      OPENFAVR_ADMIN_EMAIL: ${OPENFAVR_ADMIN_EMAIL:-admin@example.com}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - openfavr
+    restart: unless-stopped
+
+volumes:
+  openfavr_state:
+  caddy_data:
+  caddy_config:

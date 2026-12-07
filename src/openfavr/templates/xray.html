@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenFAVR X-Ray — CFO Vendor &amp; Allowance Shadow Audit</title>
+  <style>
+    :root { --bg:#0b101b; --card:#121a2b; --border:#23304c; --text:#e6edf7; --muted:#93a4c3; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--bg); color:var(--text); line-height:1.45; }
+    header { background:#0e1525; border-bottom:1px solid var(--border); padding:16px 26px; display:flex; justify-content:space-between; align-items:center; }
+    main { max-width:1280px; margin:0 auto; padding:22px; display:grid; gap:18px; }
+    .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:16px; }
+    .grid-4 { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; }
+    h1 { margin:0; font-size:1.2rem; }
+    h2 { margin:0 0 10px; font-size:1rem; color:var(--accent); }
+    label { display:block; font-size:.82rem; color:var(--muted); margin:8px 0 4px; }
+    input, textarea, select { width:100%; background:#0b101b; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px; }
+    button { margin-top:10px; background:var(--accent); color:#06121f; border:0; border-radius:8px; padding:9px 14px; font-weight:600; cursor:pointer; }
+    button.secondary { background:transparent; color:var(--text); border:1px solid var(--border); margin-left:8px; }
+    .kpi { font-size:1.45rem; font-weight:700; margin-top:4px; }
+    table { width:100%; border-collapse:collapse; font-size:.84rem; }
+    th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--border); }
+    th { color:var(--muted); }
+    .mono { font-family:ui-monospace,Consolas,monospace; font-size:.8rem; color:var(--muted); white-space:pre-wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>OpenFAVR X-Ray Audit</h1>
+      <div class="mono">Zero-InfoSec Local Shadow Audit | Compare Current Allowance or Commercial SaaS vs. Glass-Box SERFF FAVR</div>
+    </div>
+    <div style="display:flex;gap:14px;align-items:center;">
+      <a href="/" style="color:#38bdf8;text-decoration:none;">← Program Designer</a>
+      <a href="/portal" style="color:#38bdf8;text-decoration:none;">Self-Service Portal →</a>
+    </div>
+  </header>
+  <main>
+    <div class="card">
+      <h2>1. Drop Your Current Payroll Allowance or Vendor Rate Sheet CSV</h2>
+      <div class="grid-2">
+        <div>
+          <label for="xrayMode">Current Program Type</label>
+          <select id="xrayMode">
+            <option value="flat_allowance">Taxable Flat Car Allowance</option>
+            <option value="commercial_vendor">Commercial FAVR Vendor (Motus / Cardata / mBurse)</option>
+          </select>
+          <label for="xrayFile">Upload CSV File (Runs 100% Locally on Your Server)</label>
+          <input type="file" id="xrayFile" accept=".csv" />
+        </div>
+        <div>
+          <label for="vendorName">Current Program / Vendor Name</label>
+          <input id="vendorName" value="Current Vehicle Program" />
+          <label for="stdVeh">OpenFAVR Benchmark Standard Auto</label>
+          <input id="stdVeh" value="toyota_rav4_le_2026" />
+        </div>
+      </div>
+      <label for="xrayCsv">Roster &amp; Current Rate CSV</label>
+      <textarea id="xrayCsv" rows="6">employee_id,name,city,state,zip_code,hire_date,annual_miles,current_monthly_allowance
+EMP01,Alice Park,San Francisco,CA,94107,2026-01-01,15000,700.00
+EMP02,Carlos Diaz,Los Angeles,CA,90012,2026-01-01,16000,700.00
+EMP03,Jenna Cole,Dallas,TX,75201,2026-01-01,18000,700.00
+EMP04,Brian Hall,Denver,CO,80202,2026-01-01,15000,700.00
+EMP05,Nadia Patel,Chicago,IL,60607,2026-01-01,14000,700.00
+EMP06,Sean Brooks,Miami,FL,33131,2026-01-01,17000,700.00</textarea>
+      <div>
+        <button id="btnRunXray">Run 60-Second CFO X-Ray</button>
+        <button id="btnDownloadBrief" class="secondary">Download Board Switching Brief PDF</button>
+        <button id="btnDownloadXlsx" class="secondary">Download Live Formula Excel Model (.xlsx)</button>
+      </div>
+    </div>
+
+    <div class="grid-4">
+      <div class="card"><div class="mono">Employer Annual Savings</div><div class="kpi" id="kpiSavings">-</div></div>
+      <div class="card"><div class="mono">Employee Take-Home Gain</div><div class="kpi" id="kpiTakeHome">-</div></div>
+      <div class="card"><div class="mono">CA §2802 / PAGA Red Flags</div><div class="kpi" id="kpiPaga">-</div></div>
+      <div class="card"><div class="mono">Latent IRS Bombs</div><div class="kpi" id="kpiIrs">-</div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>PAGA / Strict-State Under-Reimbursement Flags</h2>
+        <div id="pagaBox" class="mono">Run X-Ray to inspect...</div>
+      </div>
+      <div class="card">
+        <h2>Latent IRS Rev. Proc. 2019-46 Disqualification Risks</h2>
+        <div id="irsBox" class="mono">Run X-Ray to inspect...</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Driver-by-Driver Glass-Box Variance Schedule</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Driver</th><th>Territory</th><th>Current Reimb.</th><th>OpenFAVR Payout</th>
+              <th>Employer Delta</th><th>Take-Home Delta</th><th>Insurance Granularity</th>
+            </tr>
+          </thead>
+          <tbody id="xrayBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    document.getElementById("xrayFile").addEventListener("change", (ev) => {
+      const f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { document.getElementById("xrayCsv").value = String(r.result || ""); };
+      r.readAsText(f);
+    });
+    function buildPayload() {
+      return {
+        mode: document.getElementById("xrayMode").value,
+        csv_text: document.getElementById("xrayCsv").value,
+        vendor_name: document.getElementById("vendorName").value.trim(),
+        standard_vehicle_id: document.getElementById("stdVeh").value.trim(),
+      };
+    }
+    document.getElementById("btnRunXray").addEventListener("click", async () => {
+      const data = await fetch("/api/xray/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildPayload()),
+      }).then(r => r.json());
+      const s = data.summary;
+      document.getElementById("kpiSavings").textContent = "$" + Number(s.annual_employer_cash_savings).toLocaleString();
+      document.getElementById("kpiTakeHome").textContent = "+$" + Number(s.annual_employee_take_home_gain).toLocaleString();
+      document.getElementById("kpiPaga").textContent = `${s.paga_red_flag_count} ($${Number(s.estimated_paga_exposure).toLocaleString()})`;
+      document.getElementById("kpiIrs").textContent = String(s.irs_bomb_count);
+      document.getElementById("pagaBox").textContent = data.paga_red_flags.length
+        ? JSON.stringify(data.paga_red_flags, null, 2)
+        : "Zero strict-state under-reimbursements flagged.";
+      document.getElementById("irsBox").textContent = data.irs_bombs.length
+        ? JSON.stringify(data.irs_bombs, null, 2)
+        : "Zero structural disqualifiers flagged.";
+      const body = document.getElementById("xrayBody");
+      body.innerHTML = "";
+      for (const r of data.driver_rows) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${r.employee_id} — ${r.name}</td><td>${r.city}, ${r.state} ${r.zip_code}</td>
+          <td>$${Number(r.current_annual_reimbursement).toLocaleString()}</td>
+          <td>$${Number(r.openfavr_annual_payout).toLocaleString()}</td>
+          <td>$${Number(r.employer_cost_delta).toLocaleString()}</td>
+          <td>+$${Number(r.employee_take_home_delta).toLocaleString()}</td>
+          <td><span class="mono">${r.insurance_granularity}</span></td>`;
+        body.appendChild(tr);
+      }
+    });
+    async function downloadArtifact(endpoint, filename) {
+      const resp = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildPayload()),
+      });
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+    document.getElementById("btnDownloadBrief").addEventListener("click", () => downloadArtifact("/api/xray/brief-pdf", "openfavr_board_switching_brief.pdf"));
+    document.getElementById("btnDownloadXlsx").addEventListener("click", () => downloadArtifact("/api/xray/workbook.xlsx", "openfavr_cfo_financial_model.xlsx"));
+  </script>
+</body>
+</html>

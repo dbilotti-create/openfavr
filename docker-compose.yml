@@ -1,0 +1,80 @@
+services:
+  openfavr:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      OPENFAVR_PRODUCTION: ${OPENFAVR_PRODUCTION:-1}
+      OPENFAVR_SQLITE_WAL: ${OPENFAVR_SQLITE_WAL:-1}
+      OPENFAVR_SNAPSHOT_DIR: /app/data/snapshots/2026-q4
+      OPENFAVR_PORTAL_DB: /data/state/openfavr_portal.sqlite
+      OPENFAVR_PII_KEY: ${OPENFAVR_PII_KEY:-}
+      OPENFAVR_PII_KEY_ID: ${OPENFAVR_PII_KEY_ID:-k1}
+      OPENFAVR_DOWNLOAD_SECRET: ${OPENFAVR_DOWNLOAD_SECRET:-dev-download-secret-change-in-prod}
+      OPENFAVR_RATEBOOK_DB: ${OPENFAVR_RATEBOOK_DB:-}
+      OPENFAVR_BASE_URL: ${OPENFAVR_BASE_URL:-http://localhost:8000}
+      OPENFAVR_SMTP_HOST: ${OPENFAVR_SMTP_HOST:-mailpit}
+      OPENFAVR_SMTP_PORT: ${OPENFAVR_SMTP_PORT:-1025}
+      OPENFAVR_SMTP_USER: ${OPENFAVR_SMTP_USER:-}
+      OPENFAVR_SMTP_PASSWORD: ${OPENFAVR_SMTP_PASSWORD:-}
+      OPENFAVR_SMTP_FROM: ${OPENFAVR_SMTP_FROM:-noreply@openfavr.local}
+      OPENFAVR_SMTP_USE_TLS: ${OPENFAVR_SMTP_USE_TLS:-false}
+      OPENFAVR_SLACK_WEBHOOK_URL: ${OPENFAVR_SLACK_WEBHOOK_URL:-}
+      OPENFAVR_S3_BUCKET: ${OPENFAVR_S3_BUCKET:-}
+      OPENFAVR_S3_ENDPOINT: ${OPENFAVR_S3_ENDPOINT:-}
+      OPENFAVR_S3_ACCESS_KEY: ${OPENFAVR_S3_ACCESS_KEY:-}
+      OPENFAVR_S3_SECRET_KEY: ${OPENFAVR_S3_SECRET_KEY:-}
+      OPENFAVR_VISION_PROVIDER: ${OPENFAVR_VISION_PROVIDER:-}
+      OPENFAVR_VISION_MODEL: ${OPENFAVR_VISION_MODEL:-}
+      OPENFAVR_OLLAMA_URL: ${OPENFAVR_OLLAMA_URL:-http://host.docker.internal:11434}
+      OPENFAVR_VISION_API_KEY: ${OPENFAVR_VISION_API_KEY:-}
+      EIA_API_KEY: ${EIA_API_KEY:-}
+      BLS_API_KEY: ${BLS_API_KEY:-}
+    volumes:
+      - openfavr_state:/data/state
+    depends_on:
+      - mailpit
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  openfavr-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["openfavr", "worker", "--db", "/data/state/openfavr_portal.sqlite", "--interval", "3600"]
+    environment:
+      OPENFAVR_SQLITE_WAL: ${OPENFAVR_SQLITE_WAL:-1}
+      OPENFAVR_SNAPSHOT_DIR: /app/data/snapshots/2026-q4
+      OPENFAVR_PORTAL_DB: /data/state/openfavr_portal.sqlite
+      OPENFAVR_PII_KEY: ${OPENFAVR_PII_KEY:-}
+      OPENFAVR_SMTP_HOST: ${OPENFAVR_SMTP_HOST:-mailpit}
+      OPENFAVR_SMTP_PORT: ${OPENFAVR_SMTP_PORT:-1025}
+      OPENFAVR_SMTP_USE_TLS: ${OPENFAVR_SMTP_USE_TLS:-false}
+      OPENFAVR_SMTP_FROM: ${OPENFAVR_SMTP_FROM:-noreply@openfavr.local}
+      OPENFAVR_SLACK_WEBHOOK_URL: ${OPENFAVR_SLACK_WEBHOOK_URL:-}
+      OPENFAVR_IMAP_HOST: ${OPENFAVR_IMAP_HOST:-}
+      OPENFAVR_IMAP_USER: ${OPENFAVR_IMAP_USER:-}
+      OPENFAVR_IMAP_PASSWORD: ${OPENFAVR_IMAP_PASSWORD:-}
+    volumes:
+      - openfavr_state:/data/state
+    depends_on:
+      - openfavr
+      - mailpit
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+    restart: unless-stopped
+
+volumes:
+  openfavr_state:

@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openfavr"
+version = "0.1.0"
+description = "Open-source, reproducible IRS Rev. Proc. 2019-46 and state-labor-law FAVR vehicle reimbursement program creator and compliance engine"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.0",
+    "click>=8.0",
+    "pyyaml>=6.0",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "jinja2>=3.1",
+    "httpx>=0.27",
+    "pymupdf>=1.24",
+    "scipy>=1.11",
+    "cryptography>=42.0",
+    "python-multipart>=0.0.9",
+]
+
+[project.scripts]
+openfavr = "openfavr.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/dbilotti-create/openfavr"
+Repository = "https://github.com/dbilotti-create/openfavr"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

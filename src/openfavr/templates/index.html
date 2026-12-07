@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenFAVR — Open-Source FAVR Program Creator</title>
+  <style>
+    :root {
+      --bg: #0b101b;
+      --card: #121a2b;
+      --border: #23304c;
+      --text: #e6edf7;
+      --muted: #93a4c3;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 18px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #0e1525;
+    }
+    header h1 { margin: 0; font-size: 1.25rem; }
+    header span { color: var(--muted); font-size: 0.85rem; }
+    main { max-width: 1320px; margin: 0 auto; padding: 24px; display: grid; gap: 20px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.02rem; color: var(--accent); }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
+    select, input, textarea {
+      width: 100%;
+      background: #0b101b;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.9rem;
+    }
+    button {
+      background: var(--accent);
+      color: #06121f;
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .kpi { font-size: 1.45rem; font-weight: 700; margin-top: 4px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .ok { background: rgba(34,197,94,0.16); color: var(--ok); }
+    .warn { background: rgba(245,158,11,0.16); color: var(--warn); }
+    .err { background: rgba(239,68,68,0.16); color: var(--err); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .row-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; }
+    .muted { color: var(--muted); font-size: 0.82rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>OpenFAVR</h1>
+      <span>IRS Rev. Proc. 2019-46 §6 &amp; CA Labor Code §2802 Open-Source Program Creator</span>
+    </div>
+    <div style="display:flex;gap:14px;align-items:center;">
+      <a href="/xray" style="color:#22c55e;text-decoration:none;font-weight:700;font-size:.88rem;">CFO X-Ray Audit</a>
+      <a href="/portal" style="color:#38bdf8;text-decoration:none;font-weight:600;font-size:.88rem;">Self-Service Portal →</a>
+      <div class="mono muted" id="snapshotBadge">Loading snapshot...</div>
+    </div>
+  </header>
+
+  <main>
+    <div class="card">
+      <h2>Program Configuration &amp; Stress Controls</h2>
+      <div class="grid-4">
+        <div>
+          <label for="vehicleSelect">Standard Automobile (EPA 2026)</label>
+          <select id="vehicleSelect"></select>
+        </div>
+        <div>
+          <label for="retentionSelect">Retention Period (IRS Safe Harbor)</label>
+          <select id="retentionSelect">
+            <option value="2">2 Years (70% residual)</option>
+            <option value="3">3 Years (60% residual)</option>
+            <option value="4" selected>4 Years (50% residual)</option>
+          </select>
+        </div>
+        <div>
+          <label for="fuelShock">CA §2802 Fuel Shock: <strong id="fuelShockLabel">+40%</strong></label>
+          <input type="range" id="fuelShock" min="0" max="80" value="40" />
+        </div>
+        <div>
+          <label for="insShock">CA §2802 Insurance Shock: <strong id="insShockLabel">+25%</strong></label>
+          <input type="range" id="insShock" min="0" max="60" value="25" />
+        </div>
+      </div>
+      <div class="row-actions" style="margin-top: 14px;">
+        <button id="btnEvaluate">Recalculate Fleet &amp; Compliance</button>
+        <button id="btnExport" class="secondary">Export Forensic Audit Pack</button>
+        <span id="exportStatus" class="muted mono"></span>
+      </div>
+    </div>
+
+    <div class="grid-4" id="kpiGrid">
+      <div class="card"><div class="muted">IRS §6 Plan Verdict</div><div class="kpi" id="kpiPlan">-</div></div>
+      <div class="card"><div class="muted">Qualifying Drivers</div><div class="kpi" id="kpiDrivers">-</div></div>
+      <div class="card"><div class="muted">Savings vs Flat Allowance</div><div class="kpi" id="kpiSavingsFlat">-</div></div>
+      <div class="card"><div class="muted">CA/IL §2802 True-Up Reserve</div><div class="kpi" id="kpiReserve">-</div></div>
+    </div>
+
+    <div class="card">
+      <h2>Localized Driver Rate Schedule &amp; Compliance</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Driver</th>
+              <th>Residence / Territory</th>
+              <th>Monthly Fixed</th>
+              <th>Variable / Mi</th>
+              <th>Insurance Granularity</th>
+              <th>Valid Miles</th>
+              <th>IRS Status</th>
+            </tr>
+          </thead>
+          <tbody id="driverTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>4-Way CFO Program Comparison</h2>
+        <table>
+          <thead>
+            <tr><th>Program</th><th>Employer Total</th><th>FICA + SaaS</th><th>True-Up Reserve</th></tr>
+          </thead>
+          <tbody id="compareTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>IRC §274(d) Mileage Log Auditor</h2>
+        <label for="csvInput">Paste MileIQ / Stride / OpenFAVR CSV rows to validate (60-day &amp; purpose checks)</label>
+        <textarea id="csvInput" rows="5">trip_id,employee_id,trip_date,submitted_date,origin,destination,business_purpose,miles,classification
+TEST1,EMP001,2026-04-01,2026-04-05,San Francisco,San Jose,Enterprise account QBR,42.5,business
+TEST2,EMP001,2026-02-01,2026-05-15,San Francisco,Oakland,Client review,30.0,business
+TEST3,EMP002,2026-06-10,2026-06-12,LA HQ,Pasadena,business,18.0,business</textarea>
+        <div class="row-actions" style="margin-top: 10px;">
+          <button id="btnValidateLogs" class="secondary">Audit Pasted CSV</button>
+          <span id="logAuditSummary" class="muted"></span>
+        </div>
+        <div id="logIssuesList" style="margin-top: 10px;" class="muted"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Strict-State Indemnification &amp; Statutory Findings</h2>
+      <div id="violationsBox" class="muted"></div>
+    </div>
+
+    <div class="card">
+      <h2>OpenRatebook ZIP-Level Insurance Lookup (SERFF &amp; State DOI)</h2>
+      <div class="grid-4">
+        <div>
+          <label for="qState">State</label>
+          <input id="qState" value="CA" />
+        </div>
+        <div>
+          <label for="qZip">5-Digit ZIP Code</label>
+          <input id="qZip" value="94107" />
+        </div>
+        <div>
+          <label for="qClass">Vehicle Class</label>
+          <select id="qClass">
+            <option value="small_sedan">small_sedan</option>
+            <option value="medium_sedan">medium_sedan</option>
+            <option value="compact_suv" selected>compact_suv</option>
+            <option value="midsize_suv">midsize_suv</option>
+            <option value="pickup">pickup</option>
+            <option value="ev">ev</option>
+          </select>
+        </div>
+        <div style="display:flex; align-items:flex-end;">
+          <button id="btnRatebookLookup" class="secondary">Lookup ZIP Insurance</button>
+        </div>
+      </div>
+      <div id="ratebookResult" class="muted mono" style="margin-top: 10px;"></div>
+    </div>
+  </main>
+
+  <script>
+    let demoState = null;
+
+    function fmtMoney(v) {
+      return "$" + Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    async function init() {
+      const [vehRes, demoRes] = await Promise.all([
+        fetch("/api/vehicles").then(r => r.json()),
+        fetch("/api/demo").then(r => r.json()),
+      ]);
+      demoState = demoRes;
+      document.getElementById("snapshotBadge").textContent =
+        `Snapshot ${vehRes.snapshot_id} | SHA-256 ${vehRes.snapshot_manifest_sha256.slice(0, 14)}...`;
+
+      const sel = document.getElementById("vehicleSelect");
+      for (const v of vehRes.vehicles) {
+        const opt = document.createElement("option");
+        opt.value = v.id;
+        opt.textContent = `${v.year} ${v.make} ${v.model} ${v.trim} ($${Number(v.msrp).toLocaleString()})`;
+        if (v.id === demoState.program.standard_vehicle_id) opt.selected = true;
+        sel.appendChild(opt);
+      }
+      await evaluate();
+    }
+
+    async function evaluate() {
+      demoState.program.standard_vehicle_id = document.getElementById("vehicleSelect").value;
+      demoState.program.retention_years = Number(document.getElementById("retentionSelect").value);
+      const fuelShock = (Number(document.getElementById("fuelShock").value) / 100).toFixed(2);
+      const insShock = (Number(document.getElementById("insShock").value) / 100).toFixed(2);
+
+      const res = await fetch("/api/evaluate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          program: demoState.program,
+          employees: demoState.employees,
+          declarations: demoState.declarations,
+          trips: demoState.trips,
+          fuel_shock_pct: fuelShock,
+          insurance_shock_pct: insShock,
+        }),
+      }).then(r => r.json());
+
+      document.getElementById("kpiPlan").innerHTML = res.compliance.plan_compliant
+        ? `<span class="badge ok">COMPLIANT</span>`
+        : `<span class="badge err">DISQUALIFIED</span>`;
+      document.getElementById("kpiDrivers").textContent =
+        `${res.compliance.qualifying_covered_count} / ${res.compliance.initial_covered_count}`;
+      document.getElementById("kpiSavingsFlat").textContent = fmtMoney(res.comparison.savings_vs_flat_allowance);
+      document.getElementById("kpiReserve").textContent = fmtMoney(res.indemnification.total_recommended_true_up_reserve);
+
+      const dtb = document.getElementById("driverTableBody");
+      dtb.innerHTML = "";
+      for (const emp of demoState.employees) {
+        const r = res.rates[emp.employee_id];
+        const b = r.breakdown;
+        const m = res.mileage_summary[emp.employee_id];
+        const ok = res.compliance.employee_status[emp.employee_id];
+        const granBadge = b.insurance_granularity === "state_doi_territory_adjusted"
+          ? `<span class="badge ok">DOI Metro (±${(Number(b.insurance_uncertainty_pct)*100).toFixed(0)}%)</span>`
+          : `<span class="badge warn">NAIC State (±${(Number(b.insurance_uncertainty_pct)*100).toFixed(0)}%)</span>`;
+        dtb.innerHTML += `<tr>
+          <td><strong>${emp.name}</strong><div class="muted mono">${emp.employee_id}</div></td>
+          <td>${emp.residence.city}, ${emp.residence.state}</td>
+          <td>${fmtMoney(b.monthly_fixed_payment)}</td>
+          <td>$${Number(b.variable_rate_per_mile).toFixed(4)}</td>
+          <td>${granBadge}</td>
+          <td>${Number(m.substantiated_business_miles).toLocaleString()} mi (${m.rejected_trip_count} rej)</td>
+          <td>${ok ? '<span class="badge ok">TAX-FREE</span>' : '<span class="badge err">RECLASSIFIED</span>'}</td>
+        </tr>`;
+      }
+
+      const ctb = document.getElementById("compareTableBody");
+      ctb.innerHTML = "";
+      for (const alt of res.comparison.alternatives) {
+        ctb.innerHTML += `<tr>
+          <td><strong>${alt.name}</strong><div class="muted">${alt.notes}</div></td>
+          <td>${fmtMoney(alt.total_employer_cost)}</td>
+          <td>${fmtMoney(Number(alt.annual_employer_fica) + Number(alt.annual_saas_fee))}</td>
+          <td>${fmtMoney(alt.annual_true_up_reserve)}</td>
+        </tr>`;
+      }
+
+      const vbox = document.getElementById("violationsBox");
+      const strictSummary = res.indemnification.employees.map(e =>
+        `<li><strong>${e.employee_name} (${e.state})</strong> — ${e.statute}: P95 shortfall ${fmtMoney(e.mc_p95_shortfall)}, Recommended reserve ${fmtMoney(e.recommended_true_up_reserve)}, Worst-case PAGA+interest exposure ${fmtMoney(e.worst_case_legal_exposure)}</li>`
+      ).join("");
+      const viols = res.compliance.violations.length
+        ? res.compliance.violations.map(v => `<li>[${v.severity}] ${v.citation}: ${v.message}</li>`).join("")
+        : "<li>No Rev. Proc. 2019-46 plan violations detected.</li>";
+      vbox.innerHTML = `<ul>${viols}</ul><h3>Strict-State §2802 / Wage-Act Stress Results</h3><ul>${strictSummary}</ul>`;
+    }
+
+    document.getElementById("fuelShock").addEventListener("input", e => {
+      document.getElementById("fuelShockLabel").textContent = `+${e.target.value}%`;
+    });
+    document.getElementById("insShock").addEventListener("input", e => {
+      document.getElementById("insShockLabel").textContent = `+${e.target.value}%`;
+    });
+    document.getElementById("btnEvaluate").addEventListener("click", evaluate);
+
+    document.getElementById("btnValidateLogs").addEventListener("click", async () => {
+      const csvText = document.getElementById("csvInput").value;
+      const res = await fetch("/api/validate-logs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ csv_text: csvText }),
+      }).then(r => r.json());
+      document.getElementById("logAuditSummary").textContent =
+        `Valid: ${res.valid_trip_count} | Rejected: ${res.rejected_trip_count}`;
+      document.getElementById("logIssuesList").innerHTML =
+        "<ul>" + res.issues.map(i => `<li><strong>${i.trip_id}</strong> (${i.rule_id}): ${i.message}</li>`).join("") + "</ul>";
+    });
+
+    document.getElementById("btnExport").addEventListener("click", async () => {
+      const res = await fetch("/api/export-pack", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          program: demoState.program,
+          employees: demoState.employees,
+          declarations: demoState.declarations,
+          trips: demoState.trips,
+          output_dir: "build/web_audit_pack",
+        }),
+      }).then(r => r.json());
+      document.getElementById("exportStatus").textContent =
+        `Exported ${Object.keys(res.files).length} files to ${res.output_dir} in ${res.elapsed_seconds}s`;
+    });
+
+    document.getElementById("btnRatebookLookup").addEventListener("click", async () => {
+      const out = document.getElementById("ratebookResult");
+      const resp = await fetch("/api/ratebook/lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          state: document.getElementById("qState").value,
+          zip_code: document.getElementById("qZip").value,
+          vehicle_class: document.getElementById("qClass").value,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        out.textContent = data.detail || "No OpenRatebook DB loaded.";
+        return;
+      }
+      out.textContent = `${data.zip_code}, ${data.state} (${data.granularity}, ±${(Number(data.uncertainty_pct)*100).toFixed(0)}%): ${fmtMoney(data.annual_premium)}/yr across ${data.carrier_count} carriers [${data.serff_tracking_numbers.join(", ")}]`;
+    });
+
+    init();
+  </script>
+</body>
+</html>

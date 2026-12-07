@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenFAVR Sign In</title>
+  <style>
+    :root { --bg:#0b101b; --card:#121a2b; --border:#23304c; --text:#e6edf7; --muted:#93a4c3; --accent:#38bdf8; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--bg); color:var(--text); padding:28px; }
+    .card { max-width:480px; margin:40px auto; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:26px; }
+    h1 { margin:0 0 8px; font-size:1.25rem; color:var(--accent); }
+    label { display:block; font-size:.82rem; color:var(--muted); margin:12px 0 4px; }
+    input { width:100%; background:#0b101b; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:9px 11px; }
+    button { margin-top:14px; width:100%; background:var(--accent); color:#06121f; border:0; border-radius:8px; padding:10px; font-weight:700; cursor:pointer; }
+    button.secondary { background:transparent; color:var(--text); border:1px solid var(--border); }
+    .mono { margin-top:10px; font-family:ui-monospace,Consolas,monospace; font-size:.8rem; color:var(--muted); white-space:pre-wrap; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>OpenFAVR Sign In</h1>
+    <div class="mono">HttpOnly cookie sessions | Zero plaintext tokens in browser storage</div>
+    <label for="lEmail">Work Email</label>
+    <input id="lEmail" type="email" placeholder="cfo@company.com" />
+    <label for="lPass">Password (for Admin / Payroll)</label>
+    <input id="lPass" type="password" />
+    <button id="btnPwLogin">Sign In with Password</button>
+    <button id="btnSendMagic" class="secondary">Email Single-Use Magic Link Instead</button>
+    <div id="loginMsg" class="mono"></div>
+  </div>
+  <script>
+    (async function handleQueryMagicToken() {
+      const params = new URLSearchParams(window.location.search);
+      const tok = params.get("magic_token");
+      if (!tok) return;
+      const resp = await fetch("/api/portal/auth/cookie-exchange", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ magic_token: tok }),
+      });
+      if (resp.ok) window.location.href = "/portal";
+    })();
+    document.getElementById("btnPwLogin").addEventListener("click", async () => {
+      const resp = await fetch("/api/portal/auth/cookie-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: document.getElementById("lEmail").value.trim(),
+          password: document.getElementById("lPass").value,
+        }),
+      });
+      const data = await resp.json();
+      if (resp.ok) { window.location.href = "/portal"; return; }
+      document.getElementById("loginMsg").textContent = JSON.stringify(data, null, 2);
+    });
+    document.getElementById("btnSendMagic").addEventListener("click", async () => {
+      const data = await fetch("/api/portal/auth/magic-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: document.getElementById("lEmail").value.trim() }),
+      }).then(r => r.json());
+      if (data.magic_token) {
+        const ex = await fetch("/api/portal/auth/cookie-exchange", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ magic_token: data.magic_token }),
+        });
+        if (ex.ok) { window.location.href = "/portal"; return; }
+      }
+      document.getElementById("loginMsg").textContent = JSON.stringify(data, null, 2);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenFAVR Quick Driver Drop — Zero-Login §6.06 &amp; Mileage Upload</title>
+  <style>
+    :root { --bg:#0b101b; --card:#121a2b; --border:#23304c; --text:#e6edf7; --muted:#93a4c3; --accent:#38bdf8; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--bg); color:var(--text); padding:20px; }
+    .card { max-width:640px; margin:0 auto; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; }
+    h1 { margin:0 0 6px; font-size:1.15rem; color:var(--accent); }
+    label { display:block; font-size:.82rem; color:var(--muted); margin:10px 0 4px; }
+    input, button { width:100%; border-radius:8px; padding:9px; }
+    input { background:#0b101b; color:var(--text); border:1px solid var(--border); }
+    button { margin-top:14px; background:var(--accent); color:#06121f; border:0; font-weight:700; cursor:pointer; }
+    .mono { margin-top:12px; font-family:ui-monospace,Consolas,monospace; font-size:.8rem; color:var(--muted); white-space:pre-wrap; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>OpenFAVR 1-Tap Driver Submission</h1>
+    <div class="mono">No password or tracking app required. Upload your insurance declarations PDF or MileIQ/Stride CSV.</div>
+    <label for="uploadFile">File (.pdf for §6.06 Dec Page OR .csv for Mileage Logs)</label>
+    <input type="file" id="uploadFile" accept=".pdf,.csv" />
+    <label for="vin">17-Char VIN (for Dec Page §6.06)</label>
+    <input id="vin" placeholder="1FA6P8CF..." />
+    <label for="make">Vehicle Make</label>
+    <input id="make" value="Toyota" />
+    <label for="model">Vehicle Model</label>
+    <input id="model" value="RAV4" />
+    <label for="year">Model Year</label>
+    <input id="year" value="2026" />
+    <label for="cost">Purchase / Cap Cost ($)</label>
+    <input id="cost" value="31500.00" />
+    <label for="odo">Odometer Reading</label>
+    <input id="odo" value="12000" />
+    <label for="signer">Electronic Signature (Full Legal Name)</label>
+    <input id="signer" placeholder="Driver Full Name" />
+    <button id="btnSubmitAction">Submit Securely</button>
+    <div id="outBox" class="mono"></div>
+  </div>
+  <script>
+    const token = {{ action_token | tojson }};
+    document.getElementById("btnSubmitAction").addEventListener("click", async () => {
+      const fInput = document.getElementById("uploadFile");
+      if (!fInput.files || !fInput.files[0]) {
+        document.getElementById("outBox").textContent = "Please choose a PDF or CSV file first.";
+        return;
+      }
+      const fd = new FormData();
+      fd.append("file", fInput.files[0]);
+      fd.append("vin", document.getElementById("vin").value.trim());
+      fd.append("make", document.getElementById("make").value.trim());
+      fd.append("model", document.getElementById("model").value.trim());
+      fd.append("model_year", document.getElementById("year").value.trim());
+      fd.append("purchase_or_cap_cost", document.getElementById("cost").value.trim());
+      fd.append("odometer_reading", document.getElementById("odo").value.trim());
+      fd.append("signer_name", document.getElementById("signer").value.trim());
+      const res = await fetch(`/api/action/${encodeURIComponent(token)}/upload`, {
+        method: "POST",
+        body: fd,
+      }).then(r => r.json());
+      document.getElementById("outBox").textContent = JSON.stringify(res, null, 2);
+    });
+  </script>
+</body>
+</html>

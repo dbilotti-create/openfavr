@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: openfavr
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: OPENFAVR_PRODUCTION
+        value: "1"
+      - key: OPENFAVR_SQLITE_WAL
+        value: "1"
+      - key: OPENFAVR_PII_KEY
+        generateValue: true
+      - key: OPENFAVR_DOWNLOAD_SECRET
+        generateValue: true
+      - key: OPENFAVR_PORTAL_DB
+        value: /data/state/openfavr_portal.sqlite
+    disk:
+      name: openfavr-state
+      mountPath: /data/state
+      sizeGB: 5

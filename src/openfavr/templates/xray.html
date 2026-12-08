@@ -11,7 +11,10 @@
     header { background:#0e1525; border-bottom:1px solid var(--border); padding:16px 26px; display:flex; justify-content:space-between; align-items:center; }
     main { max-width:1280px; margin:0 auto; padding:22px; display:grid; gap:18px; }
     .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:16px; }
-    .grid-4 { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; }
+    .grid-4 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+    @media (max-width: 960px) { .grid-4 { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    .actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:12px; }
+    .actions button, .actions button.secondary { margin:0; }
     .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; }
     h1 { margin:0; font-size:1.2rem; }
     h2 { margin:0 0 10px; font-size:1rem; color:var(--accent); }
@@ -65,7 +68,7 @@ EMP03,Jenna Cole,Dallas,TX,75201,2026-01-01,18000,700.00
 EMP04,Brian Hall,Denver,CO,80202,2026-01-01,15000,700.00
 EMP05,Nadia Patel,Chicago,IL,60607,2026-01-01,14000,700.00
 EMP06,Sean Brooks,Miami,FL,33131,2026-01-01,17000,700.00</textarea>
-      <div>
+      <div class="actions">
         <button id="btnRunXray">Run 60-Second CFO X-Ray</button>
         <button id="btnDownloadBrief" class="secondary">Download Board Switching Brief PDF</button>
         <button id="btnDownloadXlsx" class="secondary">Download Live Formula Excel Model (.xlsx)</button>
@@ -122,6 +125,16 @@ EMP06,Sean Brooks,Miami,FL,33131,2026-01-01,17000,700.00</textarea>
         standard_vehicle_id: document.getElementById("stdVeh").value.trim(),
       };
     }
+    function fmtMoney(v) {
+      const n = Number(v);
+      const abs = Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return n < 0 ? "-$" + abs : "$" + abs;
+    }
+    function fmtSignedMoney(v) {
+      const n = Number(v);
+      const abs = Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return (n >= 0 ? "+$" : "-$") + abs;
+    }
     document.getElementById("btnRunXray").addEventListener("click", async () => {
       const data = await fetch("/api/xray/analyze", {
         method: "POST",
@@ -129,9 +142,9 @@ EMP06,Sean Brooks,Miami,FL,33131,2026-01-01,17000,700.00</textarea>
         body: JSON.stringify(buildPayload()),
       }).then(r => r.json());
       const s = data.summary;
-      document.getElementById("kpiSavings").textContent = "$" + Number(s.annual_employer_cash_savings).toLocaleString();
-      document.getElementById("kpiTakeHome").textContent = "+$" + Number(s.annual_employee_take_home_gain).toLocaleString();
-      document.getElementById("kpiPaga").textContent = `${s.paga_red_flag_count} ($${Number(s.estimated_paga_exposure).toLocaleString()})`;
+      document.getElementById("kpiSavings").textContent = fmtMoney(s.annual_employer_cash_savings);
+      document.getElementById("kpiTakeHome").textContent = fmtSignedMoney(s.annual_employee_take_home_gain);
+      document.getElementById("kpiPaga").textContent = `${s.paga_red_flag_count} (${fmtMoney(s.estimated_paga_exposure)})`;
       document.getElementById("kpiIrs").textContent = String(s.irs_bomb_count);
       document.getElementById("pagaBox").textContent = data.paga_red_flags.length
         ? JSON.stringify(data.paga_red_flags, null, 2)
@@ -144,10 +157,10 @@ EMP06,Sean Brooks,Miami,FL,33131,2026-01-01,17000,700.00</textarea>
       for (const r of data.driver_rows) {
         const tr = document.createElement("tr");
         tr.innerHTML = `<td>${r.employee_id} — ${r.name}</td><td>${r.city}, ${r.state} ${r.zip_code}</td>
-          <td>$${Number(r.current_annual_reimbursement).toLocaleString()}</td>
-          <td>$${Number(r.openfavr_annual_payout).toLocaleString()}</td>
-          <td>$${Number(r.employer_cost_delta).toLocaleString()}</td>
-          <td>+$${Number(r.employee_take_home_delta).toLocaleString()}</td>
+          <td>${fmtMoney(r.current_annual_reimbursement)}</td>
+          <td>${fmtMoney(r.openfavr_annual_payout)}</td>
+          <td>${fmtMoney(r.employer_cost_delta)}</td>
+          <td>${fmtSignedMoney(r.employee_take_home_delta)}</td>
           <td><span class="mono">${r.insurance_granularity}</span></td>`;
         body.appendChild(tr);
       }

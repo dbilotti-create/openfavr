@@ -434,6 +434,28 @@ def api_ratebook_info(db_path: str | None = None) -> dict[str, Any]:
     return {"loaded": True, "db_path": str(target), "filings": qstore.list_filings()}
 
 
+@app.get("/api/ratebook/states")
+def api_ratebook_states() -> dict[str, Any]:
+    from .openratebook.multistate import list_supported_state_adapters
+
+    return {
+        "explicit_adapters": list_supported_state_adapters(),
+        "all_50_states_serff_supported": True,
+    }
+
+
+@app.get("/api/zip/{zip_code}")
+def api_zip_lookup(zip_code: str, neighbors: int = 5) -> dict[str, Any]:
+    store = _get_store()
+    info = store.get_zip_geo_info(zip_code)
+    if info is None or store.zip_geo is None:
+        raise HTTPException(status_code=404, detail=f"US ZIP code not found: {zip_code}")
+    return {
+        **info,
+        "nearest_zctas": store.zip_geo.nearest_zctas(zip_code, k=max(1, min(20, neighbors))),
+    }
+
+
 @app.post("/api/ratebook/lookup")
 def api_ratebook_lookup(payload: RatebookLookupRequest) -> dict[str, Any]:
     from .openratebook.store import OpenRatebookStore

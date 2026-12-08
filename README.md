@@ -53,7 +53,7 @@ openfavr deploy generate-pii-key   # paste into OPENFAVR_PII_KEY in .env
 docker compose up --build -d       # launches FastAPI (:8000) + Worker + Mailpit (:8025)
 ```
 
-Read [docs/cfo_playbook.md](docs/cfo_playbook.md), [docs/deployment.md](docs/deployment.md), [docs/troubleshooting.md](docs/troubleshooting.md), and [docs/openratebook_data_guide.md](docs/openratebook_data_guide.md) for production rollout guides.
+Read [docs/cfo_playbook.md](docs/cfo_playbook.md), [docs/deployment.md](docs/deployment.md), [docs/openratebook_data_guide.md](docs/openratebook_data_guide.md), and [docs/full_zip_roadmap.md](docs/full_zip_roadmap.md) for production rollout and full-US ZIP coverage guides.
 
 ---
 
@@ -67,6 +67,7 @@ Every snapshot file is SHA-256 verified by `SnapshotStore` at load time via `man
 | `eia_fuel_2026_11_30.json` | U.S. EIA Weekly Retail Gasoline Update + State Residential kWh tariffs | Monitored state prices (CA, NY, TX) + PADD regional averages + 51-state EV kWh rates |
 | `epa_vehicles.json` | EPA / DOE FuelEconomy.gov | 24 standard vehicles (gasoline MPG / EV kWh-per-100mi) and 2026 MSRP |
 | `bls_maintenance.json` | BLS CPI Motor Vehicle Maintenance & Repair + AAA YDC class baselines | Per-mile maintenance/tire baselines x BLS regional labor multipliers |
-| `naic_insurance.json` | NAIC 2023 Auto Insurance Database + AAA full-coverage uplift + metro/SERFF relativities | **Transparent gap:** SERFF-mapped metros carry `openratebook_zip_filed` / `state_doi_territory_adjusted`; unmapped localities carry `naic_state_average` instead of opaque proprietary ZIP quotes |
-| `state_dmv_tax.yaml` | State DMV / tax statutes + strict indemnification citations | Top states modeled explicitly + documented national fallback |
+| `naic_insurance.json` | NAIC 2023 Auto Insurance Database + AAA full-coverage uplift + Top-50 metro relativities | Tiered provenance: OpenRatebook SERFF/DOI (`serff_zip_filed`), Top-50 metro (`state_doi_territory_adjusted`), Census CBSA ZIP (`cbsa_zip_adjusted`), and fallback (`naic_state_average`) |
+| `us_zip_cbsa_2024.csv.gz` + `cbsa_catalog_2024.json` | U.S. Census Bureau 2024 ZCTA Gazetteer, 2020 ZCTA-County Relationship & 2023 OMB CBSAs | **33,642 ZCTAs across all 50 states + DC** and **925 CBSAs**, with 3-digit SCF PO-box fallback and Haversine `cKDTree` nearest-ZCTA neighbors |
+| `state_dmv_tax.yaml` + `county_sales_tax_overrides.json` | State DMV / tax statutes + major county motor vehicle sales-tax schedules | Top states + county FIPS overrides (`apply_local_sales_tax=True`) + custom ZIP CSV support |
 | `aaa_benchmarks_2025.json` | AAA *Your Driving Costs* | External benchmark target (raw total and FAVR-eligible total excluding loan interest) |

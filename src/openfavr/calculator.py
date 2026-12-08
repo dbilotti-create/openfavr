@@ -68,7 +68,10 @@ def calculate_driver_rate(
     # Fixed costs anchored to employee's residence base locality
     annual_depreciation = q_cent((std_cost * (Decimal("1.00") - residual_pct)) / retention)
     annual_sales_tax, annual_reg_prop, dmv_citation = store.get_dmv_and_tax(
-        employee.residence.state, std_cost, max(1, program.retention_years)
+        employee.residence.state,
+        std_cost,
+        max(1, program.retention_years),
+        zip_code=employee.residence.zip_code,
     )
     annual_sales_tax = q_cent(annual_sales_tax)
     annual_reg_prop = q_cent(annual_reg_prop)

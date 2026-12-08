@@ -36,7 +36,8 @@
     header span { color: var(--muted); font-size: 0.85rem; }
     main { max-width: 1320px; margin: 0 auto; padding: 24px; display: grid; gap: 20px; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    @media (max-width: 960px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -224,7 +225,9 @@ TEST3,EMP002,2026-06-10,2026-06-12,LA HQ,Pasadena,business,18.0,business</textar
     let demoState = null;
 
     function fmtMoney(v) {
-      return "$" + Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const n = Number(v);
+      const abs = Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return n < 0 ? "-$" + abs : "$" + abs;
     }
 
     async function init() {

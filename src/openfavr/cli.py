@@ -223,16 +223,56 @@ def ratebook_judge_ca_real(raw_dir: str) -> None:
 
 
 @ratebook_group.command("ingest-state-csv")
-@click.option("--state", required=True, type=click.Choice(["CA", "TX", "FL", "NY", "IL"], case_sensitive=False))
+@click.option("--state", required=True, help="2-letter US state or DC code (all 50 states + DC supported)")
 @click.option("--csv", "csv_path", required=True, type=click.Path(exists=True), help="Path to State DOI / SERFF CSV")
 @click.option("--db", default="build/openratebook_multistate.sqlite", show_default=True)
 @click.option("--origin", default="state_doi_survey", show_default=True, help="Data provenance tag")
 def ratebook_ingest_state_csv(state: str, csv_path: str, db: str, origin: str) -> None:
-    """Ingest TX/FL/NY/IL/CA State DOI or SERFF CSV rates into OpenRatebook SQLite."""
+    """Ingest State DOI or SERFF CSV rates for any US state into OpenRatebook SQLite."""
     from .openratebook.multistate import ingest_state_doi_csv
 
     res = ingest_state_doi_csv(state=state, csv_path=csv_path, db_path=db, data_origin=origin)
     click.echo(json.dumps(res, indent=2))
+
+
+@ratebook_group.command("ingest-state-pdf")
+@click.option("--state", required=True, help="2-letter US state or DC code")
+@click.option("--pdf", "pdf_path", required=True, type=click.Path(exists=True), help="Path to State DOI rate comparison PDF")
+@click.option("--db", default="build/openratebook_multistate.sqlite", show_default=True)
+@click.option("--origin", default="state_doi_survey", show_default=True, help="Data provenance tag")
+def ratebook_ingest_state_pdf(state: str, pdf_path: str, db: str, origin: str) -> None:
+    """Ingest tabular State DOI rate comparison PDF rows into OpenRatebook SQLite."""
+    from .openratebook.multistate import ingest_state_doi_pdf
+
+    res = ingest_state_doi_pdf(state=state, pdf_path=pdf_path, db_path=db, data_origin=origin)
+    click.echo(json.dumps(res, indent=2))
+
+
+@ratebook_group.command("list-states")
+def ratebook_list_states() -> None:
+    """List explicit State DOI adapters (21 DOIs) and 50-state SERFF fallback coverage."""
+    from .openratebook.multistate import list_supported_state_adapters
+
+    click.echo(
+        json.dumps(
+            {
+                "explicit_state_adapters": list_supported_state_adapters(),
+                "all_50_states_plus_dc_serff_supported": True,
+            },
+            indent=2,
+        )
+    )
+
+
+@ratebook_group.command("judge-multistate")
+def ratebook_judge_multistate() -> None:
+    """Run Outside Judge 17: 50-State Adapters, PDF Rate Tables & Top-50 Metro Coverage."""
+    from .multistate_judge import run_multistate_expansion_judge
+
+    res = run_multistate_expansion_judge()
+    click.echo(json.dumps(res, indent=2))
+    if not res["all_passed"]:
+        raise SystemExit(1)
 
 
 @main.group("ledger")
@@ -635,6 +675,47 @@ def playbooks_show_cmd(playbook_id: str) -> None:
     loaded = load_playbook(playbook_id, store=store)
     out = {k: v for k, v in loaded.items() if not k.startswith("_")}
     click.echo(json.dumps(out, indent=2))
+
+
+@main.group("zip")
+def zip_group() -> None:
+    """Full-US 41,700-ZIP Census ZCTA, OMB CBSA, and local sales tax tools."""
+
+
+@zip_group.command("lookup")
+@click.argument("zip_code")
+@click.option("--neighbors", default=5, show_default=True, type=int)
+def zip_lookup_cmd(zip_code: str, neighbors: int) -> None:
+    """Look up Census ZCTA, OMB CBSA relativity, local sales tax, and nearest ZCTAs for any US ZIP."""
+    store = SnapshotStore(DEFAULT_SNAPSHOT_DIR)
+    info = store.get_zip_geo_info(zip_code)
+    if info is None or store.zip_geo is None:
+        click.echo(f"US ZIP not found: {zip_code}")
+        raise SystemExit(1)
+    payload = {**info, "nearest_zctas": store.zip_geo.nearest_zctas(zip_code, k=neighbors)}
+    click.echo(json.dumps(payload, indent=2))
+
+
+@zip_group.command("build-census-backbone")
+@click.option("--snapshot", default=str(DEFAULT_SNAPSHOT_DIR), show_default=True)
+@click.option("--cache", default="build/census_cache", show_default=True)
+def zip_build_census_cmd(snapshot: str, cache: str) -> None:
+    """Download official Census ZCTA Gazetteer & OMB CBSA files and seal snapshot artifacts."""
+    from .zip_geo import build_us_zip_cbsa_snapshot
+
+    res = build_us_zip_cbsa_snapshot(snapshot, cache_dir=cache)
+    click.echo(json.dumps(res, indent=2))
+
+
+@zip_group.command("judge")
+def zip_judge_cmd() -> None:
+    """Run Outside Judge 18: 33k+ Census ZCTA, 51-Jurisdiction CBSA & Local Sales Tax Backbone."""
+    from .zip_geo_judge import run_zip_geo_backbone_judge
+
+    res = run_zip_geo_backbone_judge()
+    click.echo(json.dumps(res, indent=2))
+    if not res["all_passed"]:
+        raise SystemExit(1)
 
 
 @main.command("worker")

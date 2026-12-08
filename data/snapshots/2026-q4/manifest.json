@@ -19,8 +19,8 @@
       "bytes": 1334
     },
     "naic_insurance.json": {
-      "sha256": "5ba2266aaedec6d8d1d9c30868357d173c575fc35c20dbd36b3fd16cddc9e8a0",
-      "bytes": 2664
+      "sha256": "a94f77ba22786d5b2e9fc52e128c15532403cf25bd545df5dbf05f70dff03339",
+      "bytes": 3580
     },
     "state_dmv_tax.yaml": {
       "sha256": "d20c7a44eea8aed062014a712e307517a9e22bbbc0ca6a170f499ff750d95dec",
@@ -29,6 +29,18 @@
     "aaa_benchmarks_2025.json": {
       "sha256": "ce772b2ecdde468b75c7020c9c75a5d3193b19646a97ec3a130a041e22a74bfa",
       "bytes": 1910
+    },
+    "us_zip_cbsa_2024.csv.gz": {
+      "sha256": "66643338d75974fb4c75898177f2c6751b5f44e91fe9fd6838acc1db6838e356",
+      "bytes": 559023
+    },
+    "cbsa_catalog_2024.json": {
+      "sha256": "c464e8375fad0f838dcbd98565a77e2f1bb6e40f8434fc25f68e39ed1b82ea96",
+      "bytes": 139816
+    },
+    "county_sales_tax_overrides.json": {
+      "sha256": "27ce4969d7abe0d7f21b9e95d280b045dd0cf670716ba5471af0972d22f9c78b",
+      "bytes": 2979
     }
   }
 }

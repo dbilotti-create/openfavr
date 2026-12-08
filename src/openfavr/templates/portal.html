@@ -10,7 +10,7 @@
     body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--bg); color:var(--text); }
     header { background:var(--side); border-bottom:1px solid var(--border); padding:14px 22px; display:flex; justify-content:space-between; align-items:center; }
     .shell { display:grid; grid-template-columns:230px 1fr; min-height:calc(100vh - 58px); }
-    aside { background:var(--side); border-right:1px solid var(--border); padding:16px; display:flex; flex-direction:column; gap:8px; }
+    aside { background:var(--side); border-right:1px solid var(--border); padding:16px; display:flex; flex-direction:column; gap:8px; position:sticky; top:0; align-self:start; height:100vh; }
     aside a, aside button.nav-btn { display:block; width:100%; text-align:left; background:transparent; color:var(--text); border:1px solid transparent; border-radius:8px; padding:9px 11px; text-decoration:none; font-size:.88rem; cursor:pointer; }
     aside a:hover, aside button.nav-btn:hover { background:#162238; border-color:var(--border); }
     main { padding:22px; display:grid; gap:18px; align-content:start; }
@@ -35,8 +35,8 @@
       <div class="mono" id="principalBadge">Checking session...</div>
     </div>
     <div style="display:flex;gap:12px;align-items:center;">
-      <a href="/login" style="color:#38bdf8;text-decoration:none;">Sign In</a>
-      <button id="btnSignOut" class="secondary" style="margin-top:0;">Sign Out</button>
+      <a id="navSignInLink" href="/login" style="color:#38bdf8;text-decoration:none;">Sign In</a>
+      <button id="btnSignOut" class="secondary" style="margin-top:0;display:none;">Sign Out</button>
     </div>
   </header>
 
@@ -147,21 +147,7 @@
   </div>
 
   <script>
-    (async function checkMe() {
-      const resp = await fetch("/api/portal/auth/me");
-      if (!resp.ok) {
-        document.getElementById("principalBadge").textContent = "Not signed in — visit /setup or /login";
-        return;
-      }
-      const data = await resp.json();
-      document.getElementById("principalBadge").textContent =
-        `Signed in: ${data.principal.email} (${data.principal.role})`;
-    })();
-    document.getElementById("btnSignOut").addEventListener("click", async () => {
-      await fetch("/api/portal/auth/cookie-logout", { method: "POST" });
-      window.location.href = "/login";
-    });
-    document.getElementById("btnLoadDrivers").addEventListener("click", async () => {
+    async function loadDrivers() {
       const data = await fetch("/api/portal/drivers").then(r => r.json());
       const body = document.getElementById("driversBody");
       body.innerHTML = "";
@@ -173,7 +159,25 @@
           <td><a style="color:#38bdf8;" href="/portal/drivers/${encodeURIComponent(d.employee_id)}">Open Dossier →</a></td>`;
         body.appendChild(tr);
       }
+    }
+    (async function checkMe() {
+      const resp = await fetch("/api/portal/auth/me");
+      if (!resp.ok) {
+        document.getElementById("principalBadge").textContent = "Not signed in — visit /setup or /login";
+        return;
+      }
+      const data = await resp.json();
+      document.getElementById("principalBadge").textContent =
+        `Signed in: ${data.principal.email} (${data.principal.role})`;
+      document.getElementById("navSignInLink").style.display = "none";
+      document.getElementById("btnSignOut").style.display = "inline-block";
+      await loadDrivers();
+    })();
+    document.getElementById("btnSignOut").addEventListener("click", async () => {
+      await fetch("/api/portal/auth/cookie-logout", { method: "POST" });
+      window.location.href = "/login";
     });
+    document.getElementById("btnLoadDrivers").addEventListener("click", loadDrivers);
     document.getElementById("btnClosePreview").addEventListener("click", async () => {
       const res = await fetch("/api/portal/admin/close-preview", {
         method: "POST",

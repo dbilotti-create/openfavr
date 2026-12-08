@@ -13,6 +13,7 @@ import httpx
 import yaml
 
 from .models import StandardAutomobile
+from .zip_geo import UsZipGeoIndex, load_local_sales_tax_csv
 
 
 class SnapshotIntegrityError(RuntimeError):
@@ -82,6 +83,8 @@ class SnapshotStore:
         verify: bool = True,
         ratebook_db: Path | str | None = None,
         apply_bls_insurance_cpi: bool = False,
+        apply_local_sales_tax: bool = False,
+        local_sales_tax_csv: Path | str | None = None,
     ) -> None:
         self.snapshot_dir = Path(snapshot_dir)
         manifest_path = self.snapshot_dir / "manifest.json"
@@ -91,6 +94,7 @@ class SnapshotStore:
         self.manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         self.snapshot_id: str = self.manifest["snapshot_id"]
         self.apply_bls_insurance_cpi = apply_bls_insurance_cpi
+        self.apply_local_sales_tax = apply_local_sales_tax
         if verify:
             self._verify_manifest()
 
@@ -99,6 +103,18 @@ class SnapshotStore:
             from .openratebook.store import OpenRatebookStore
 
             self.ratebook_store = OpenRatebookStore(ratebook_db)
+
+        self._zip_geo_loaded = False
+        self._zip_geo_cache: UsZipGeoIndex | None = None
+        tax_json = self.snapshot_dir / "county_sales_tax_overrides.json"
+        self.county_sales_tax_overrides: dict[str, dict[str, Any]] = (
+            json.loads(tax_json.read_text(encoding="utf-8")).get("counties", {})
+            if tax_json.exists()
+            else {}
+        )
+        self._zip_sales_tax_overrides: dict[str, Decimal] = (
+            load_local_sales_tax_csv(local_sales_tax_csv) if local_sales_tax_csv else {}
+        )
 
         fuel_filename = str(self.manifest.get("fuel_file", "eia_fuel_2026_11_30.json"))
         self.irs_params = yaml.safe_load((self.snapshot_dir / "irs_parameters.yaml").read_text(encoding="utf-8"))
@@ -112,6 +128,13 @@ class SnapshotStore:
         self.vehicles: dict[str, StandardAutomobile] = {
             v["id"]: StandardAutomobile(**v) for v in self.epa_vehicles_raw["vehicles"]
         }
+
+    @property
+    def zip_geo(self) -> UsZipGeoIndex | None:
+        if not self._zip_geo_loaded:
+            self._zip_geo_cache = UsZipGeoIndex.from_snapshot_dir(self.snapshot_dir)
+            self._zip_geo_loaded = True
+        return self._zip_geo_cache
 
     def _verify_manifest(self) -> None:
         expected_files: dict[str, dict[str, Any]] = self.manifest.get("files", {})
@@ -229,9 +252,21 @@ class SnapshotStore:
 
         metro_key = f"{city.strip()}, {st}"
         relativities = self.naic_insurance["metro_territory_relativities"]
+        geo_citations: list[str] = []
         if metro_key in relativities:
             territory_mult = Decimal(str(relativities[metro_key]))
             granularity = "state_doi_territory_adjusted"
+        elif st != "NATIONAL" and zip_code.strip() and self.zip_geo is not None:
+            geo_est = self.zip_geo.estimate_zip_relativity(zip_code, state=st)
+            if geo_est is not None:
+                territory_mult, granularity, geo_meta = geo_est
+                if geo_meta.get("cbsa_code"):
+                    geo_citations.append(f"CBSA-{geo_meta['cbsa_code']} ({geo_meta['cbsa_title']})")
+                else:
+                    geo_citations.append(f"ZCTA-{geo_meta['resolved_zcta']}")
+            else:
+                territory_mult = Decimal("1.00")
+                granularity = "naic_state_average"
         else:
             territory_mult = Decimal("1.00")
             granularity = "naic_state_average"
@@ -245,7 +280,48 @@ class SnapshotStore:
             )
             granularity = f"{granularity}_bls_cpi_2026"
         annual_insurance = state_avg * uplift * class_mult * territory_mult * cpi_factor
-        return annual_insurance, granularity, uncertainty, []
+        return annual_insurance, granularity, uncertainty, geo_citations
+
+    def get_zip_geo_info(self, zip_code: str, state: str = "") -> dict[str, Any] | None:
+        """Return Census ZCTA + OMB CBSA + nearest ZCTA metadata for any 5-digit US ZIP."""
+        if self.zip_geo is None:
+            return None
+        est = self.zip_geo.estimate_zip_relativity(zip_code, state=state)
+        if est is None:
+            return None
+        rel, granularity, meta = est
+        rate, tax_cit = self.get_local_sales_tax_rate(meta["state"], zip_code=zip_code, force_local=True)
+        meta["granularity"] = granularity
+        meta["estimated_compact_suv_relativity"] = str(rel)
+        meta["local_sales_tax_rate"] = str(rate)
+        meta["local_sales_tax_citation"] = tax_cit
+        return meta
+
+    def get_local_sales_tax_rate(
+        self,
+        state: str,
+        zip_code: str = "",
+        force_local: bool = False,
+    ) -> tuple[Decimal, str]:
+        """Return (combined_sales_tax_rate, citation), checking ZIP CSV and county FIPS overrides."""
+        st = state.strip().upper()
+        states_cfg = self.state_dmv_tax["states"]
+        cfg = states_cfg.get(st, states_cfg["DEFAULT"])
+        base_rate = Decimal(str(cfg["sales_tax_rate"]))
+        base_cit = str(cfg["citation"])
+
+        zc = zip_code.strip().zfill(5) if zip_code and zip_code.strip() else ""
+        if zc and zc in self._zip_sales_tax_overrides:
+            return self._zip_sales_tax_overrides[zc], f"ZIP {zc} local combined sales tax override"
+
+        if (self.apply_local_sales_tax or force_local) and zc and self.zip_geo is not None:
+            resolved = self.zip_geo.resolve_zip(zc, state=st)
+            if resolved is not None:
+                rec, _ = resolved
+                cnty = self.county_sales_tax_overrides.get(rec.county_fips)
+                if cnty is not None:
+                    return Decimal(str(cnty["combined_rate"])), str(cnty["citation"])
+        return base_rate, base_cit
 
     def get_bls_insurance_cpi_info(self) -> dict[str, str]:
         """Return BLS CUUR0000SETE auto insurance CPI metadata."""
@@ -261,19 +337,23 @@ class SnapshotStore:
         return prem, gran, unc
 
     def get_dmv_and_tax(
-        self, state: str, vehicle_cost: Decimal, retention_years: int
+        self,
+        state: str,
+        vehicle_cost: Decimal,
+        retention_years: int,
+        zip_code: str = "",
     ) -> tuple[Decimal, Decimal, str]:
         """Return (annual_sales_tax, annual_reg_and_property_tax, citation)."""
         st = state.strip().upper()
         states_cfg = self.state_dmv_tax["states"]
         cfg = states_cfg.get(st, states_cfg["DEFAULT"])
-        sales_tax_rate = Decimal(str(cfg["sales_tax_rate"]))
+        sales_tax_rate, tax_citation = self.get_local_sales_tax_rate(st, zip_code=zip_code)
         flat_reg = Decimal(str(cfg["annual_registration_flat"]))
         ad_valorem = Decimal(str(cfg["ad_valorem_rate"]))
         # Approximate average depreciated value over retention period ~ 75% of MSRP
         annual_sales_tax = (vehicle_cost * sales_tax_rate) / Decimal(retention_years)
         annual_reg_prop = flat_reg + (vehicle_cost * Decimal("0.75") * ad_valorem)
-        return annual_sales_tax, annual_reg_prop, str(cfg["citation"])
+        return annual_sales_tax, annual_reg_prop, tax_citation
 
     def get_strict_indemnification_info(self, state: str) -> dict[str, Any] | None:
         """Return strict state expense indemnification metadata if applicable."""

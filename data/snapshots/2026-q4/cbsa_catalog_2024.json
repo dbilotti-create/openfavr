@@ -1,0 +1,5552 @@
+{
+  "10100": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Aberdeen, SD"
+  },
+  "10140": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Aberdeen, WA"
+  },
+  "10180": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Abilene, TX"
+  },
+  "10220": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Ada, OK"
+  },
+  "10300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Adrian, MI"
+  },
+  "10420": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Akron, OH"
+  },
+  "10460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Alamogordo, NM"
+  },
+  "10480": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Alamosa, CO"
+  },
+  "10500": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Albany, GA"
+  },
+  "10540": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Albany, OR"
+  },
+  "10580": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Albany-Schenectady-Troy, NY"
+  },
+  "10620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Albemarle, NC"
+  },
+  "10660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Albert Lea, MN"
+  },
+  "10700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Albertville, AL"
+  },
+  "10740": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Albuquerque, NM"
+  },
+  "10760": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Alexander City, AL"
+  },
+  "10780": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Alexandria, LA"
+  },
+  "10820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Alexandria, MN"
+  },
+  "10860": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Alice, TX"
+  },
+  "10900": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Allentown-Bethlehem-Easton, PA-NJ"
+  },
+  "10940": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Alma, MI"
+  },
+  "10980": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Alpena, MI"
+  },
+  "11020": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Altoona, PA"
+  },
+  "11060": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Altus, OK"
+  },
+  "11100": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Amarillo, TX"
+  },
+  "11140": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Americus, GA"
+  },
+  "11180": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Ames, IA"
+  },
+  "11200": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Amherst Town-Northampton, MA"
+  },
+  "11220": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Amsterdam, NY"
+  },
+  "11260": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Anchorage, AK"
+  },
+  "11360": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Anderson Creek, NC"
+  },
+  "11380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Andrews, TX"
+  },
+  "11420": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Angola, IN"
+  },
+  "11460": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Ann Arbor, MI"
+  },
+  "11500": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Anniston-Oxford, AL"
+  },
+  "11540": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Appleton, WI"
+  },
+  "11580": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Arcadia, FL"
+  },
+  "11620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Ardmore, OK"
+  },
+  "11660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Arkadelphia, AR"
+  },
+  "11680": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Arkansas City-Winfield, KS"
+  },
+  "11700": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Asheville, NC"
+  },
+  "11740": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Ashland, OH"
+  },
+  "11820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Astoria, OR"
+  },
+  "11860": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Atchison, KS"
+  },
+  "11900": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Athens, OH"
+  },
+  "11940": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Athens, TN"
+  },
+  "11980": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Athens, TX"
+  },
+  "12020": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Athens-Clarke County, GA"
+  },
+  "12060": {
+    "insurance_relativity": "1.15",
+    "matched_metro": "Atlanta, GA",
+    "metro_type": "Metropolitan",
+    "title": "Atlanta-Sandy Springs-Roswell, GA"
+  },
+  "12100": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Atlantic City-Hammonton, NJ"
+  },
+  "12140": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Auburn, IN"
+  },
+  "12180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Auburn, NY"
+  },
+  "12220": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Auburn-Opelika, AL"
+  },
+  "12260": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Augusta-Richmond County, GA-SC"
+  },
+  "12300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Augusta-Waterville, ME"
+  },
+  "12380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Austin, MN"
+  },
+  "12420": {
+    "insurance_relativity": "1.02",
+    "matched_metro": "Austin, TX",
+    "metro_type": "Metropolitan",
+    "title": "Austin-Round Rock-San Marcos, TX"
+  },
+  "12460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Bainbridge, GA"
+  },
+  "12520": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Baker City, OR"
+  },
+  "12540": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Bakersfield-Delano, CA"
+  },
+  "12580": {
+    "insurance_relativity": "1.20",
+    "matched_metro": "Baltimore, MD",
+    "metro_type": "Metropolitan",
+    "title": "Baltimore-Columbia-Towson, MD"
+  },
+  "12620": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Bangor, ME"
+  },
+  "12660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Baraboo, WI"
+  },
+  "12700": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Barnstable Town, MA"
+  },
+  "12740": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Barre, VT"
+  },
+  "12780": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Bartlesville, OK"
+  },
+  "12860": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Batavia, NY"
+  },
+  "12900": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Batesville, AR"
+  },
+  "12940": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Baton Rouge, LA"
+  },
+  "12980": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Battle Creek, MI"
+  },
+  "13020": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Bay City, MI"
+  },
+  "13060": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Bay City, TX"
+  },
+  "13100": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Beatrice, NE"
+  },
+  "13140": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Beaumont-Port Arthur, TX"
+  },
+  "13180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Beaver Dam, WI"
+  },
+  "13220": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Beckley, WV"
+  },
+  "13260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Bedford, IN"
+  },
+  "13300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Beeville, TX"
+  },
+  "13340": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Bellefontaine, OH"
+  },
+  "13380": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Bellingham, WA"
+  },
+  "13420": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Bemidji, MN"
+  },
+  "13460": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Bend, OR"
+  },
+  "13540": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Bennington, VT"
+  },
+  "13660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Big Rapids, MI"
+  },
+  "13700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Big Spring, TX"
+  },
+  "13740": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Billings, MT"
+  },
+  "13780": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Binghamton, NY"
+  },
+  "13820": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Birmingham, AL"
+  },
+  "13860": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Bishop, CA"
+  },
+  "13900": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Bismarck, ND"
+  },
+  "13940": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Blackfoot, ID"
+  },
+  "13980": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Blacksburg-Christiansburg-Radford, VA"
+  },
+  "14010": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Bloomington, IL"
+  },
+  "14020": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Bloomington, IN"
+  },
+  "14100": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Bloomsburg-Berwick, PA"
+  },
+  "14140": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Bluefield, WV-VA"
+  },
+  "14180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Blytheville, AR"
+  },
+  "14220": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Bogalusa, LA"
+  },
+  "14260": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Boise City, ID"
+  },
+  "14300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Bonham, TX"
+  },
+  "14380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Boone, NC"
+  },
+  "14420": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Borger, TX"
+  },
+  "14460": {
+    "insurance_relativity": "1.12",
+    "matched_metro": "Boston, MA",
+    "metro_type": "Metropolitan",
+    "title": "Boston-Cambridge-Newton, MA-NH"
+  },
+  "14500": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Boulder, CO"
+  },
+  "14540": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Bowling Green, KY"
+  },
+  "14580": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Bozeman, MT"
+  },
+  "14620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Bradford, PA"
+  },
+  "14660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Brainerd, MN"
+  },
+  "14700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Branson, MO"
+  },
+  "14710": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Brattleboro, VT"
+  },
+  "14720": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Breckenridge, CO"
+  },
+  "14740": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Bremerton-Silverdale-Port Orchard, WA"
+  },
+  "14780": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Brenham, TX"
+  },
+  "14820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Brevard, NC"
+  },
+  "14860": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Bridgeport-Stamford-Danbury, CT"
+  },
+  "14940": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Brigham City, UT-ID"
+  },
+  "15020": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Brookhaven, MS"
+  },
+  "15060": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Brookings, OR"
+  },
+  "15100": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Brookings, SD"
+  },
+  "15180": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Brownsville-Harlingen, TX"
+  },
+  "15220": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Brownwood, TX"
+  },
+  "15260": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Brunswick-St. Simons, GA"
+  },
+  "15340": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Bucyrus, OH"
+  },
+  "15380": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Buffalo-Cheektowaga, NY"
+  },
+  "15420": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Burley, ID"
+  },
+  "15460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Burlington, IA-IL"
+  },
+  "15500": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Burlington, NC"
+  },
+  "15540": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Burlington-South Burlington, VT"
+  },
+  "15580": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Butte-Silver Bow, MT"
+  },
+  "15620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Cadillac, MI"
+  },
+  "15660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Calhoun, GA"
+  },
+  "15700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Cambridge, MD"
+  },
+  "15740": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Cambridge, OH"
+  },
+  "15780": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Camden, AR"
+  },
+  "15820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Campbellsville, KY"
+  },
+  "15860": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Ca\u00f1on City, CO"
+  },
+  "15900": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Canton, IL"
+  },
+  "15940": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Canton-Massillon, OH"
+  },
+  "15980": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Cape Coral-Fort Myers, FL"
+  },
+  "16020": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Cape Girardeau, MO-IL"
+  },
+  "16060": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Carbondale, IL"
+  },
+  "16100": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Carlsbad-Artesia, NM"
+  },
+  "16140": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Carroll, IA"
+  },
+  "16180": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Carson City, NV"
+  },
+  "16220": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Casper, WY"
+  },
+  "16260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Cedar City, UT"
+  },
+  "16300": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Cedar Rapids, IA"
+  },
+  "16340": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Cedartown, GA"
+  },
+  "16380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Celina, OH"
+  },
+  "16460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Centralia, IL"
+  },
+  "16500": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Centralia, WA"
+  },
+  "16540": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Chambersburg, PA"
+  },
+  "16580": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Champaign-Urbana, IL"
+  },
+  "16620": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Charleston, WV"
+  },
+  "16660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Charleston-Mattoon, IL"
+  },
+  "16700": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Charleston-North Charleston, SC"
+  },
+  "16740": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "Charlotte, NC",
+    "metro_type": "Metropolitan",
+    "title": "Charlotte-Concord-Gastonia, NC-SC"
+  },
+  "16820": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Charlottesville, VA"
+  },
+  "16860": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Chattanooga, TN-GA"
+  },
+  "16940": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Cheyenne, WY"
+  },
+  "16980": {
+    "insurance_relativity": "1.14",
+    "matched_metro": "Chicago, IL",
+    "metro_type": "Metropolitan",
+    "title": "Chicago-Naperville-Elgin, IL-IN"
+  },
+  "17020": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Chico, CA"
+  },
+  "17060": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Chillicothe, OH"
+  },
+  "17140": {
+    "insurance_relativity": "1.02",
+    "matched_metro": "Cincinnati, OH",
+    "metro_type": "Metropolitan",
+    "title": "Cincinnati, OH-KY-IN"
+  },
+  "17220": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Clarksburg, WV"
+  },
+  "17260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Clarksdale, MS"
+  },
+  "17300": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Clarksville, TN-KY"
+  },
+  "17340": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Clearlake, CA"
+  },
+  "17380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Cleveland, MS"
+  },
+  "17410": {
+    "insurance_relativity": "1.06",
+    "matched_metro": "Cleveland, OH",
+    "metro_type": "Metropolitan",
+    "title": "Cleveland, OH"
+  },
+  "17420": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Cleveland, TN"
+  },
+  "17500": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Clewiston, FL"
+  },
+  "17540": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Clinton, IA"
+  },
+  "17580": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Clovis, NM"
+  },
+  "17650": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Cody, WY"
+  },
+  "17660": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Coeur d'Alene, ID"
+  },
+  "17740": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Coldwater, MI"
+  },
+  "17780": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "College Station-Bryan, TX"
+  },
+  "17820": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Colorado Springs, CO"
+  },
+  "17860": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Columbia, MO"
+  },
+  "17900": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Columbia, SC"
+  },
+  "17980": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Columbus, GA-AL"
+  },
+  "18020": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Columbus, IN"
+  },
+  "18060": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Columbus, MS"
+  },
+  "18100": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Columbus, NE"
+  },
+  "18140": {
+    "insurance_relativity": "1.01",
+    "matched_metro": "Columbus, OH",
+    "metro_type": "Metropolitan",
+    "title": "Columbus, OH"
+  },
+  "18180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Concord, NH"
+  },
+  "18220": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Connersville, IN"
+  },
+  "18260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Cookeville, TN"
+  },
+  "18300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Coos Bay-North Bend, OR"
+  },
+  "18340": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Corbin, KY"
+  },
+  "18380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Cordele, GA"
+  },
+  "18420": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Corinth, MS"
+  },
+  "18460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Cornelia, GA"
+  },
+  "18500": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Corning, NY"
+  },
+  "18580": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Corpus Christi, TX"
+  },
+  "18620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Corsicana, TX"
+  },
+  "18660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Cortland, NY"
+  },
+  "18700": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Corvallis, OR"
+  },
+  "18740": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Coshocton, OH"
+  },
+  "18820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Crawfordsville, IN"
+  },
+  "18860": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Crescent City, CA"
+  },
+  "18880": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Crestview-Fort Walton Beach-Destin, FL"
+  },
+  "18900": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Crossville, TN"
+  },
+  "18980": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Cullman, AL"
+  },
+  "19060": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Cumberland, MD-WV"
+  },
+  "19100": {
+    "insurance_relativity": "1.10",
+    "matched_metro": "Dallas, TX",
+    "metro_type": "Metropolitan",
+    "title": "Dallas-Fort Worth-Arlington, TX"
+  },
+  "19140": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Dalton, GA"
+  },
+  "19180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Danville, IL"
+  },
+  "19220": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Danville, KY"
+  },
+  "19260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Danville, VA"
+  },
+  "19300": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Daphne-Fairhope-Foley, AL"
+  },
+  "19340": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Davenport-Moline-Rock Island, IA-IL"
+  },
+  "19430": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Dayton-Kettering-Beavercreek, OH"
+  },
+  "19460": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Decatur, AL"
+  },
+  "19500": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Decatur, IL"
+  },
+  "19540": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Decatur, IN"
+  },
+  "19580": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Defiance, OH"
+  },
+  "19620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Del Rio, TX"
+  },
+  "19660": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Deltona-Daytona Beach-Ormond Beach, FL"
+  },
+  "19700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Deming, NM"
+  },
+  "19740": {
+    "insurance_relativity": "1.08",
+    "matched_metro": "Denver, CO",
+    "metro_type": "Metropolitan",
+    "title": "Denver-Aurora-Centennial, CO"
+  },
+  "19760": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "DeRidder, LA"
+  },
+  "19780": {
+    "insurance_relativity": "0.96",
+    "matched_metro": "Des Moines, IA",
+    "metro_type": "Metropolitan",
+    "title": "Des Moines-West Des Moines, IA"
+  },
+  "19810": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Detroit Lakes, MN"
+  },
+  "19820": {
+    "insurance_relativity": "1.34",
+    "matched_metro": "Detroit, MI",
+    "metro_type": "Metropolitan",
+    "title": "Detroit-Warren-Dearborn, MI"
+  },
+  "19860": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Dickinson, ND"
+  },
+  "19940": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Dixon, IL"
+  },
+  "19980": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Dodge City, KS"
+  },
+  "20020": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Dothan, AL"
+  },
+  "20060": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Douglas, GA"
+  },
+  "20100": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Dover, DE"
+  },
+  "20140": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Dublin, GA"
+  },
+  "20180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "DuBois, PA"
+  },
+  "20220": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Dubuque, IA"
+  },
+  "20260": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Duluth, MN-WI"
+  },
+  "20300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Dumas, TX"
+  },
+  "20340": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Duncan, OK"
+  },
+  "20420": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Durango, CO"
+  },
+  "20460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Durant, OK"
+  },
+  "20500": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Durham-Chapel Hill, NC"
+  },
+  "20540": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Dyersburg, TN"
+  },
+  "20580": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Eagle Pass, TX"
+  },
+  "20660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Easton, MD"
+  },
+  "20700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "East Stroudsburg, PA"
+  },
+  "20740": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Eau Claire, WI"
+  },
+  "20780": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Edwards, CO"
+  },
+  "20820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Effingham, IL"
+  },
+  "20900": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "El Campo, TX"
+  },
+  "20940": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "El Centro, CA"
+  },
+  "20980": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "El Dorado, AR"
+  },
+  "21020": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Elizabeth City, NC"
+  },
+  "21060": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Elizabethtown, KY"
+  },
+  "21120": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Elk City, OK"
+  },
+  "21140": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Elkhart-Goshen, IN"
+  },
+  "21180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Elkins, WV"
+  },
+  "21220": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Elko, NV"
+  },
+  "21260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Ellensburg, WA"
+  },
+  "21300": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Elmira, NY"
+  },
+  "21340": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "El Paso, TX"
+  },
+  "21380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Emporia, KS"
+  },
+  "21420": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Enid, OK"
+  },
+  "21460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Enterprise, AL"
+  },
+  "21500": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Erie, PA"
+  },
+  "21540": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Escanaba, MI"
+  },
+  "21580": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Espa\u00f1ola, NM"
+  },
+  "21640": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Eufaula, AL-GA"
+  },
+  "21660": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Eugene-Springfield, OR"
+  },
+  "21700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Eureka-Arcata, CA"
+  },
+  "21740": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Evanston, WY-UT"
+  },
+  "21780": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Evansville, IN"
+  },
+  "21820": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Fairbanks-College, AK"
+  },
+  "21860": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Fairmont, MN"
+  },
+  "21900": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Fairmont, WV"
+  },
+  "21980": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Fallon, NV"
+  },
+  "22020": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Fargo, ND-MN"
+  },
+  "22060": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Faribault-Northfield, MN"
+  },
+  "22100": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Farmington, MO"
+  },
+  "22140": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Farmington, NM"
+  },
+  "22180": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Fayetteville, NC"
+  },
+  "22190": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Fayetteville, TN"
+  },
+  "22220": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Fayetteville-Springdale-Rogers, AR"
+  },
+  "22260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Fergus Falls, MN"
+  },
+  "22300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Findlay, OH"
+  },
+  "22340": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Fitzgerald, GA"
+  },
+  "22380": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Flagstaff, AZ"
+  },
+  "22420": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Flint, MI"
+  },
+  "22500": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Florence, SC"
+  },
+  "22520": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Florence-Muscle Shoals, AL"
+  },
+  "22540": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Fond du Lac, WI"
+  },
+  "22580": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Forest City, NC"
+  },
+  "22620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Forrest City, AR"
+  },
+  "22660": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Fort Collins-Loveland, CO"
+  },
+  "22700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Fort Dodge, IA"
+  },
+  "22780": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Fort Leonard Wood, MO"
+  },
+  "22800": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Fort Madison, IA"
+  },
+  "22820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Fort Morgan, CO"
+  },
+  "22840": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Fort Payne, AL"
+  },
+  "22900": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Fort Smith, AR-OK"
+  },
+  "23060": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Fort Wayne, IN"
+  },
+  "23140": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Frankfort, IN"
+  },
+  "23180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Frankfort, KY"
+  },
+  "23190": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Franklin, KY"
+  },
+  "23240": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Fredericksburg, TX"
+  },
+  "23300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Freeport, IL"
+  },
+  "23340": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Fremont, NE"
+  },
+  "23380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Fremont, OH"
+  },
+  "23420": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Fresno, CA"
+  },
+  "23460": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Gadsden, AL"
+  },
+  "23500": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Gaffney, SC"
+  },
+  "23540": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Gainesville, FL"
+  },
+  "23580": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Gainesville, GA"
+  },
+  "23620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Gainesville, TX"
+  },
+  "23660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Galesburg, IL"
+  },
+  "23680": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Gallipolis, OH"
+  },
+  "23700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Gallup, NM"
+  },
+  "23780": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Garden City, KS"
+  },
+  "23820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Gardnerville Ranchos, NV-CA"
+  },
+  "23900": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Gettysburg, PA"
+  },
+  "23940": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Gillette, WY"
+  },
+  "23980": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Glasgow, KY"
+  },
+  "24020": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Glens Falls, NY"
+  },
+  "24100": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Gloversville, NY"
+  },
+  "24140": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Goldsboro, NC"
+  },
+  "24180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Granbury, TX"
+  },
+  "24220": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Grand Forks, ND-MN"
+  },
+  "24260": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Grand Island, NE"
+  },
+  "24300": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Grand Junction, CO"
+  },
+  "24330": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Grand Rapids, MN"
+  },
+  "24340": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Grand Rapids-Wyoming-Kentwood, MI"
+  },
+  "24420": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Grants Pass, OR"
+  },
+  "24460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Great Bend, KS"
+  },
+  "24500": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Great Falls, MT"
+  },
+  "24540": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Greeley, CO"
+  },
+  "24580": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Green Bay, WI"
+  },
+  "24600": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Greencastle, IN"
+  },
+  "24620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Greeneville, TN"
+  },
+  "24640": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Greenfield, MA"
+  },
+  "24660": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Greensboro-High Point, NC"
+  },
+  "24700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Greensburg, IN"
+  },
+  "24740": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Greenville, MS"
+  },
+  "24780": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Greenville, NC"
+  },
+  "24820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Greenville, OH"
+  },
+  "24860": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Greenville-Anderson-Greer, SC"
+  },
+  "24900": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Greenwood, MS"
+  },
+  "24940": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Greenwood, SC"
+  },
+  "24980": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Grenada, MS"
+  },
+  "25060": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Gulfport-Biloxi, MS"
+  },
+  "25100": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Guymon, OK"
+  },
+  "25180": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Hagerstown-Martinsburg, MD-WV"
+  },
+  "25200": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Hailey, ID"
+  },
+  "25220": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Hammond, LA"
+  },
+  "25260": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Hanford-Corcoran, CA"
+  },
+  "25300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Hannibal, MO"
+  },
+  "25420": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Harrisburg-Carlisle, PA"
+  },
+  "25460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Harrison, AR"
+  },
+  "25500": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Harrisonburg, VA"
+  },
+  "25540": {
+    "insurance_relativity": "1.11",
+    "matched_metro": "Hartford, CT",
+    "metro_type": "Metropolitan",
+    "title": "Hartford-West Hartford-East Hartford, CT"
+  },
+  "25580": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Hastings, NE"
+  },
+  "25620": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Hattiesburg, MS"
+  },
+  "25700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Hays, KS"
+  },
+  "25720": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Heber, UT"
+  },
+  "25740": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Helena, MT"
+  },
+  "25770": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Hemlock Farms, PA"
+  },
+  "25775": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Henderson, KY"
+  },
+  "25780": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Henderson, NC"
+  },
+  "25820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Hereford, TX"
+  },
+  "25840": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Hermiston-Pendleton, OR"
+  },
+  "25850": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Hermitage, PA"
+  },
+  "25860": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Hickory-Lenoir-Morganton, NC"
+  },
+  "25880": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Hillsdale, MI"
+  },
+  "25900": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Hilo-Kailua, HI"
+  },
+  "25940": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Hilton Head Island-Bluffton-Port Royal, SC"
+  },
+  "25980": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Hinesville, GA"
+  },
+  "26020": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Hobbs, NM"
+  },
+  "26090": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Holland, MI"
+  },
+  "26140": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Homosassa Springs, FL"
+  },
+  "26220": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Hood River, OR"
+  },
+  "26300": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Hot Springs, AR"
+  },
+  "26340": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Houghton, MI"
+  },
+  "26380": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Houma-Bayou Cane-Thibodaux, LA"
+  },
+  "26420": {
+    "insurance_relativity": "1.16",
+    "matched_metro": "Houston, TX",
+    "metro_type": "Metropolitan",
+    "title": "Houston-Pasadena-The Woodlands, TX"
+  },
+  "26460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Hudson, NY"
+  },
+  "26500": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Huntingdon, PA"
+  },
+  "26540": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Huntington, IN"
+  },
+  "26580": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Huntington-Ashland, WV-KY-OH"
+  },
+  "26620": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Huntsville, AL"
+  },
+  "26660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Huntsville, TX"
+  },
+  "26700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Huron, SD"
+  },
+  "26740": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Hutchinson, KS"
+  },
+  "26780": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Hutchinson, MN"
+  },
+  "26820": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Idaho Falls, ID"
+  },
+  "26860": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Indiana, PA"
+  },
+  "26900": {
+    "insurance_relativity": "1.05",
+    "matched_metro": "Indianapolis, IN",
+    "metro_type": "Metropolitan",
+    "title": "Indianapolis-Carmel-Greenwood, IN"
+  },
+  "26980": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Iowa City, IA"
+  },
+  "27020": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Iron Mountain, MI-WI"
+  },
+  "27060": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Ithaca, NY"
+  },
+  "27100": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Jackson, MI"
+  },
+  "27140": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Jackson, MS"
+  },
+  "27180": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Jackson, TN"
+  },
+  "27220": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Jackson, WY-ID"
+  },
+  "27260": {
+    "insurance_relativity": "1.09",
+    "matched_metro": "Jacksonville, FL",
+    "metro_type": "Metropolitan",
+    "title": "Jacksonville, FL"
+  },
+  "27300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Jacksonville, IL"
+  },
+  "27340": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Jacksonville, NC"
+  },
+  "27380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Jacksonville, TX"
+  },
+  "27420": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Jamestown, ND"
+  },
+  "27460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Jamestown-Dunkirk, NY"
+  },
+  "27500": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Janesville-Beloit, WI"
+  },
+  "27540": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Jasper, IN"
+  },
+  "27600": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Jefferson, GA"
+  },
+  "27620": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Jefferson City, MO"
+  },
+  "27700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Jesup, GA"
+  },
+  "27740": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Johnson City, TN"
+  },
+  "27780": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Johnstown, PA"
+  },
+  "27860": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Jonesboro, AR"
+  },
+  "27900": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Joplin, MO-KS"
+  },
+  "27940": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Juneau, AK"
+  },
+  "27980": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Kahului-Wailuku, HI"
+  },
+  "28020": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Kalamazoo-Portage, MI"
+  },
+  "28060": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Kalispell, MT"
+  },
+  "28100": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Kankakee, IL"
+  },
+  "28140": {
+    "insurance_relativity": "1.03",
+    "matched_metro": "Kansas City, MO",
+    "metro_type": "Metropolitan",
+    "title": "Kansas City, MO-KS"
+  },
+  "28180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Kapaa, HI"
+  },
+  "28260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Kearney, NE"
+  },
+  "28300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Keene, NH"
+  },
+  "28340": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Kendallville, IN"
+  },
+  "28380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Kennett, MO"
+  },
+  "28420": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Kennewick-Richland, WA"
+  },
+  "28450": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Kenosha, WI"
+  },
+  "28500": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Kerrville, TX"
+  },
+  "28540": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Ketchikan, AK"
+  },
+  "28580": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Key West-Key Largo, FL"
+  },
+  "28620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Kill Devil Hills, NC"
+  },
+  "28660": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Killeen-Temple, TX"
+  },
+  "28680": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Kingsland, GA"
+  },
+  "28700": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Kingsport-Bristol, TN-VA"
+  },
+  "28740": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Kingston, NY"
+  },
+  "28780": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Kingsville, TX"
+  },
+  "28820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Kinston, NC"
+  },
+  "28860": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Kirksville, MO"
+  },
+  "28880": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Kiryas Joel-Poughkeepsie-Newburgh, NY"
+  },
+  "28900": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Klamath Falls, OR"
+  },
+  "28940": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Knoxville, TN"
+  },
+  "29020": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Kokomo, IN"
+  },
+  "29060": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Laconia, NH"
+  },
+  "29100": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "La Crosse-Onalaska, WI-MN"
+  },
+  "29180": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Lafayette, LA"
+  },
+  "29200": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Lafayette-West Lafayette, IN"
+  },
+  "29260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "La Grande, OR"
+  },
+  "29300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "LaGrange, GA-AL"
+  },
+  "29340": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Lake Charles, LA"
+  },
+  "29380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Lake City, FL"
+  },
+  "29420": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Lake Havasu City-Kingman, AZ"
+  },
+  "29460": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Lakeland-Winter Haven, FL"
+  },
+  "29470": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Lake of the Woods, VA"
+  },
+  "29540": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Lancaster, PA"
+  },
+  "29620": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Lansing-East Lansing, MI"
+  },
+  "29660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Laramie, WY"
+  },
+  "29700": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Laredo, TX"
+  },
+  "29740": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Las Cruces, NM"
+  },
+  "29780": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Las Vegas, NM"
+  },
+  "29820": {
+    "insurance_relativity": "1.21",
+    "matched_metro": "Las Vegas, NV",
+    "metro_type": "Metropolitan",
+    "title": "Las Vegas-Henderson-North Las Vegas, NV"
+  },
+  "29860": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Laurel, MS"
+  },
+  "29900": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Laurinburg, NC"
+  },
+  "29940": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Lawrence, KS"
+  },
+  "29980": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Lawrenceburg, TN"
+  },
+  "30020": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Lawton, OK"
+  },
+  "30060": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Lebanon, MO"
+  },
+  "30140": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Lebanon, PA"
+  },
+  "30150": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Lebanon-Claremont, NH-VT"
+  },
+  "30180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Le Mars, IA"
+  },
+  "30260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Lewisburg, PA"
+  },
+  "30280": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Lewisburg, TN"
+  },
+  "30300": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Lewiston, ID-WA"
+  },
+  "30340": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Lewiston-Auburn, ME"
+  },
+  "30380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Lewistown, PA"
+  },
+  "30420": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Lexington, NE"
+  },
+  "30460": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Lexington-Fayette, KY"
+  },
+  "30500": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Lexington Park, MD"
+  },
+  "30580": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Liberal, KS"
+  },
+  "30620": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Lima, OH"
+  },
+  "30660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Lincoln, IL"
+  },
+  "30700": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Lincoln, NE"
+  },
+  "30780": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Little Rock-North Little Rock-Conway, AR"
+  },
+  "30820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Lock Haven, PA"
+  },
+  "30860": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Logan, UT-ID"
+  },
+  "30900": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Logansport, IN"
+  },
+  "30980": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Longview, TX"
+  },
+  "31020": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Longview-Kelso, WA"
+  },
+  "31060": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Los Alamos, NM"
+  },
+  "31080": {
+    "insurance_relativity": "1.32",
+    "matched_metro": "Los Angeles, CA",
+    "metro_type": "Metropolitan",
+    "title": "Los Angeles-Long Beach-Anaheim, CA"
+  },
+  "31140": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Louisville/Jefferson County, KY-IN"
+  },
+  "31180": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Lubbock, TX"
+  },
+  "31220": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Ludington, MI"
+  },
+  "31260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Lufkin, TX"
+  },
+  "31300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Lumberton, NC"
+  },
+  "31340": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Lynchburg, VA"
+  },
+  "31380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Macomb, IL"
+  },
+  "31420": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Macon-Bibb County, GA"
+  },
+  "31500": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Madison, IN"
+  },
+  "31540": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Madison, WI"
+  },
+  "31580": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Madisonville, KY"
+  },
+  "31620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Magnolia, AR"
+  },
+  "31680": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Malvern, AR"
+  },
+  "31700": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Manchester-Nashua, NH"
+  },
+  "31740": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Manhattan, KS"
+  },
+  "31820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Manitowoc, WI"
+  },
+  "31860": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Mankato, MN"
+  },
+  "31900": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Mansfield, OH"
+  },
+  "31930": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Marietta, OH"
+  },
+  "31940": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Marinette, WI-MI"
+  },
+  "31980": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Marion, IN"
+  },
+  "32000": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Marion, NC"
+  },
+  "32020": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Marion, OH"
+  },
+  "32060": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Marion-Herrin, IL"
+  },
+  "32100": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Marquette, MI"
+  },
+  "32140": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Marshall, MN"
+  },
+  "32180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Marshall, MO"
+  },
+  "32260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Marshalltown, IA"
+  },
+  "32280": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Martin, TN"
+  },
+  "32300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Martinsville, VA"
+  },
+  "32340": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Maryville, MO"
+  },
+  "32380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Mason City, IA"
+  },
+  "32390": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Massena-Ogdensburg, NY"
+  },
+  "32460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Mayfield, KY"
+  },
+  "32540": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "McAlester, OK"
+  },
+  "32580": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "McAllen-Edinburg-Mission, TX"
+  },
+  "32620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "McComb, MS"
+  },
+  "32660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "McMinnville, TN"
+  },
+  "32700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "McPherson, KS"
+  },
+  "32740": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Meadville, PA"
+  },
+  "32780": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Medford, OR"
+  },
+  "32820": {
+    "insurance_relativity": "1.16",
+    "matched_metro": "Memphis, TN",
+    "metro_type": "Metropolitan",
+    "title": "Memphis, TN-MS-AR"
+  },
+  "32860": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Menomonie, WI"
+  },
+  "32900": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Merced, CA"
+  },
+  "32940": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Meridian, MS"
+  },
+  "33020": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Mexico, MO"
+  },
+  "33060": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Miami, OK"
+  },
+  "33100": {
+    "insurance_relativity": "1.28",
+    "matched_metro": "Miami, FL",
+    "metro_type": "Metropolitan",
+    "title": "Miami-Fort Lauderdale-West Palm Beach, FL"
+  },
+  "33140": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Michigan City-La Porte, IN"
+  },
+  "33180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Middlesborough, KY"
+  },
+  "33220": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Midland, MI"
+  },
+  "33260": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Midland, TX"
+  },
+  "33300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Milledgeville, GA"
+  },
+  "33340": {
+    "insurance_relativity": "1.08",
+    "matched_metro": "Milwaukee, WI",
+    "metro_type": "Metropolitan",
+    "title": "Milwaukee-Waukesha, WI"
+  },
+  "33380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Minden, LA"
+  },
+  "33420": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Mineral Wells, TX"
+  },
+  "33460": {
+    "insurance_relativity": "1.05",
+    "matched_metro": "Minneapolis, MN",
+    "metro_type": "Metropolitan",
+    "title": "Minneapolis-St. Paul-Bloomington, MN-WI"
+  },
+  "33500": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Minot, ND"
+  },
+  "33540": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Missoula, MT"
+  },
+  "33580": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Mitchell, SD"
+  },
+  "33620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Moberly, MO"
+  },
+  "33660": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Mobile, AL"
+  },
+  "33700": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Modesto, CA"
+  },
+  "33740": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Monroe, LA"
+  },
+  "33780": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Monroe, MI"
+  },
+  "33860": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Montgomery, AL"
+  },
+  "33900": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Monticello, IN"
+  },
+  "33910": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Monticello, NY"
+  },
+  "33940": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Montrose, CO"
+  },
+  "33980": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Morehead City, NC"
+  },
+  "34020": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Morgan City, LA"
+  },
+  "34060": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Morgantown, WV"
+  },
+  "34100": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Morristown, TN"
+  },
+  "34140": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Moscow, ID"
+  },
+  "34180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Moses Lake, WA"
+  },
+  "34220": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Moultrie, GA"
+  },
+  "34260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Mountain Home, AR"
+  },
+  "34300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Mountain Home, ID"
+  },
+  "34340": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Mount Airy, NC"
+  },
+  "34380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Mount Pleasant, MI"
+  },
+  "34420": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Mount Pleasant, TX"
+  },
+  "34460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Mount Sterling, KY"
+  },
+  "34500": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Mount Vernon, IL"
+  },
+  "34540": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Mount Vernon, OH"
+  },
+  "34580": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Mount Vernon-Anacortes, WA"
+  },
+  "34620": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Muncie, IN"
+  },
+  "34660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Murray, KY"
+  },
+  "34680": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Murrells Inlet, SC"
+  },
+  "34700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Muscatine, IA"
+  },
+  "34740": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Muskegon-Norton Shores, MI"
+  },
+  "34780": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Muskogee, OK"
+  },
+  "34820": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Myrtle Beach-Conway-North Myrtle Beach, SC"
+  },
+  "34860": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Nacogdoches, TX"
+  },
+  "34880": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Nantucket, MA"
+  },
+  "34900": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Napa, CA"
+  },
+  "34940": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Naples-Marco Island, FL"
+  },
+  "34980": {
+    "insurance_relativity": "1.06",
+    "matched_metro": "Nashville, TN",
+    "metro_type": "Metropolitan",
+    "title": "Nashville-Davidson--Murfreesboro--Franklin, TN"
+  },
+  "35020": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Natchez, MS-LA"
+  },
+  "35060": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Natchitoches, LA"
+  },
+  "35100": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "New Bern, NC"
+  },
+  "35140": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Newberry, SC"
+  },
+  "35220": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "New Castle, IN"
+  },
+  "35300": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "New Haven, CT"
+  },
+  "35340": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "New Iberia, LA"
+  },
+  "35380": {
+    "insurance_relativity": "1.29",
+    "matched_metro": "New Orleans, LA",
+    "metro_type": "Metropolitan",
+    "title": "New Orleans-Metairie, LA"
+  },
+  "35420": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "New Philadelphia-Dover, OH"
+  },
+  "35440": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Newport, OR"
+  },
+  "35460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Newport, TN"
+  },
+  "35580": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "New Ulm, MN"
+  },
+  "35620": {
+    "insurance_relativity": "1.22",
+    "matched_metro": "New York, NY",
+    "metro_type": "Metropolitan",
+    "title": "New York-Newark-Jersey City, NY-NJ"
+  },
+  "35660": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Niles, MI"
+  },
+  "35700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Nogales, AZ"
+  },
+  "35740": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Norfolk, NE"
+  },
+  "35820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "North Platte, NE"
+  },
+  "35840": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "North Port-Bradenton-Sarasota, FL"
+  },
+  "35900": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "North Wilkesboro, NC"
+  },
+  "35940": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Norwalk, OH"
+  },
+  "35980": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Norwich-New London-Willimantic, CT"
+  },
+  "36020": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Oak Harbor, WA"
+  },
+  "36100": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Ocala, FL"
+  },
+  "36180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Ocean Pines, MD"
+  },
+  "36220": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Odessa, TX"
+  },
+  "36260": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Ogden, UT"
+  },
+  "36340": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Oil City, PA"
+  },
+  "36380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Okeechobee, FL"
+  },
+  "36420": {
+    "insurance_relativity": "1.06",
+    "matched_metro": "Oklahoma City, OK",
+    "metro_type": "Metropolitan",
+    "title": "Oklahoma City, OK"
+  },
+  "36460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Olean, NY"
+  },
+  "36500": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Olympia-Lacey-Tumwater, WA"
+  },
+  "36540": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Omaha, NE-IA"
+  },
+  "36580": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Oneonta, NY"
+  },
+  "36620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Ontario, OR-ID"
+  },
+  "36660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Opelousas, LA"
+  },
+  "36700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Orangeburg, SC"
+  },
+  "36740": {
+    "insurance_relativity": "1.16",
+    "matched_metro": "Orlando, FL",
+    "metro_type": "Metropolitan",
+    "title": "Orlando-Kissimmee-Sanford, FL"
+  },
+  "36780": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Oshkosh-Neenah, WI"
+  },
+  "36820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Oskaloosa, IA"
+  },
+  "36830": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Othello, WA"
+  },
+  "36837": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Ottawa, IL"
+  },
+  "36840": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Ottawa, KS"
+  },
+  "36900": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Ottumwa, IA"
+  },
+  "36940": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Owatonna, MN"
+  },
+  "36980": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Owensboro, KY"
+  },
+  "37020": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Owosso, MI"
+  },
+  "37060": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Oxford, MS"
+  },
+  "37100": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Oxnard-Thousand Oaks-Ventura, CA"
+  },
+  "37120": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Ozark, AL"
+  },
+  "37140": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Paducah, KY-IL"
+  },
+  "37220": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Pahrump, NV"
+  },
+  "37260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Palatka, FL"
+  },
+  "37300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Palestine, TX"
+  },
+  "37340": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Palm Bay-Melbourne-Titusville, FL"
+  },
+  "37420": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Pampa, TX"
+  },
+  "37460": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Panama City-Panama City Beach, FL"
+  },
+  "37500": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Paragould, AR"
+  },
+  "37540": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Paris, TN"
+  },
+  "37580": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Paris, TX"
+  },
+  "37620": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Parkersburg-Vienna, WV"
+  },
+  "37740": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Payson, AZ"
+  },
+  "37800": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Pella, IA"
+  },
+  "37860": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Pensacola-Ferry Pass-Brent, FL"
+  },
+  "37900": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Peoria, IL"
+  },
+  "37940": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Peru, IN"
+  },
+  "37950": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Petoskey, MI"
+  },
+  "37980": {
+    "insurance_relativity": "1.18",
+    "matched_metro": "Philadelphia, PA",
+    "metro_type": "Metropolitan",
+    "title": "Philadelphia-Camden-Wilmington, PA-NJ-DE-MD"
+  },
+  "38060": {
+    "insurance_relativity": "1.07",
+    "matched_metro": "Phoenix, AZ",
+    "metro_type": "Metropolitan",
+    "title": "Phoenix-Mesa-Chandler, AZ"
+  },
+  "38100": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Picayune, MS"
+  },
+  "38180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Pierre, SD"
+  },
+  "38210": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Pikeville, KY"
+  },
+  "38220": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Pine Bluff, AR"
+  },
+  "38240": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Pinehurst-Southern Pines, NC"
+  },
+  "38260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Pittsburg, KS"
+  },
+  "38300": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "Pittsburgh, PA",
+    "metro_type": "Metropolitan",
+    "title": "Pittsburgh, PA"
+  },
+  "38340": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Pittsfield, MA"
+  },
+  "38380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Plainview, TX"
+  },
+  "38420": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Platteville, WI"
+  },
+  "38460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Plattsburgh, NY"
+  },
+  "38500": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Plymouth, IN"
+  },
+  "38540": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Pocatello, ID"
+  },
+  "38620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Ponca City, OK"
+  },
+  "38700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Pontiac, IL"
+  },
+  "38740": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Poplar Bluff, MO"
+  },
+  "38820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Port Angeles, WA"
+  },
+  "38860": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Portland-South Portland, ME"
+  },
+  "38900": {
+    "insurance_relativity": "1.07",
+    "matched_metro": "Portland, OR",
+    "metro_type": "Metropolitan",
+    "title": "Portland-Vancouver-Hillsboro, OR-WA"
+  },
+  "38920": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Port Lavaca, TX"
+  },
+  "38940": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Port St. Lucie, FL"
+  },
+  "39020": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Portsmouth, OH"
+  },
+  "39040": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Port Townsend, WA"
+  },
+  "39060": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Pottsville, PA"
+  },
+  "39150": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Prescott Valley-Prescott, AZ"
+  },
+  "39220": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Price, UT"
+  },
+  "39300": {
+    "insurance_relativity": "1.14",
+    "matched_metro": "Providence, RI",
+    "metro_type": "Metropolitan",
+    "title": "Providence-Warwick, RI-MA"
+  },
+  "39340": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Provo-Orem-Lehi, UT"
+  },
+  "39380": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Pueblo, CO"
+  },
+  "39420": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Pullman, WA"
+  },
+  "39460": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Punta Gorda, FL"
+  },
+  "39480": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Putnam, CT"
+  },
+  "39500": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Quincy, IL-MO"
+  },
+  "39540": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Racine-Mount Pleasant, WI"
+  },
+  "39580": {
+    "insurance_relativity": "1.01",
+    "matched_metro": "Raleigh, NC",
+    "metro_type": "Metropolitan",
+    "title": "Raleigh-Cary, NC"
+  },
+  "39660": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Rapid City, SD"
+  },
+  "39700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Raymondville, TX"
+  },
+  "39740": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Reading, PA"
+  },
+  "39780": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Red Bluff, CA"
+  },
+  "39820": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Redding, CA"
+  },
+  "39860": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Red Wing, MN"
+  },
+  "39900": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Reno, NV"
+  },
+  "39940": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Rexburg, ID"
+  },
+  "39960": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Rice Lake, WI"
+  },
+  "39980": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Richmond, IN"
+  },
+  "40060": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "Richmond, VA",
+    "metro_type": "Metropolitan",
+    "title": "Richmond, VA"
+  },
+  "40080": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Richmond-Berea, KY"
+  },
+  "40090": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Rifle, CO"
+  },
+  "40100": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Rio Grande City-Roma, TX"
+  },
+  "40140": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Riverside-San Bernardino-Ontario, CA"
+  },
+  "40180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Riverton, WY"
+  },
+  "40220": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Roanoke, VA"
+  },
+  "40260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Roanoke Rapids, NC"
+  },
+  "40300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Rochelle, IL"
+  },
+  "40340": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Rochester, MN"
+  },
+  "40380": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Rochester, NY"
+  },
+  "40420": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Rockford, IL"
+  },
+  "40460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Rockingham, NC"
+  },
+  "40540": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Rock Springs, WY"
+  },
+  "40580": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Rocky Mount, NC"
+  },
+  "40620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Rolla, MO"
+  },
+  "40660": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Rome, GA"
+  },
+  "40700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Roseburg, OR"
+  },
+  "40740": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Roswell, NM"
+  },
+  "40760": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Ruidoso, NM"
+  },
+  "40770": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Russellville, AL"
+  },
+  "40780": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Russellville, AR"
+  },
+  "40820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Ruston, LA"
+  },
+  "40860": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Rutland, VT"
+  },
+  "40900": {
+    "insurance_relativity": "1.08",
+    "matched_metro": "Sacramento, CA",
+    "metro_type": "Metropolitan",
+    "title": "Sacramento-Roseville-Folsom, CA"
+  },
+  "40940": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Safford, AZ"
+  },
+  "40980": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Saginaw, MI"
+  },
+  "41060": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "St. Cloud, MN"
+  },
+  "41100": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "St. George, UT"
+  },
+  "41140": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "St. Joseph, MO-KS"
+  },
+  "41180": {
+    "insurance_relativity": "1.11",
+    "matched_metro": "St. Louis, MO",
+    "metro_type": "Metropolitan",
+    "title": "St. Louis, MO-IL"
+  },
+  "41260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "St. Marys, PA"
+  },
+  "41400": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Salem, OH"
+  },
+  "41420": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Salem, OR"
+  },
+  "41460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Salina, KS"
+  },
+  "41500": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Salinas, CA"
+  },
+  "41540": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Salisbury, MD"
+  },
+  "41620": {
+    "insurance_relativity": "1.03",
+    "matched_metro": "Salt Lake City, UT",
+    "metro_type": "Metropolitan",
+    "title": "Salt Lake City-Murray, UT"
+  },
+  "41660": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "San Angelo, TX"
+  },
+  "41700": {
+    "insurance_relativity": "1.05",
+    "matched_metro": "San Antonio, TX",
+    "metro_type": "Metropolitan",
+    "title": "San Antonio-New Braunfels, TX"
+  },
+  "41740": {
+    "insurance_relativity": "1.14",
+    "matched_metro": "San Diego, CA",
+    "metro_type": "Metropolitan",
+    "title": "San Diego-Chula Vista-Carlsbad, CA"
+  },
+  "41760": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Sandpoint, ID"
+  },
+  "41780": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Sandusky, OH"
+  },
+  "41820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Sanford, NC"
+  },
+  "41860": {
+    "insurance_relativity": "1.24",
+    "matched_metro": "San Francisco, CA",
+    "metro_type": "Metropolitan",
+    "title": "San Francisco-Oakland-Fremont, CA"
+  },
+  "41940": {
+    "insurance_relativity": "1.19",
+    "matched_metro": "San Jose, CA",
+    "metro_type": "Metropolitan",
+    "title": "San Jose-Sunnyvale-Santa Clara, CA"
+  },
+  "42020": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "San Luis Obispo-Paso Robles, CA"
+  },
+  "42100": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Santa Cruz-Watsonville, CA"
+  },
+  "42140": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Santa Fe, NM"
+  },
+  "42200": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Santa Maria-Santa Barbara, CA"
+  },
+  "42220": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Santa Rosa-Petaluma, CA"
+  },
+  "42300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Sault Ste. Marie, MI"
+  },
+  "42340": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Savannah, GA"
+  },
+  "42380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Sayre, PA"
+  },
+  "42420": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Scottsbluff, NE"
+  },
+  "42460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Scottsboro, AL"
+  },
+  "42540": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Scranton--Wilkes-Barre, PA"
+  },
+  "42580": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Seaford, DE"
+  },
+  "42620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Searcy, AR"
+  },
+  "42660": {
+    "insurance_relativity": "1.10",
+    "matched_metro": "Seattle, WA",
+    "metro_type": "Metropolitan",
+    "title": "Seattle-Tacoma-Bellevue, WA"
+  },
+  "42680": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Sebastian-Vero Beach-West Vero Corridor, FL"
+  },
+  "42700": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Sebring, FL"
+  },
+  "42740": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Sedalia, MO"
+  },
+  "42780": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Selinsgrove, PA"
+  },
+  "42820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Selma, AL"
+  },
+  "42860": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Seneca, SC"
+  },
+  "42900": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Seneca Falls, NY"
+  },
+  "42940": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Sevierville, TN"
+  },
+  "42980": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Seymour, IN"
+  },
+  "43020": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Shawano, WI"
+  },
+  "43060": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Shawnee, OK"
+  },
+  "43100": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Sheboygan, WI"
+  },
+  "43140": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Shelby-Kings Mountain, NC"
+  },
+  "43180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Shelbyville, TN"
+  },
+  "43220": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Shelton, WA"
+  },
+  "43260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Sheridan, WY"
+  },
+  "43300": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Sherman-Denison, TX"
+  },
+  "43320": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Show Low, AZ"
+  },
+  "43340": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Shreveport-Bossier City, LA"
+  },
+  "43380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Sidney, OH"
+  },
+  "43420": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Sierra Vista-Douglas, AZ"
+  },
+  "43460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Sikeston, MO"
+  },
+  "43500": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Silver City, NM"
+  },
+  "43580": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Sioux City, IA-NE-SD"
+  },
+  "43620": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Sioux Falls, SD-MN"
+  },
+  "43640": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Slidell-Mandeville-Covington, LA"
+  },
+  "43660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Snyder, TX"
+  },
+  "43700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Somerset, KY"
+  },
+  "43740": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Somerset, PA"
+  },
+  "43760": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Sonora, CA"
+  },
+  "43780": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "South Bend-Mishawaka, IN-MI"
+  },
+  "43890": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Sparta, WI"
+  },
+  "43900": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Spartanburg, SC"
+  },
+  "43940": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Spearfish, SD"
+  },
+  "43980": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Spencer, IA"
+  },
+  "44020": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Spirit Lake, IA"
+  },
+  "44060": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Spokane-Spokane Valley, WA"
+  },
+  "44100": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Springfield, IL"
+  },
+  "44140": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Springfield, MA"
+  },
+  "44180": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Springfield, MO"
+  },
+  "44220": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Springfield, OH"
+  },
+  "44260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Starkville, MS"
+  },
+  "44300": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "State College, PA"
+  },
+  "44340": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Statesboro, GA"
+  },
+  "44420": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Staunton-Stuarts Draft, VA"
+  },
+  "44460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Steamboat Springs, CO"
+  },
+  "44500": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Stephenville, TX"
+  },
+  "44540": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Sterling, CO"
+  },
+  "44580": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Sterling, IL"
+  },
+  "44620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Stevens Point-Plover, WI"
+  },
+  "44660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Stillwater, OK"
+  },
+  "44700": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Stockton-Lodi, CA"
+  },
+  "44740": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Storm Lake, IA"
+  },
+  "44780": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Sturgis, MI"
+  },
+  "44860": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Sulphur Springs, TX"
+  },
+  "44900": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Summerville, GA"
+  },
+  "44940": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Sumter, SC"
+  },
+  "44980": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Sunbury, PA"
+  },
+  "45000": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Susanville, CA"
+  },
+  "45020": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Sweetwater, TX"
+  },
+  "45060": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Syracuse, NY"
+  },
+  "45140": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Tahlequah, OK"
+  },
+  "45180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Talladega-Sylacauga, AL"
+  },
+  "45220": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Tallahassee, FL"
+  },
+  "45300": {
+    "insurance_relativity": "1.14",
+    "matched_metro": "Tampa, FL",
+    "metro_type": "Metropolitan",
+    "title": "Tampa-St. Petersburg-Clearwater, FL"
+  },
+  "45340": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Taos, NM"
+  },
+  "45380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Taylorville, IL"
+  },
+  "45460": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Terre Haute, IN"
+  },
+  "45500": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Texarkana, TX-AR"
+  },
+  "45520": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "The Dalles, OR"
+  },
+  "45580": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Thomaston, GA"
+  },
+  "45620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Thomasville, GA"
+  },
+  "45660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Tiffin, OH"
+  },
+  "45700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Tifton, GA"
+  },
+  "45740": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Toccoa, GA"
+  },
+  "45780": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Toledo, OH"
+  },
+  "45820": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Topeka, KS"
+  },
+  "45860": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Torrington, CT"
+  },
+  "45880": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Town of Pecos, TX"
+  },
+  "45900": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Traverse City, MI"
+  },
+  "45940": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Trenton-Princeton, NJ"
+  },
+  "45980": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Troy, AL"
+  },
+  "46020": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Truckee-Grass Valley, CA"
+  },
+  "46060": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Tucson, AZ"
+  },
+  "46100": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Tullahoma-Manchester, TN"
+  },
+  "46140": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Tulsa, OK"
+  },
+  "46180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Tupelo, MS"
+  },
+  "46220": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Tuscaloosa, AL"
+  },
+  "46300": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Twin Falls, ID"
+  },
+  "46340": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Tyler, TX"
+  },
+  "46380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Ukiah, CA"
+  },
+  "46460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Union City, TN"
+  },
+  "46500": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Urbana, OH"
+  },
+  "46520": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Urban Honolulu, HI"
+  },
+  "46540": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Utica-Rome, NY"
+  },
+  "46620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Uvalde, TX"
+  },
+  "46660": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Valdosta, GA"
+  },
+  "46700": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Vallejo, CA"
+  },
+  "46780": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Van Wert, OH"
+  },
+  "46820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Vermillion, SD"
+  },
+  "46860": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Vernal, UT"
+  },
+  "46900": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Vernon, TX"
+  },
+  "46980": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Vicksburg, MS"
+  },
+  "47020": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Victoria, TX"
+  },
+  "47080": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Vidalia, GA"
+  },
+  "47180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Vincennes, IN"
+  },
+  "47220": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Vineland, NJ"
+  },
+  "47240": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Vineyard Haven, MA"
+  },
+  "47260": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Virginia Beach-Chesapeake-Norfolk, VA-NC"
+  },
+  "47300": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Visalia, CA"
+  },
+  "47340": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Wabash, IN"
+  },
+  "47380": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Waco, TX"
+  },
+  "47420": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Wahpeton, ND-MN"
+  },
+  "47460": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Walla Walla, WA"
+  },
+  "47540": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Wapakoneta, OH"
+  },
+  "47580": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Warner Robins, GA"
+  },
+  "47620": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Warren, PA"
+  },
+  "47660": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Warrensburg, MO"
+  },
+  "47700": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Warsaw, IN"
+  },
+  "47780": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Washington, IN"
+  },
+  "47820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Washington, NC"
+  },
+  "47900": {
+    "insurance_relativity": "1.18",
+    "matched_metro": "Washington, DC",
+    "metro_type": "Metropolitan",
+    "title": "Washington-Arlington-Alexandria, DC-VA-MD-WV"
+  },
+  "47920": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Washington Court House, OH"
+  },
+  "47930": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Waterbury-Shelton, CT"
+  },
+  "47940": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Waterloo-Cedar Falls, IA"
+  },
+  "47980": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Watertown, SD"
+  },
+  "48020": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Watertown-Fort Atkinson, WI"
+  },
+  "48060": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Watertown-Fort Drum, NY"
+  },
+  "48140": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Wausau, WI"
+  },
+  "48180": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Waycross, GA"
+  },
+  "48200": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Waynesville, NC"
+  },
+  "48220": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Weatherford, OK"
+  },
+  "48260": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Weirton-Steubenville, WV-OH"
+  },
+  "48300": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Wenatchee-East Wenatchee, WA"
+  },
+  "48460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "West Plains, MO"
+  },
+  "48540": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Wheeling, WV-OH"
+  },
+  "48580": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Whitewater-Elkhorn, WI"
+  },
+  "48620": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Wichita, KS"
+  },
+  "48660": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Wichita Falls, TX"
+  },
+  "48680": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Wildwood-The Villages, FL"
+  },
+  "48700": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Williamsport, PA"
+  },
+  "48780": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Williston, ND"
+  },
+  "48820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Willmar, MN"
+  },
+  "48900": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Wilmington, NC"
+  },
+  "48940": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Wilmington, OH"
+  },
+  "48980": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Wilson, NC"
+  },
+  "49010": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Winchester, TN"
+  },
+  "49020": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Winchester, VA-WV"
+  },
+  "49080": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Winnemucca, NV"
+  },
+  "49100": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Winona, MN"
+  },
+  "49180": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Winston-Salem, NC"
+  },
+  "49220": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Wisconsin Rapids-Marshfield, WI"
+  },
+  "49260": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Woodward, OK"
+  },
+  "49300": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Wooster, OH"
+  },
+  "49340": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Worcester, MA"
+  },
+  "49380": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Worthington, MN"
+  },
+  "49420": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Yakima, WA"
+  },
+  "49460": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Yankton, SD"
+  },
+  "49620": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "York-Hanover, PA"
+  },
+  "49660": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Youngstown-Warren, OH"
+  },
+  "49700": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Yuba City, CA"
+  },
+  "49740": {
+    "insurance_relativity": "1.04",
+    "matched_metro": "",
+    "metro_type": "Metropolitan",
+    "title": "Yuma, AZ"
+  },
+  "49780": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Zanesville, OH"
+  },
+  "49820": {
+    "insurance_relativity": "0.93",
+    "matched_metro": "",
+    "metro_type": "Micropolitan",
+    "title": "Zapata, TX"
+  }
+}

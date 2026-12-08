@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import re
 from dataclasses import dataclass
 from decimal import Decimal
@@ -13,8 +14,106 @@ import pymupdf
 
 from ..data_loader import sha256_file
 from ..models import q_cent
+from ..paths import resolve_snapshot_dir
+from ..zip_geo import UsZipGeoIndex
 from .serff_compiler import parse_cdi_survey_csv
 from .store import OpenRatebookStore
+
+
+MAJOR_COUNTY_FIPS_BY_STATE: dict[str, dict[str, str]] = {
+    "FL": {
+        "MIAMI-DADE": "12086",
+        "MIAMIDADE": "12086",
+        "BROWARD": "12011",
+        "PALM BEACH": "12099",
+        "HILLSBOROUGH": "12057",
+        "ORANGE": "12095",
+        "DUVAL": "12031",
+    },
+    "TX": {
+        "HARRIS": "48201",
+        "DALLAS": "48113",
+        "TARRANT": "48439",
+        "BEXAR": "48029",
+        "TRAVIS": "48453",
+        "COLLIN": "48085",
+    },
+    "NY": {
+        "NEW YORK": "36061",
+        "MANHATTAN": "36061",
+        "KINGS": "36047",
+        "BROOKLYN": "36047",
+        "QUEENS": "36081",
+        "BRONX": "36005",
+        "RICHMOND": "36085",
+        "STATEN ISLAND": "36085",
+        "SUFFOLK": "36103",
+        "NASSAU": "36059",
+        "WESTCHESTER": "36119",
+        "ERIE": "36029",
+    },
+    "IL": {
+        "COOK": "17031",
+        "DUPAGE": "17043",
+        "LAKE": "17097",
+        "WILL": "17197",
+        "KANE": "17089",
+    },
+}
+
+
+def _norm_county_name(raw: str) -> str:
+    head = raw.split(",")[0].strip().upper()
+    head = re.sub(r"\b(COUNTY|PARISH|BOROUGH)\b", "", head).strip()
+    return re.sub(r"\s+", " ", head)
+
+
+def _lookup_county_fips(state: str, county_raw: str) -> str:
+    st = state.strip().upper()
+    cleaned = re.sub(r"\D", "", county_raw)
+    if len(cleaned) == 5 and cleaned.isdigit():
+        return cleaned
+    norm_name = _norm_county_name(county_raw)
+    if not norm_name:
+        return ""
+    if st in MAJOR_COUNTY_FIPS_BY_STATE and norm_name in MAJOR_COUNTY_FIPS_BY_STATE[st]:
+        return MAJOR_COUNTY_FIPS_BY_STATE[st][norm_name]
+    try:
+        overrides_path = resolve_snapshot_dir() / "county_sales_tax_overrides.json"
+        if overrides_path.exists():
+            counties = json.loads(overrides_path.read_text(encoding="utf-8")).get("counties", {})
+            for fips, meta in counties.items():
+                label = str(meta.get("county", ""))
+                st_suffix = label.split(",")[-1].strip().upper() if "," in label else ""
+                if (not st or not st_suffix or st_suffix == st) and _norm_county_name(label) == norm_name:
+                    return str(fips).zfill(5)
+    except Exception:
+        pass
+    return ""
+
+
+def _expand_zips_from_geography(
+    *,
+    state: str,
+    zip_geo: UsZipGeoIndex | None,
+    county_fips: str,
+    county_name: str,
+    cbsa_code: str,
+) -> list[str]:
+    if zip_geo is None:
+        return []
+    st = state.strip().upper()
+    target_fips = _lookup_county_fips(st, county_fips or county_name)
+    target_cbsa = re.sub(r"\D", "", cbsa_code).zfill(5) if cbsa_code.strip() else ""
+    if not target_fips and not target_cbsa:
+        return []
+    matched = [
+        rec.zip_code
+        for rec in zip_geo.records.values()
+        if (not st or rec.state == st)
+        and ((target_fips and rec.county_fips == target_fips) or (target_cbsa and rec.cbsa_code == target_cbsa))
+    ]
+    return sorted(matched)
 
 
 VEHICLE_CLASS_RELATIVITIES: dict[str, Decimal] = {
@@ -115,6 +214,8 @@ def _parse_generic_doi_csv(
     default_citation: str,
     default_effective_date: str = "2026-01-01",
     allow_serff_column: bool = True,
+    state: str = "",
+    zip_geo: UsZipGeoIndex | None = None,
 ) -> list[dict[str, str]]:
     path = Path(csv_path)
     out: list[dict[str, str]] = []
@@ -123,9 +224,7 @@ def _parse_generic_doi_csv(
         for raw in reader:
             n = _normalize_row(raw)
             carrier = _first_val(n, ("companyname", "company", "insurer", "carrier", "groupname"))
-            zip_raw = _first_val(n, ("zipcode", "zip", "postalcode", "ratingzip"))
-            zip_digits = re.sub(r"\D", "", zip_raw)[:5].zfill(5)
-            if not carrier or len(zip_digits) != 5 or not zip_digits.isdigit():
+            if not carrier:
                 continue
 
             annual_raw = _first_val(n, ("annualpremium", "annualrate", "fullcoverageannual", "premium"))
@@ -137,7 +236,22 @@ def _parse_generic_doi_csv(
             else:
                 continue
 
-            territory = _first_val(n, ("territorycode", "territory", "county", "ratingregion", "region"), "DOI")
+            zip_raw = _first_val(n, ("zipcode", "zip", "postalcode", "ratingzip"))
+            zip_digits_clean = re.sub(r"\D", "", zip_raw)
+            if len(zip_digits_clean) >= 5:
+                target_zips = [zip_digits_clean[:5].zfill(5)]
+            else:
+                target_zips = _expand_zips_from_geography(
+                    state=state or _first_val(n, ("state",)),
+                    zip_geo=zip_geo,
+                    county_fips=_first_val(n, ("countyfips", "fips")),
+                    county_name=_first_val(n, ("county", "countyname", "borough")),
+                    cbsa_code=_first_val(n, ("cbsacode", "cbsa")),
+                )
+            if not target_zips:
+                continue
+
+            territory = _first_val(n, ("territorycode", "territory", "county", "countyname", "ratingregion", "region"), "DOI")
             eff = _first_val(n, ("effectivedate", "rateeffectivedate", "surveydate"), default_effective_date)
             weight = _first_val(n, ("marketshareweight", "marketshare", "weight"), "0.15")
             vclass = _first_val(n, ("vehicleclass", "class"))
@@ -147,39 +261,60 @@ def _parse_generic_doi_csv(
                 if serff:
                     citation = serff
 
-            out.extend(
-                _expand_class_rows(
-                    carrier=carrier,
-                    zip_code=zip_digits,
-                    base_annual=base_annual,
-                    territory=territory,
-                    effective_date=eff,
-                    weight=weight,
-                    citation=citation,
-                    vehicle_class=vclass,
+            for zc in target_zips:
+                out.extend(
+                    _expand_class_rows(
+                        carrier=carrier,
+                        zip_code=zc,
+                        base_annual=base_annual,
+                        territory=territory,
+                        effective_date=eff,
+                        weight=weight,
+                        citation=citation,
+                        vehicle_class=vclass,
+                    )
                 )
-            )
     return out
 
 
-def parse_tx_helpinsure_csv(csv_path: Path | str) -> list[dict[str, str]]:
+def parse_tx_helpinsure_csv(
+    csv_path: Path | str,
+    *,
+    state: str = "TX",
+    zip_geo: UsZipGeoIndex | None = None,
+) -> list[dict[str, str]]:
     """Parse Texas Department of Insurance (TDI) HelpInsure auto rate comparison CSV."""
-    return _parse_generic_doi_csv(csv_path, default_citation="TX-TDI-HELPINSURE")
+    return _parse_generic_doi_csv(csv_path, default_citation="TX-TDI-HELPINSURE", state=state, zip_geo=zip_geo)
 
 
-def parse_fl_choices_csv(csv_path: Path | str) -> list[dict[str, str]]:
+def parse_fl_choices_csv(
+    csv_path: Path | str,
+    *,
+    state: str = "FL",
+    zip_geo: UsZipGeoIndex | None = None,
+) -> list[dict[str, str]]:
     """Parse Florida Office of Insurance Regulation (OIR) CHOICES rate comparison CSV."""
-    return _parse_generic_doi_csv(csv_path, default_citation="FL-OIR-CHOICES")
+    return _parse_generic_doi_csv(csv_path, default_citation="FL-OIR-CHOICES", state=state, zip_geo=zip_geo)
 
 
-def parse_ny_dfs_csv(csv_path: Path | str) -> list[dict[str, str]]:
+def parse_ny_dfs_csv(
+    csv_path: Path | str,
+    *,
+    state: str = "NY",
+    zip_geo: UsZipGeoIndex | None = None,
+) -> list[dict[str, str]]:
     """Parse New York Department of Financial Services (DFS) auto rating territory CSV."""
-    return _parse_generic_doi_csv(csv_path, default_citation="NY-DFS-GUIDE")
+    return _parse_generic_doi_csv(csv_path, default_citation="NY-DFS-GUIDE", state=state, zip_geo=zip_geo)
 
 
-def parse_il_doi_csv(csv_path: Path | str) -> list[dict[str, str]]:
+def parse_il_doi_csv(
+    csv_path: Path | str,
+    *,
+    state: str = "IL",
+    zip_geo: UsZipGeoIndex | None = None,
+) -> list[dict[str, str]]:
     """Parse Illinois Department of Insurance / SERFF rate comparison CSV."""
-    return _parse_generic_doi_csv(csv_path, default_citation="IL-DOI-SERFF")
+    return _parse_generic_doi_csv(csv_path, default_citation="IL-DOI-SERFF", state=state, zip_geo=zip_geo)
 
 
 def _parse_ca_cdi_wrapped(csv_path: Path | str) -> list[dict[str, str]]:
@@ -189,9 +324,20 @@ def _parse_ca_cdi_wrapped(csv_path: Path | str) -> list[dict[str, str]]:
     return rows
 
 
-def _make_doi_csv_parser(default_citation: str) -> Callable[[Path | str], list[dict[str, str]]]:
-    def _parser(csv_path: Path | str) -> list[dict[str, str]]:
-        return _parse_generic_doi_csv(csv_path, default_citation=default_citation, allow_serff_column=True)
+def _make_doi_csv_parser(default_citation: str, state: str = "") -> Callable[..., list[dict[str, str]]]:
+    def _parser(
+        csv_path: Path | str,
+        *,
+        state: str = state,
+        zip_geo: UsZipGeoIndex | None = None,
+    ) -> list[dict[str, str]]:
+        return _parse_generic_doi_csv(
+            csv_path,
+            default_citation=default_citation,
+            allow_serff_column=True,
+            state=state,
+            zip_geo=zip_geo,
+        )
 
     return _parser
 
@@ -348,11 +494,16 @@ def ingest_state_doi_csv(
     csv_path: Path | str,
     db_path: Path | str,
     data_origin: str = "state_doi_survey",
+    zip_geo: UsZipGeoIndex | None = None,
 ) -> dict[str, Any]:
-    """Parse a State DOI / SERFF CSV for any US state + DC and persist into OpenRatebook SQLite."""
+    """Parse a State DOI / SERFF CSV for any US state + DC (including county/CBSA rows) into SQLite."""
     meta = get_state_doi_adapter(state)
     src = Path(csv_path)
-    rows = meta.parser(src)
+    if meta.state == "CA":
+        rows = meta.parser(src)
+    else:
+        geo = zip_geo or UsZipGeoIndex.from_snapshot_dir(resolve_snapshot_dir())
+        rows = meta.parser(src, state=meta.state, zip_geo=geo)  # type: ignore[call-arg]
     return _persist_doi_rows(meta=meta, rows=rows, src=src, db_path=db_path, data_origin=data_origin)
 
 

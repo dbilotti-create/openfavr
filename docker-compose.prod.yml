@@ -18,6 +18,7 @@ services:
       OPENFAVR_SMTP_USER: ${OPENFAVR_SMTP_USER:-}
       OPENFAVR_SMTP_PASSWORD: ${OPENFAVR_SMTP_PASSWORD:-}
       OPENFAVR_SMTP_FROM: ${OPENFAVR_SMTP_FROM:-noreply@openfavr.local}
+      OPENFAVR_SMTP_USE_TLS: ${OPENFAVR_SMTP_USE_TLS:-true}
       OPENFAVR_SLACK_WEBHOOK_URL: ${OPENFAVR_SLACK_WEBHOOK_URL:-}
       OPENFAVR_S3_BUCKET: ${OPENFAVR_S3_BUCKET:-}
       OPENFAVR_S3_ENDPOINT: ${OPENFAVR_S3_ENDPOINT:-}
@@ -26,6 +27,12 @@ services:
       DATABASE_URL: ${DATABASE_URL:-}
     volumes:
       - openfavr_state:/data/state
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     restart: unless-stopped
 
   openfavr-worker:
@@ -44,6 +51,7 @@ services:
       OPENFAVR_SMTP_USER: ${OPENFAVR_SMTP_USER:-}
       OPENFAVR_SMTP_PASSWORD: ${OPENFAVR_SMTP_PASSWORD:-}
       OPENFAVR_SMTP_FROM: ${OPENFAVR_SMTP_FROM:-noreply@openfavr.local}
+      OPENFAVR_SMTP_USE_TLS: ${OPENFAVR_SMTP_USE_TLS:-true}
       OPENFAVR_SLACK_WEBHOOK_URL: ${OPENFAVR_SLACK_WEBHOOK_URL:-}
       OPENFAVR_IMAP_HOST: ${OPENFAVR_IMAP_HOST:-}
       OPENFAVR_IMAP_USER: ${OPENFAVR_IMAP_USER:-}

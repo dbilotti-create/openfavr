@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 (2026-12-07)
+- **Release-Readiness Hardening (Waves 1–4, 38 Findings Resolved):** Canonical `period_ym` uniqueness and `BEGIN IMMEDIATE` serialization, persisted close policy & preview-to-close seal parity, deterministic employee-scoped trip identities, sequential multi-profile close (`ALL`), effective-dated gap & payor-wide 5-person eligibility sweeps, separated-employee December mileage reconciliation, §6.02(6) local invoice ceilings & §6.05(5) cost-as-new/first-year tracking, conditional W-2 Box 12 Code L reporting, §6.06 VIN/effective-date/owner-lessee attestation parity, per-period §6.07 depreciation schedules, atomic setup wizard & server-resolved playbooks, dynamic compliance clock dates, PyMuPDF width-measured PDF wrapping, live-formula X-Ray Excel outputs, and record-class 7-year retention purges.
+- **Snapshot `2026-q4-r2` & OpenRatebook Integrity:** Pinned 2026 Toyota RAV4 LE AWD (`42.0` MPG) and added FWD (`43.0` MPG), full 10-file SHA-256 snapshot manifests, idempotent BLS maintenance refresh, X-Ray proration/FICA/BLS CPI parity, `doi_survey_zip` provenance & midyear carrier supersession, atomic temp-DB state publishing, and leakage-free nested CA LOOCV.
+- **Production Operations & Multi-State Expansion Pipeline:** Added `.env.prod.example`, Caddyfile validation & Compose backup/restore smoke drills in CI, Top-10 fleet state SERFF/DOI acquisition scaffolds (`openfavr ratebook init-state`, `build-multistate`, `status`), Census ZCTA county/CBSA-to-ZIP expansion for TX/FL/NY/IL DOI datasets, and Release Acceptance #2 payroll reconciliation sign-off reports (`openfavr deploy acceptance-report`).
+
 ## 0.1.0 (2026-12-07)
 - **Core Compliance Engine (Judges 1–3):** IRS Rev. Proc. 2019-46 § 6 FAVR engine, IRC § 274(d) & Treas. Reg. § 1.62-2 60-day mileage auditor, CA Labor Code § 2802 / strict-state P95 simulator, 4-way CFO comparator, deterministic Audit Pack.
 - **OpenRatebook ZIP Insurance (Judges 4–7):** SERFF PDF & State DOI CSV compiler, real California 2026 SERFF + CDI survey calibration (2,008 real CA ZIPs, 3.59% LOOCV median APE), TX/FL/NY/IL DOI adapters.

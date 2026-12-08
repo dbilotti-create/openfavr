@@ -351,6 +351,39 @@ def ratebook_judge_path_b() -> None:
         raise SystemExit(1)
 
 
+@ratebook_group.command("init-state")
+@click.option("--state", required=True, help="2-letter US state or DC code")
+@click.option("--out-dir", default=None, help="Target acquisition directory (defaults to data/raw_filings/<STATE>)")
+def ratebook_init_state(state: str, out_dir: str | None) -> None:
+    """Scaffold README.md, SOURCES.md, and FOIA_REQUEST.md for a state SERFF/DOI acquisition directory."""
+    from .openratebook.acquisition import scaffold_state_acquisition_dir
+
+    target = out_dir or str(Path("data/raw_filings") / state.strip().upper())
+    res = scaffold_state_acquisition_dir(state, target)
+    click.echo(json.dumps(res, indent=2))
+
+
+@ratebook_group.command("build-multistate")
+@click.option("--raw-root", default="data/raw_filings", show_default=True, type=click.Path(exists=True))
+@click.option("--db", default="build/openratebook_multistate.sqlite", show_default=True)
+def ratebook_build_multistate(raw_root: str, db: str) -> None:
+    """Compile all per-state SERFF PDF folders under raw-root into one multi-state SQLite database."""
+    from .openratebook.acquisition import build_multistate_ratebook
+
+    res = build_multistate_ratebook(raw_root, db)
+    click.echo(json.dumps(res, indent=2))
+
+
+@ratebook_group.command("status")
+@click.option("--db", default="build/openratebook_multistate.sqlite", show_default=True, type=click.Path(exists=True))
+def ratebook_status(db: str) -> None:
+    """Summarize per-state filing, carrier, ZIP, and provenance coverage in an OpenRatebook DB."""
+    from .openratebook.acquisition import summarize_ratebook_status
+
+    res = summarize_ratebook_status(db)
+    click.echo(json.dumps(res, indent=2))
+
+
 @main.group("ledger")
 def ledger_group() -> None:
     """Monthly/quarterly FAVR payroll close ledger, exports, and PDFs."""
@@ -692,6 +725,16 @@ def deploy_retention_purge_cmd(db: str, as_of: str | None, min_retention_years: 
     vault = PiiVault.from_env()
     ref_dt = dt_date.fromisoformat(as_of) if as_of else dt_date.today()
     res = purge_expired_pii(FavrLedger(db, pii_vault=vault), AuthStore(db), ref_dt, min_retention_years)
+    click.echo(json.dumps(res, indent=2))
+
+
+@deploy_group.command("acceptance-report")
+@click.option("--out", default="build/acceptance_report", show_default=True, help="Output directory for RA-2 reconciliation binder")
+def deploy_acceptance_report_cmd(out: str) -> None:
+    """Generate auditor-ready Release Acceptance #2 payroll & W-2 Box 12L sign-off report."""
+    from .acceptance_report import generate_ra2_signoff_report
+
+    res = generate_ra2_signoff_report(out)
     click.echo(json.dumps(res, indent=2))
 
 

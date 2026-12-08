@@ -20,12 +20,19 @@ from pydantic import BaseModel
 
 from .audit_pack import build_audit_pack
 from .auth import AuthError
+from .autonomous_close import (
+    execute_exception_only_close,
+    reconcile_post_paycheck_batch,
+    run_preclose_t5_dry_run,
+)
 from .calculator import calculate_fleet_rates
 from .comparator import compare_programs
 from .compliance import evaluate_program_compliance, reconcile_annual_payroll
 from .crypto import PiiVault
 from .data_loader import DEFAULT_SNAPSHOT_DIR, SnapshotStore
 from .db import is_postgres_dsn
+from .dec_page_parser import parse_insurance_dec_page_pdf
+from .drift import evaluate_empirical_insurance_drift
 from .excel_workbook import build_cfo_xray_workbook_bytes
 from .io_helpers import load_declarations_json, load_program_config, load_roster_csv
 from .mileage_validator import audit_mileage_logs, parse_mileage_csv
@@ -46,7 +53,7 @@ BASE_DIR = Path(__file__).resolve().parent
 DEMO_DIR = resolve_demo_dir()
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
-app = FastAPI(title="OpenFAVR", version="0.3.1")
+app = FastAPI(title="OpenFAVR", version="0.4.0")
 
 
 class _AuthRateLimiter:
@@ -810,7 +817,7 @@ def api_portal_admin_close_month(
     authorization: str | None = Header(default=None),
     openfavr_session: str | None = Cookie(default=None),
 ) -> dict[str, Any]:
-    _enforce_no_path_override(payload.export_dir)
+    _enforce_no_path_override(payload.export_dir, "build/portal_exports")
     try:
         svc = _get_portal(payload.db_path)
         return svc.admin_close_month_and_export(
@@ -1373,3 +1380,201 @@ async def api_hris_webhook(
         return ingest_hris_webhook(svc.ledger, svc.auth, event)
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+class ActionQuickTripRequest(BaseModel):
+    trip_date: date
+    origin: str
+    destination: str
+    business_purpose: str
+    miles: Decimal
+    classification: str = "business"
+    db_path: str | None = None
+
+
+class AutonomousPrecloseRequest(BaseModel):
+    program_id: str = "MAIN"
+    program_ids: list[str] | None = None
+    period_ym: str
+    as_of_date: date | None = None
+    reserve_budget_usd: Decimal = Decimal("500.00")
+    drift_threshold_pct: Decimal = Decimal("0.10")
+    auto_heal_strict_state_floor: bool | None = True
+    db_path: str | None = None
+
+
+class AutonomousCloseRequest(AutonomousPrecloseRequest):
+    export_dir: str = "build/portal_exports"
+    controller_override: bool = False
+
+
+class PaycheckReconcileRequest(BaseModel):
+    period_ym: str
+    provider: str = "gusto"
+    batch_ref: str = ""
+    payouts: str | list[dict[str, Any]]
+    db_path: str | None = None
+
+
+@app.get("/manifest.webmanifest")
+def pwa_manifest() -> JSONResponse:
+    """Zero-install Driver PWA web app manifest."""
+    return JSONResponse(
+        content={
+            "name": "OpenFAVR Driver",
+            "short_name": "OpenFAVR",
+            "start_url": "/",
+            "display": "standalone",
+            "background_color": "#0b101b",
+            "theme_color": "#0b101b",
+            "description": "Zero-install FAVR §6.06 Dec Page, VIN decode, and 1-tap business trip capture.",
+        },
+        media_type="application/manifest+json",
+    )
+
+
+@app.get("/sw.js")
+def pwa_service_worker() -> Response:
+    """Minimal cache-safe service worker for OpenFAVR Driver PWA shell."""
+    js = (
+        "self.addEventListener('install', () => self.skipWaiting());\n"
+        "self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));\n"
+    )
+    return Response(content=js, media_type="application/javascript")
+
+
+@app.get("/api/action/{action_token}/decode-vin")
+def api_action_decode_vin(action_token: str, vin: str, db_path: str | None = None) -> dict[str, Any]:
+    """Decode a VIN via NHTSA vPIC using a driver's active zero-login action token."""
+    try:
+        svc = _get_portal(db_path)
+        return svc.decode_vin_via_action_token(action_token, vin)
+    except AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/action/{action_token}/quick-trip")
+def api_action_quick_trip(action_token: str, payload: ActionQuickTripRequest) -> dict[str, Any]:
+    """Submit a 1-tap Driver PWA trip using a zero-login capability token."""
+    try:
+        svc = _get_portal(payload.db_path)
+        return svc.submit_quick_trip_via_action_token(
+            action_token,
+            trip_date=payload.trip_date,
+            origin=payload.origin,
+            destination=payload.destination,
+            business_purpose=payload.business_purpose,
+            miles=payload.miles,
+            classification=payload.classification,
+        )
+    except AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/portal/admin/autonomous/drift")
+def api_autonomous_drift(
+    program_id: str = "MAIN",
+    as_of_date: date | None = None,
+    drift_threshold_pct: Decimal = Decimal("0.10"),
+    db_path: str | None = None,
+    authorization: str | None = Header(default=None),
+    openfavr_session: str | None = Cookie(default=None),
+) -> dict[str, Any]:
+    """Return closed-loop strict-state empirical Dec-Page vs. OpenRatebook drift diagnostics."""
+    try:
+        svc = _get_portal(db_path)
+        svc.auth.require_role(_resolve_token(authorization, openfavr_session), {"admin", "payroll", "auditor"})
+        store = svc._store(program_id=program_id)
+        return evaluate_empirical_insurance_drift(
+            svc.ledger,
+            program_id,
+            store,
+            as_of_date=as_of_date,
+            drift_threshold_pct=drift_threshold_pct,
+        ).model_dump(mode="json")
+    except AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@app.post("/api/portal/admin/autonomous/preclose")
+def api_autonomous_preclose(
+    payload: AutonomousPrecloseRequest,
+    authorization: str | None = Header(default=None),
+    openfavr_session: str | None = Cookie(default=None),
+) -> dict[str, Any]:
+    """Execute T-5d pre-close dry-run, issue targeted nudges, and evaluate controller exceptions."""
+    try:
+        svc = _get_portal(payload.db_path)
+        return run_preclose_t5_dry_run(
+            svc,
+            _resolve_token(authorization, openfavr_session),
+            payload.period_ym,
+            as_of_date=payload.as_of_date,
+            program_id=payload.program_id,
+            program_ids=payload.program_ids,
+            reserve_budget_usd=payload.reserve_budget_usd,
+            drift_threshold_pct=payload.drift_threshold_pct,
+            auto_heal_strict_state_floor=payload.auto_heal_strict_state_floor,
+            email_sender=SmtpEmailSender.from_env(),
+        )
+    except AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except (ValueError, KeyError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/portal/admin/autonomous/close")
+def api_autonomous_close(
+    payload: AutonomousCloseRequest,
+    authorization: str | None = Header(default=None),
+    openfavr_session: str | None = Cookie(default=None),
+) -> dict[str, Any]:
+    """Seal month automatically when exception-free or require controller_override=true."""
+    _enforce_no_path_override(payload.export_dir, "build/portal_exports")
+    try:
+        svc = _get_portal(payload.db_path)
+        return execute_exception_only_close(
+            svc,
+            _resolve_token(authorization, openfavr_session),
+            payload.period_ym,
+            program_id=payload.program_id,
+            program_ids=payload.program_ids,
+            as_of_date=payload.as_of_date,
+            export_dir=payload.export_dir,
+            reserve_budget_usd=payload.reserve_budget_usd,
+            drift_threshold_pct=payload.drift_threshold_pct,
+            auto_heal_strict_state_floor=payload.auto_heal_strict_state_floor,
+            controller_override=payload.controller_override,
+            email_sender=SmtpEmailSender.from_env(),
+        )
+    except AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except (ValueError, KeyError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/portal/admin/autonomous/reconcile-paycheck")
+def api_autonomous_reconcile_paycheck(
+    payload: PaycheckReconcileRequest,
+    authorization: str | None = Header(default=None),
+    openfavr_session: str | None = Cookie(default=None),
+) -> dict[str, Any]:
+    """Reconcile post-paycheck payroll disbursement batch against sealed period line items."""
+    try:
+        svc = _get_portal(payload.db_path)
+        return reconcile_post_paycheck_batch(
+            svc,
+            _resolve_token(authorization, openfavr_session),
+            payload.period_ym,
+            payload.provider,
+            payload.payouts,
+            batch_ref=payload.batch_ref,
+        )
+    except AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import calendar
 import imaplib
 import json
 import os
 import time
 from datetime import date, datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Callable
 
+from .autonomous_close import run_preclose_t5_dry_run
 from .clocks import dispatch_alerts, evaluate_compliance_clocks
 from .crypto import PiiVault
 from .data_loader import SnapshotStore
@@ -115,6 +118,9 @@ def run_worker_cycle(
     slack_sender: Any | None = None,
     imap_fetcher: ImapFetcher | None = None,
     imap_client_factory: ImapClientFactory | None = None,
+    enable_autonomous_preclose: bool = False,
+    reserve_budget_usd: Decimal = Decimal("500.00"),
+    base_url: str = "http://localhost:8000",
 ) -> dict[str, Any]:
     """Execute one deterministic background worker cycle (clocks, snapshot age, IMAP email-in)."""
     ref_date = as_of_date or date.today()
@@ -169,6 +175,27 @@ def run_worker_cycle(
             svc, ref_date, imap_client_factory=imap_client_factory
         )
 
+    autonomous_preclose: dict[str, Any] | None = None
+    if enable_autonomous_preclose:
+        month_end = date(ref_date.year, ref_date.month, calendar.monthrange(ref_date.year, ref_date.month)[1])
+        cym = ref_date.strftime("%Y-%m")
+        already_closed = any(c["period_ym"] == cym for c in svc.ledger.list_period_closes())
+        if (month_end - ref_date).days <= 5 and not already_closed:
+            autonomous_preclose = run_preclose_t5_dry_run(
+                svc,
+                None,
+                cym,
+                as_of_date=ref_date,
+                program_id=program_id,
+                reserve_budget_usd=reserve_budget_usd,
+                base_url=base_url,
+                email_sender=em_sender,
+                slack_sender=sl_sender,
+                controller_emails=resolved_admins,
+                actor_user_id="openfavr_worker",
+                actor_role="payroll",
+            )
+
     result = {
         "status": "ok",
         "as_of_date": ref_date.isoformat(),
@@ -183,6 +210,7 @@ def run_worker_cycle(
         "emails_failed": len(failed_emails),
         "ingested_details": ingested_emails,
         "failed_details": failed_emails,
+        "autonomous_preclose": autonomous_preclose,
     }
     hb_target = os.environ.get("OPENFAVR_WORKER_HEARTBEAT", "").strip()
     hb_path = Path(hb_target) if hb_target else (Path(str(db_path)).parent / ".worker_heartbeat.json" if "://" not in str(db_path) else Path("build/.worker_heartbeat.json"))

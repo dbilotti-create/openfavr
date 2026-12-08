@@ -2,61 +2,180 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenFAVR Quick Driver Drop — Zero-Login §6.06 &amp; Mileage Upload</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b101b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <title>OpenFAVR Driver PWA — Zero-Login §6.06 &amp; 1-Tap Trip Capture</title>
   <style>
-    :root { --bg:#0b101b; --card:#121a2b; --border:#23304c; --text:#e6edf7; --muted:#93a4c3; --accent:#38bdf8; }
+    :root { --bg:#0b101b; --card:#121a2b; --border:#23304c; --text:#e6edf7; --muted:#93a4c3; --accent:#38bdf8; --ok:#22c55e; }
     * { box-sizing:border-box; }
-    body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--bg); color:var(--text); padding:20px; }
-    .card { max-width:640px; margin:0 auto; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; }
+    body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--bg); color:var(--text); padding:16px; }
+    .card { max-width:640px; margin:0 auto; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; }
     h1 { margin:0 0 6px; font-size:1.15rem; color:var(--accent); }
+    .tabs { display:flex; gap:8px; margin:12px 0; }
+    .tab-btn { flex:1; background:#0b101b; color:var(--muted); border:1px solid var(--border); border-radius:8px; padding:8px; font-weight:600; cursor:pointer; margin-top:0; }
+    .tab-btn.active { background:var(--accent); color:#06121f; border-color:var(--accent); }
     label { display:block; font-size:.82rem; color:var(--muted); margin:10px 0 4px; }
-    input, button { width:100%; border-radius:8px; padding:9px; }
-    input { background:#0b101b; color:var(--text); border:1px solid var(--border); }
+    input, select, button { width:100%; border-radius:8px; padding:10px; font-size:.95rem; }
+    input, select { background:#0b101b; color:var(--text); border:1px solid var(--border); }
     button { margin-top:14px; background:var(--accent); color:#06121f; border:0; font-weight:700; cursor:pointer; }
-    .mono { margin-top:12px; font-family:ui-monospace,Consolas,monospace; font-size:.8rem; color:var(--muted); white-space:pre-wrap; }
+    button.secondary { background:#1e293b; color:var(--text); border:1px solid var(--border); margin-top:8px; }
+    .row { display:flex; gap:8px; align-items:flex-end; }
+    .row > div { flex:1; }
+    .mono { margin-top:12px; font-family:ui-monospace,Consolas,monospace; font-size:.8rem; color:var(--muted); white-space:pre-wrap; word-break:break-word; }
+    .hidden { display:none; }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>OpenFAVR 1-Tap Driver Submission</h1>
-    <div class="mono">No password or tracking app required. Upload your insurance declarations PDF or MileIQ/Stride CSV.</div>
-    <label for="uploadFile">File (.pdf for §6.06 Dec Page OR .csv for Mileage Logs)</label>
-    <input type="file" id="uploadFile" accept=".pdf,.csv" />
-    <label for="vin">17-Char VIN (for Dec Page §6.06)</label>
-    <input id="vin" placeholder="1FA6P8CF..." />
-    <label for="make">Vehicle Make</label>
-    <input id="make" placeholder="e.g. Honda" />
-    <label for="model">Vehicle Model</label>
-    <input id="model" placeholder="e.g. CR-V" />
-    <label for="year">Model Year</label>
-    <input id="year" placeholder="2025" />
-    <label for="ownershipType">Vehicle Ownership</label>
-    <select id="ownershipType" style="width:100%;border-radius:8px;padding:9px;background:#0b101b;color:var(--text);border:1px solid var(--border);">
-      <option value="owned">Owned / Purchased</option>
-      <option value="leased">Leased</option>
-    </select>
-    <label for="cost">Purchase / Gross Cap Cost As New ($)</label>
-    <input id="cost" placeholder="32500.00" />
-    <label for="odo">Odometer Reading</label>
-    <input id="odo" placeholder="12000" />
-    <label for="attestNoDep" style="display:flex;align-items:flex-start;gap:8px;margin-top:12px;color:var(--text);">
-      <input type="checkbox" id="attestNoDep" style="width:auto;margin-top:2px;" />
-      <span>I attest under Rev. Proc. 2019-46 §6.06(1)(e) that I have not claimed and will not claim prohibited MACRS depreciation, §179 expensing, or actual-expense/lease deductions while covered by this FAVR allowance.</span>
-    </label>
-    <label for="signer">Electronic Signature (Full Legal Name)</label>
-    <input id="signer" placeholder="Driver Full Name" />
-    <button id="btnSubmitAction">Submit Securely</button>
+    <h1>OpenFAVR 1-Tap Driver Submission (Zero-Install PWA)</h1>
+    <div class="mono">No password or tracking app required. Capture your Dec Page, auto-fill VIN via NHTSA vPIC, or confirm a 1-tap business trip.</div>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tabDec">§6.06 Dec Page / CSV</button>
+      <button type="button" class="tab-btn" id="tabQuickTrip">1-Tap Trip</button>
+    </div>
+
+    <div id="panelDec">
+      <label for="uploadFile">File (.pdf / Camera Capture for §6.06 Dec Page OR .csv for Mileage Logs)</label>
+      <input type="file" id="uploadFile" accept=".pdf,.csv,image/*" capture="environment" />
+
+      <div class="row">
+        <div>
+          <label for="vin">17-Char VIN (for Dec Page §6.06)</label>
+          <input id="vin" placeholder="1FA6P8CF..." maxlength="17" />
+        </div>
+        <div style="flex:0 0 140px;">
+          <button type="button" id="btnDecodeVin" class="secondary">Decode VIN</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="make">Vehicle Make</label>
+          <input id="make" placeholder="e.g. Honda" />
+        </div>
+        <div>
+          <label for="model">Vehicle Model</label>
+          <input id="model" placeholder="e.g. CR-V" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="year">Model Year</label>
+          <input id="year" placeholder="2025" />
+        </div>
+        <div>
+          <label for="ownershipType">Vehicle Ownership</label>
+          <select id="ownershipType">
+            <option value="owned">Owned / Purchased</option>
+            <option value="leased">Leased</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="cost">Purchase / Cap Cost ($)</label>
+          <input id="cost" placeholder="26500.00" />
+        </div>
+        <div>
+          <label for="costAsNew">Original Cost As New ($)</label>
+          <input id="costAsNew" placeholder="32500.00" />
+        </div>
+      </div>
+
+      <label for="odo">Odometer Reading</label>
+      <input id="odo" placeholder="12000" />
+      <label for="attestNoDep" style="display:flex;align-items:flex-start;gap:8px;margin-top:12px;color:var(--text);">
+        <input type="checkbox" id="attestNoDep" style="width:auto;margin-top:2px;" />
+        <span>I attest under Rev. Proc. 2019-46 §6.06(1)(e) that I have not claimed and will not claim prohibited MACRS depreciation, §179 expensing, or actual-expense/lease deductions while covered by this FAVR allowance.</span>
+      </label>
+      <label for="signer">Electronic Signature (Full Legal Name)</label>
+      <input id="signer" placeholder="Driver Full Name" />
+      <button type="button" id="btnSubmitAction">Submit Securely</button>
+    </div>
+
+    <div id="panelQuickTrip" class="hidden">
+      <div class="row">
+        <div>
+          <label for="qtDate">Trip Date</label>
+          <input type="date" id="qtDate" />
+        </div>
+        <div>
+          <label for="qtMiles">Business Miles</label>
+          <input id="qtMiles" type="number" step="0.1" placeholder="24.5" />
+        </div>
+      </div>
+      <label for="qtOrigin">Origin</label>
+      <input id="qtOrigin" placeholder="Home Office / Branch" />
+      <label for="qtDest">Destination</label>
+      <input id="qtDest" placeholder="Client Site — Acme Corp" />
+      <label for="qtPurpose">Business Purpose (IRC §274(d))</label>
+      <input id="qtPurpose" placeholder="Quarterly customer account review" />
+      <button type="button" id="btnLogQuickTrip">1-Tap Confirm Trip</button>
+    </div>
+
     <div id="outBox" class="mono"></div>
   </div>
   <script>
     const token = {{ action_token | tojson }};
+    function localIsoDate() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+    const qtDateEl = document.getElementById("qtDate");
+    if (qtDateEl && !qtDateEl.value) qtDateEl.value = localIsoDate();
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+
+    const tabDec = document.getElementById("tabDec");
+    const tabQT = document.getElementById("tabQuickTrip");
+    const panelDec = document.getElementById("panelDec");
+    const panelQT = document.getElementById("panelQuickTrip");
+    tabDec.addEventListener("click", () => {
+      tabDec.classList.add("active");
+      tabQT.classList.remove("active");
+      panelDec.classList.remove("hidden");
+      panelQT.classList.add("hidden");
+    });
+    tabQT.addEventListener("click", () => {
+      tabQT.classList.add("active");
+      tabDec.classList.remove("active");
+      panelQT.classList.remove("hidden");
+      panelDec.classList.add("hidden");
+    });
+
+    document.getElementById("btnDecodeVin").addEventListener("click", async () => {
+      const vinVal = document.getElementById("vin").value.trim();
+      const out = document.getElementById("outBox");
+      if (!vinVal) {
+        out.textContent = "Enter a 17-character VIN before decoding.";
+        return;
+      }
+      const res = await fetch(`/api/action/${encodeURIComponent(token)}/decode-vin?vin=${encodeURIComponent(vinVal)}`).then(r => r.json());
+      if (res.make) document.getElementById("make").value = res.make;
+      if (res.model) document.getElementById("model").value = res.model;
+      if (res.model_year) document.getElementById("year").value = String(res.model_year);
+      if (res.estimated_cost_as_new) document.getElementById("costAsNew").value = res.estimated_cost_as_new;
+      out.textContent = JSON.stringify(res, null, 2);
+    });
+
     document.getElementById("btnSubmitAction").addEventListener("click", async () => {
       const fInput = document.getElementById("uploadFile");
       if (!fInput.files || !fInput.files[0]) {
         document.getElementById("outBox").textContent = "Please choose a PDF or CSV file first.";
         return;
       }
+      const costVal = document.getElementById("cost").value.trim();
+      const canVal = document.getElementById("costAsNew").value.trim();
       const fd = new FormData();
       fd.append("file", fInput.files[0]);
       fd.append("vin", document.getElementById("vin").value.trim());
@@ -64,14 +183,30 @@
       fd.append("model", document.getElementById("model").value.trim());
       fd.append("model_year", document.getElementById("year").value.trim() || "2026");
       fd.append("ownership_type", document.getElementById("ownershipType").value);
-      fd.append("purchase_or_cap_cost", document.getElementById("cost").value.trim() || "0.00");
-      fd.append("cost_as_new", document.getElementById("cost").value.trim() || "");
+      fd.append("purchase_or_cap_cost", costVal || "0.00");
+      fd.append("cost_as_new", canVal || costVal || "");
       fd.append("odometer_reading", document.getElementById("odo").value.trim() || "0");
       fd.append("no_prohibited_depreciation_attested", document.getElementById("attestNoDep").checked ? "true" : "false");
       fd.append("signer_name", document.getElementById("signer").value.trim());
       const res = await fetch(`/api/action/${encodeURIComponent(token)}/upload`, {
         method: "POST",
         body: fd,
+      }).then(r => r.json());
+      document.getElementById("outBox").textContent = JSON.stringify(res, null, 2);
+    });
+
+    document.getElementById("btnLogQuickTrip").addEventListener("click", async () => {
+      const payload = {
+        trip_date: document.getElementById("qtDate").value || localIsoDate(),
+        origin: document.getElementById("qtOrigin").value.trim(),
+        destination: document.getElementById("qtDest").value.trim(),
+        business_purpose: document.getElementById("qtPurpose").value.trim(),
+        miles: document.getElementById("qtMiles").value.trim() || "0",
+      };
+      const res = await fetch(`/api/action/${encodeURIComponent(token)}/quick-trip`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
       }).then(r => r.json());
       document.getElementById("outBox").textContent = JSON.stringify(res, null, 2);
     });

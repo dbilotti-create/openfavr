@@ -6,7 +6,7 @@ import calendar
 import hashlib
 import json
 from contextlib import contextmanager
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Iterator
@@ -228,6 +228,33 @@ class FavrLedger:
                     payload_json TEXT NOT NULL,
                     status TEXT NOT NULL,
                     received_at_utc TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS autonomous_close_runs (
+                    run_id TEXT PRIMARY KEY,
+                    period_ym TEXT NOT NULL,
+                    stage TEXT NOT NULL,
+                    as_of_date TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    auto_approved INTEGER NOT NULL,
+                    exceptions_json TEXT NOT NULL,
+                    nudges_json TEXT NOT NULL,
+                    drift_json TEXT NOT NULL,
+                    true_up_total TEXT NOT NULL,
+                    reserve_cap TEXT NOT NULL,
+                    seal_sha256 TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS paycheck_reconciliations (
+                    recon_id TEXT PRIMARY KEY,
+                    period_ym TEXT NOT NULL,
+                    provider TEXT NOT NULL,
+                    batch_ref TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    expected_total TEXT NOT NULL,
+                    actual_total TEXT NOT NULL,
+                    net_delta TEXT NOT NULL,
+                    employee_deltas_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL
                 );
                 """
             )
@@ -2240,3 +2267,194 @@ class FavrLedger:
                 (employee_id,),
             ).fetchall()
         return self._hydrate_employee_names([dict(r) for r in rows])
+
+    def list_period_line_items(self, period_ym: str) -> list[dict[str, Any]]:
+        """Return all closed monthly payroll line items for `period_ym`."""
+        period_ym = canonical_period_ym(period_ym)
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM period_line_items WHERE period_ym = ? ORDER BY employee_id ASC",
+                (period_ym,),
+            ).fetchall()
+        return self._hydrate_employee_names([dict(r) for r in rows])
+
+    def record_autonomous_close_run(
+        self,
+        *,
+        run_id: str,
+        period_ym: str,
+        stage: str,
+        as_of_date: date,
+        status: str,
+        auto_approved: bool,
+        exceptions: list[dict[str, Any]],
+        nudges: list[dict[str, Any]],
+        drift: dict[str, Any],
+        true_up_total: Decimal,
+        reserve_cap: Decimal,
+        seal_sha256: str = "",
+    ) -> dict[str, Any]:
+        """Persist a Rung-2 autonomous T-5d pre-close or exception-only close gate record."""
+        period_ym = canonical_period_ym(period_ym)
+        created_at = datetime.now(timezone.utc).isoformat()
+        with self._connect(immediate=True) as conn:
+            conn.execute(
+                """
+                INSERT INTO autonomous_close_runs (
+                    run_id, period_ym, stage, as_of_date, status, auto_approved,
+                    exceptions_json, nudges_json, drift_json, true_up_total, reserve_cap,
+                    seal_sha256, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (run_id) DO UPDATE SET
+                    status = EXCLUDED.status,
+                    auto_approved = EXCLUDED.auto_approved,
+                    exceptions_json = EXCLUDED.exceptions_json,
+                    nudges_json = EXCLUDED.nudges_json,
+                    drift_json = EXCLUDED.drift_json,
+                    true_up_total = EXCLUDED.true_up_total,
+                    reserve_cap = EXCLUDED.reserve_cap,
+                    seal_sha256 = EXCLUDED.seal_sha256,
+                    created_at = EXCLUDED.created_at
+                """,
+                (
+                    run_id,
+                    period_ym,
+                    stage,
+                    as_of_date.isoformat(),
+                    status,
+                    1 if auto_approved else 0,
+                    json.dumps(exceptions, sort_keys=True),
+                    json.dumps(nudges, sort_keys=True),
+                    json.dumps(drift, sort_keys=True),
+                    str(q_cent(true_up_total)),
+                    str(q_cent(reserve_cap)),
+                    seal_sha256,
+                    created_at,
+                ),
+            )
+            row = conn.execute("SELECT * FROM autonomous_close_runs WHERE run_id = ?", (run_id,)).fetchone()
+        return self._decode_autonomous_run(dict(row))
+
+    @staticmethod
+    def _decode_autonomous_run(raw: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "run_id": raw["run_id"],
+            "period_ym": raw["period_ym"],
+            "stage": raw["stage"],
+            "as_of_date": raw["as_of_date"],
+            "status": raw["status"],
+            "auto_approved": bool(int(raw["auto_approved"])),
+            "exceptions": json.loads(raw["exceptions_json"]),
+            "nudges": json.loads(raw["nudges_json"]),
+            "drift": json.loads(raw["drift_json"]),
+            "true_up_total": raw["true_up_total"],
+            "reserve_cap": raw["reserve_cap"],
+            "seal_sha256": raw["seal_sha256"],
+            "created_at": raw["created_at"],
+        }
+
+    def list_autonomous_close_runs(self, period_ym: str | None = None) -> list[dict[str, Any]]:
+        """List autonomous pre-close and close gate records (most recent first)."""
+        with self._connect() as conn:
+            if period_ym is not None:
+                cym = canonical_period_ym(period_ym)
+                rows = conn.execute(
+                    "SELECT * FROM autonomous_close_runs WHERE period_ym = ? ORDER BY created_at DESC, run_id DESC",
+                    (cym,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM autonomous_close_runs ORDER BY created_at DESC, run_id DESC"
+                ).fetchall()
+        return [self._decode_autonomous_run(dict(r)) for r in rows]
+
+    def record_paycheck_reconciliation(
+        self,
+        *,
+        recon_id: str,
+        period_ym: str,
+        provider: str,
+        batch_ref: str,
+        status: str,
+        expected_total: Decimal,
+        actual_total: Decimal,
+        net_delta: Decimal,
+        employee_deltas: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        """Persist post-paycheck net-delta tie-out against a sealed monthly close."""
+        period_ym = canonical_period_ym(period_ym)
+        created_at = datetime.now(timezone.utc).isoformat()
+        with self._connect(immediate=True) as conn:
+            conn.execute(
+                """
+                INSERT INTO paycheck_reconciliations (
+                    recon_id, period_ym, provider, batch_ref, status,
+                    expected_total, actual_total, net_delta, employee_deltas_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (recon_id) DO UPDATE SET
+                    status = EXCLUDED.status,
+                    expected_total = EXCLUDED.expected_total,
+                    actual_total = EXCLUDED.actual_total,
+                    net_delta = EXCLUDED.net_delta,
+                    employee_deltas_json = EXCLUDED.employee_deltas_json,
+                    created_at = EXCLUDED.created_at
+                """,
+                (
+                    recon_id,
+                    period_ym,
+                    provider,
+                    batch_ref,
+                    status,
+                    str(q_cent(expected_total)),
+                    str(q_cent(actual_total)),
+                    str(q_cent(net_delta)),
+                    json.dumps(employee_deltas, sort_keys=True),
+                    created_at,
+                ),
+            )
+            row = conn.execute("SELECT * FROM paycheck_reconciliations WHERE recon_id = ?", (recon_id,)).fetchone()
+        raw = dict(row)
+        return {
+            "recon_id": raw["recon_id"],
+            "period_ym": raw["period_ym"],
+            "provider": raw["provider"],
+            "batch_ref": raw["batch_ref"],
+            "status": raw["status"],
+            "expected_total": raw["expected_total"],
+            "actual_total": raw["actual_total"],
+            "net_delta": raw["net_delta"],
+            "employee_deltas": json.loads(raw["employee_deltas_json"]),
+            "created_at": raw["created_at"],
+        }
+
+    def list_paycheck_reconciliations(self, period_ym: str | None = None) -> list[dict[str, Any]]:
+        """List post-paycheck reconciliation batches."""
+        with self._connect() as conn:
+            if period_ym is not None:
+                cym = canonical_period_ym(period_ym)
+                rows = conn.execute(
+                    "SELECT * FROM paycheck_reconciliations WHERE period_ym = ? ORDER BY created_at DESC, recon_id DESC",
+                    (cym,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM paycheck_reconciliations ORDER BY created_at DESC, recon_id DESC"
+                ).fetchall()
+        out: list[dict[str, Any]] = []
+        for r in rows:
+            raw = dict(r)
+            out.append(
+                {
+                    "recon_id": raw["recon_id"],
+                    "period_ym": raw["period_ym"],
+                    "provider": raw["provider"],
+                    "batch_ref": raw["batch_ref"],
+                    "status": raw["status"],
+                    "expected_total": raw["expected_total"],
+                    "actual_total": raw["actual_total"],
+                    "net_delta": raw["net_delta"],
+                    "employee_deltas": json.loads(raw["employee_deltas_json"]),
+                    "created_at": raw["created_at"],
+                }
+            )
+        return out

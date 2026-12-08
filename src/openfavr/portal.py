@@ -254,6 +254,7 @@ class FavrPortalService:
             no_prohibited_depreciation_attested=att_flag,
             attestation_text=att_text,
             signer_name=signer_clean,
+            annualized_insurance_premium=dec_ext.annualized_premium,
         )
         decl_id = f"DECL-{employee_id}-{sub_date.isoformat()}-{esign_sha256[:8]}"
         self.ledger.record_declaration(decl_id, decl)
@@ -840,9 +841,11 @@ class FavrPortalService:
         )
         return doc
 
-    def issue_driver_action_link(
+    def _issue_action_link_for_actor(
         self,
-        token: str | None,
+        *,
+        actor_user_id: str,
+        actor_role: str,
         employee_id: str,
         action_type: str,
         program_id: str = "MAIN",
@@ -851,8 +854,6 @@ class FavrPortalService:
         email_sender: Any | None = None,
         ttl_hours: int = 168,
     ) -> dict[str, Any]:
-        """Issue a zero-login scoped driver upload link or recurring email-in address."""
-        principal = self.auth.require_role(token, {"admin", "payroll"})
         single_use = action_type != "email_in_mileage"
         raw_tok = self.auth.issue_action_token(
             employee_id=employee_id,
@@ -860,8 +861,8 @@ class FavrPortalService:
             program_id=program_id,
             ttl_hours=ttl_hours,
             single_use=single_use,
-            actor_user_id=principal.user_id,
-            actor_role=principal.role,
+            actor_user_id=actor_user_id,
+            actor_role=actor_role,
         )
         action_url = f"{base_url.rstrip('/')}/action/{raw_tok}"
         email_in_addr = f"miles+{raw_tok}@openfavr.local"
@@ -884,6 +885,31 @@ class FavrPortalService:
             "email_in_address": email_in_addr,
             "email_receipt": receipt,
         }
+
+    def issue_driver_action_link(
+        self,
+        token: str | None,
+        employee_id: str,
+        action_type: str,
+        program_id: str = "MAIN",
+        base_url: str = "http://localhost:8000",
+        driver_email: str | None = None,
+        email_sender: Any | None = None,
+        ttl_hours: int = 168,
+    ) -> dict[str, Any]:
+        """Issue a zero-login scoped driver upload link or recurring email-in address."""
+        principal = self.auth.require_role(token, {"admin", "payroll"})
+        return self._issue_action_link_for_actor(
+            actor_user_id=principal.user_id,
+            actor_role=principal.role,
+            employee_id=employee_id,
+            action_type=action_type,
+            program_id=program_id,
+            base_url=base_url,
+            driver_email=driver_email,
+            email_sender=email_sender,
+            ttl_hours=ttl_hours,
+        )
 
     def submit_section_606_via_action_token(
         self,
@@ -971,6 +997,76 @@ class FavrPortalService:
             self.auth.consume_action_token(action_token)
             token_consumed = True
         return {**res, "valid_count": valid_cnt, "token_consumed": token_consumed}
+
+    def decode_vin_via_action_token(
+        self,
+        action_token: str,
+        vin: str,
+        vpic_client: NhtsaVpicClient | None = None,
+    ) -> dict[str, Any]:
+        """Decode a 17-char VIN via NHTSA vPIC for a driver holding an active action token."""
+        ctx = self.auth.validate_action_token(action_token, consume=False)
+        vin_clean = vin.strip().upper()
+        if not validate_vin_check_digit(vin_clean):
+            raise ValueError(f"Invalid 17-character ISO-3779 VIN: {vin_clean}")
+        store = self._store()
+        client = vpic_client or NhtsaVpicClient(self.db_path)
+        decoded = client.decode_vin(vin_clean, store=store)
+        return {
+            "employee_id": ctx["employee_id"],
+            "vin": decoded.vin,
+            "vin_valid_check_digit": decoded.vin_valid_check_digit,
+            "model_year": decoded.model_year,
+            "make": decoded.make,
+            "model": decoded.model,
+            "trim": decoded.trim,
+            "fuel_type": decoded.fuel_type,
+            "matched_epa_vehicle_id": decoded.matched_epa_vehicle_id,
+            "estimated_cost_as_new": str(decoded.estimated_cost_as_new) if decoded.estimated_cost_as_new is not None else None,
+            "source": decoded.source,
+            "cached": decoded.cached,
+        }
+
+    def submit_quick_trip_via_action_token(
+        self,
+        action_token: str,
+        *,
+        trip_date: date,
+        origin: str,
+        destination: str,
+        business_purpose: str,
+        miles: Decimal,
+        classification: str = "business",
+        submitted_date: date | None = None,
+        as_of_date: date | None = None,
+    ) -> dict[str, Any]:
+        """Accept a 1-tap PWA business trip submission using a mileage capability token."""
+        ctx = self.auth.validate_action_token(action_token, consume=False)
+        if ctx["action_type"] not in {"mileage_upload", "email_in_mileage"}:
+            raise AuthError(
+                f"Token scoped to '{ctx['action_type']}' cannot log mileage trips",
+                status_code=403,
+            )
+        sub_dt = submitted_date or as_of_date or date.today()
+        res = self._execute_single_trip(
+            actor_user_id=f"action:{ctx['employee_id']}",
+            actor_role="driver",
+            program_id=ctx["program_id"],
+            employee_id=ctx["employee_id"],
+            trip_date=trip_date,
+            origin=origin,
+            destination=destination,
+            business_purpose=business_purpose,
+            miles=miles,
+            classification=classification,
+            submitted_date=sub_dt,
+            as_of_date=as_of_date or sub_dt,
+        )
+        token_consumed = False
+        if ctx.get("single_use") and res["accepted"]:
+            self.auth.consume_action_token(action_token)
+            token_consumed = True
+        return {**res, "token_consumed": token_consumed}
 
     def ingest_inbound_email(
         self,
@@ -1090,9 +1186,11 @@ class FavrPortalService:
             "effective_date": effective_date.isoformat(),
         }
 
-    def driver_log_single_trip(
+    def _execute_single_trip(
         self,
-        token: str | None,
+        *,
+        actor_user_id: str,
+        actor_role: str,
         program_id: str,
         employee_id: str,
         trip_date: date,
@@ -1102,9 +1200,8 @@ class FavrPortalService:
         miles: Decimal,
         classification: str = "business",
         submitted_date: date | None = None,
+        as_of_date: date | None = None,
     ) -> dict[str, Any]:
-        """Record and IRC §274(d) audit a single web-submitted business mileage trip."""
-        principal = self.auth.require_role(token, {"driver", "admin"}, target_employee_id=employee_id)
         sub_dt = submitted_date or date.today()
         tid = f"{employee_id}-WEB-{trip_date.isoformat()}-{hashlib.sha256(f'{origin}|{destination}|{miles}|{business_purpose}'.encode('utf-8')).hexdigest()[:6]}"
         cls_norm = classification.strip().lower()
@@ -1124,12 +1221,12 @@ class FavrPortalService:
         program = self.ledger.get_program(program_id)
         employees = [e for e in self.ledger.list_employees() if e.employee_id == employee_id]
         decls = self.ledger.list_declarations(employee_id=employee_id)
-        audit = audit_mileage_logs([trip], employees, decls, program, as_of_date=sub_dt)
+        audit = audit_mileage_logs([trip], employees, decls, program, as_of_date=as_of_date or sub_dt)
         if audit.valid_trips:
             self.ledger.record_trips(audit.valid_trips)
         self.auth.append_audit_event(
-            principal.user_id,
-            principal.role,
+            actor_user_id,
+            actor_role,
             "single_trip_logged",
             tid,
             {"employee_id": employee_id, "miles": str(trip.miles), "accepted": len(audit.valid_trips) == 1},
@@ -1139,6 +1236,35 @@ class FavrPortalService:
             "accepted": len(audit.valid_trips) == 1,
             "issues": [i.model_dump(mode="json") for i in audit.issues],
         }
+
+    def driver_log_single_trip(
+        self,
+        token: str | None,
+        program_id: str,
+        employee_id: str,
+        trip_date: date,
+        origin: str,
+        destination: str,
+        business_purpose: str,
+        miles: Decimal,
+        classification: str = "business",
+        submitted_date: date | None = None,
+    ) -> dict[str, Any]:
+        """Record and IRC §274(d) audit a single web-submitted business mileage trip."""
+        principal = self.auth.require_role(token, {"driver", "admin"}, target_employee_id=employee_id)
+        return self._execute_single_trip(
+            actor_user_id=principal.user_id,
+            actor_role=principal.role,
+            program_id=program_id,
+            employee_id=employee_id,
+            trip_date=trip_date,
+            origin=origin,
+            destination=destination,
+            business_purpose=business_purpose,
+            miles=miles,
+            classification=classification,
+            submitted_date=submitted_date,
+        )
 
     def admin_list_review_queue(self, token: str | None) -> dict[str, Any]:
         """Return pending human-review insurance declarations and §2802 shortfall claims."""
@@ -1443,17 +1569,15 @@ class FavrPortalService:
             "lifecycle_events": events,
         }
 
-    def preview_month_close(
+    def _preview_month_close_internal(
         self,
-        token: str | None,
+        *,
         program_id: str,
         period_ym: str,
         auto_heal_strict_state_floor: bool | None = None,
         program_ids: list[str] | None = None,
         hold_payment_on_pending_review: bool | None = None,
     ) -> dict[str, Any]:
-        """Dry-run Steps 1-3 of the Guided Monthly Close Wizard without sealing the month."""
-        self.auth.require_role(token, {"admin", "payroll"})
         period_ym = canonical_period_ym(period_ym)
         store = self._store()
         pids, _, auto_heal, hold_pending = self._resolve_close_programs_and_policy(
@@ -1468,7 +1592,8 @@ class FavrPortalService:
         yr, mo = int(yr_s), int(mo_s)
         as_of = date(yr, mo, calendar.monthrange(yr, mo)[1])
         clocks = evaluate_compliance_clocks(self.ledger, pids[0], as_of, store)
-        queue = self.admin_list_review_queue(token)
+        pending_claims = [c for c in self.ledger.list_shortfall_claims() if c["status"] == "pending"]
+        pending_decls = self.ledger.list_declaration_reviews(status="pending")
         dry = self.ledger.close_month_multi_profile(
             pids,
             period_ym=period_ym,
@@ -1489,8 +1614,27 @@ class FavrPortalService:
                 "alerts": [a.model_dump(mode="json") for a in clocks.alerts[:20]],
             },
             "step2_pending_queue": {
-                "pending_claims_count": len(queue["pending_claims"]),
-                "pending_declarations_count": len(queue["pending_declarations"]),
+                "pending_claims_count": len(pending_claims),
+                "pending_declarations_count": len(pending_decls),
             },
             "step3_projected_close": dry,
         }
+
+    def preview_month_close(
+        self,
+        token: str | None,
+        program_id: str,
+        period_ym: str,
+        auto_heal_strict_state_floor: bool | None = None,
+        program_ids: list[str] | None = None,
+        hold_payment_on_pending_review: bool | None = None,
+    ) -> dict[str, Any]:
+        """Dry-run Steps 1-3 of the Guided Monthly Close Wizard without sealing the month."""
+        self.auth.require_role(token, {"admin", "payroll"})
+        return self._preview_month_close_internal(
+            program_id=program_id,
+            period_ym=period_ym,
+            auto_heal_strict_state_floor=auto_heal_strict_state_floor,
+            program_ids=program_ids,
+            hold_payment_on_pending_review=hold_payment_on_pending_review,
+        )

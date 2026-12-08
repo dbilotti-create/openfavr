@@ -926,5 +926,91 @@ def worker_cmd(db: str, program_id: str, once: bool, interval: int, admin_email:
     run_worker_loop(interval_seconds=interval, db_path=db, program_id=program_id, snapshot_dir=snap_dir, admin_emails=admins)
 
 
+@main.group("autonomous")
+def autonomous_group() -> None:
+    """Rung 2 autonomous T-5d pre-close, strict-state drift, and post-paycheck reconciliation."""
+
+
+@autonomous_group.command("preclose")
+@click.option("--db", default="build/openfavr_portal.sqlite", show_default=True)
+@click.option("--program-id", default="MAIN", show_default=True)
+@click.option("--period", required=True, help="Closing period YYYY-MM")
+@click.option("--as-of", default=None, help="Evaluation date YYYY-MM-DD")
+@click.option("--reserve-budget", default="500.00", show_default=True, help="Max strict-state reserve USD")
+def autonomous_preclose_cmd(db: str, program_id: str, period: str, as_of: str | None, reserve_budget: str) -> None:
+    """Run T-5d pre-close dry-run, issue targeted driver nudges, and evaluate exceptions."""
+    from datetime import date
+    from decimal import Decimal
+    from .autonomous_close import run_preclose_t5_dry_run
+    from .portal import FavrPortalService
+
+    svc = FavrPortalService(db)
+    ref = date.fromisoformat(as_of) if as_of else None
+    res = run_preclose_t5_dry_run(
+        svc,
+        None,
+        period,
+        as_of_date=ref,
+        program_id=program_id,
+        reserve_budget_usd=Decimal(reserve_budget),
+        actor_user_id="cli_autonomous",
+        actor_role="payroll",
+    )
+    click.echo(json.dumps(res, indent=2))
+
+
+@autonomous_group.command("drift")
+@click.option("--db", default="build/openfavr_portal.sqlite", show_default=True)
+@click.option("--program-id", default="MAIN", show_default=True)
+@click.option("--as-of", default=None, help="Evaluation date YYYY-MM-DD")
+@click.option("--threshold", default="0.10", show_default=True, help="Relative drift threshold (0.10 = 10%)")
+def autonomous_drift_cmd(db: str, program_id: str, as_of: str | None, threshold: str) -> None:
+    """Compare Dec-Page annualized insurance premiums against OpenRatebook predictions."""
+    from datetime import date
+    from decimal import Decimal
+    from .drift import evaluate_empirical_insurance_drift
+    from .portal import FavrPortalService
+
+    svc = FavrPortalService(db)
+    store = svc._store(program_id=program_id)
+    rep = evaluate_empirical_insurance_drift(
+        svc.ledger,
+        program_id,
+        store,
+        as_of_date=date.fromisoformat(as_of) if as_of else None,
+        drift_threshold_pct=Decimal(threshold),
+    )
+    click.echo(json.dumps(rep.model_dump(mode="json"), indent=2))
+
+
+@autonomous_group.command("reconcile")
+@click.option("--db", default="build/openfavr_portal.sqlite", show_default=True)
+@click.option("--period", required=True, help="Sealed close period YYYY-MM")
+@click.option("--provider", default="gusto", show_default=True)
+@click.option("--payouts-csv", required=True, type=click.Path(exists=True), help="Paid payroll disbursement CSV")
+@click.option("--batch-ref", default="", show_default=True)
+def autonomous_reconcile_cmd(db: str, period: str, provider: str, payouts_csv: str, batch_ref: str) -> None:
+    """Tie out post-paycheck payroll disbursement totals against sealed period line items."""
+    from pathlib import Path
+    from .autonomous_close import reconcile_post_paycheck_batch
+    from .portal import FavrPortalService
+
+    svc = FavrPortalService(db)
+    admins = [u for u in svc.auth.list_users() if u["role"] in {"admin", "payroll"} and u["active"]]
+    if not admins:
+        raise click.ClickException("No active admin or payroll user found to authorize reconciliation.")
+    ml = svc.auth.issue_magic_link(admins[0]["email"])
+    tok, _ = svc.auth.exchange_magic_link(ml)
+    res = reconcile_post_paycheck_batch(
+        svc,
+        f"Bearer {tok}",
+        period,
+        provider,
+        Path(payouts_csv).read_text(encoding="utf-8"),
+        batch_ref=batch_ref,
+    )
+    click.echo(json.dumps(res, indent=2))
+
+
 if __name__ == "__main__":
     main()

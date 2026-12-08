@@ -5,11 +5,14 @@ from __future__ import annotations
 import hashlib
 import re
 from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Callable
 
 import pymupdf
 from pydantic import BaseModel, Field
+
+from .models import q_cent
 
 
 VIN_TRANSLITERATION: dict[str, int] = {
@@ -72,6 +75,9 @@ class DecPageExtraction(BaseModel):
     confidence: float = 0.0
     needs_human_review: bool = True
     issues: list[str] = Field(default_factory=list)
+    reported_premium: Decimal | None = None
+    policy_term_months: int | None = None
+    annualized_premium: Decimal | None = None
 
 
 def _parse_date_token(raw: str) -> date | None:
@@ -183,6 +189,40 @@ def parse_insurance_dec_page_pdf(
     coll_ded = int(m_coll.group(1).replace(",", "")) if m_coll else None
     has_full = comp_ded is not None and coll_ded is not None
 
+    # Empirical policy premium parsing (for strict-state §2802 drift detection)
+    reported_premium: Decimal | None = None
+    policy_term_months: int | None = None
+    annualized_premium: Decimal | None = None
+    m_six = re.search(
+        r"(?:6[\s\-]*Month|Six[\s\-]*Month)\s*(?:Policy\s*)?Premium\s*[:\-]?\s*\$?([\d,]+(?:\.\d{1,2})?)",
+        full_text,
+        re.IGNORECASE,
+    )
+    m_ann = re.search(
+        r"(?:12[\s\-]*Month|Annual)\s*(?:Policy\s*)?Premium\s*[:\-]?\s*\$?([\d,]+(?:\.\d{1,2})?)",
+        full_text,
+        re.IGNORECASE,
+    )
+    m_tot = re.search(
+        r"(?:Total\s*(?:Policy\s*)?Premium|Policy\s*Premium)\s*[:\-]?\s*\$?([\d,]+(?:\.\d{1,2})?)",
+        full_text,
+        re.IGNORECASE,
+    )
+    if m_six:
+        reported_premium = q_cent(Decimal(m_six.group(1).replace(",", "")))
+        policy_term_months = 6
+    elif m_ann:
+        reported_premium = q_cent(Decimal(m_ann.group(1).replace(",", "")))
+        policy_term_months = 12
+    elif m_tot:
+        reported_premium = q_cent(Decimal(m_tot.group(1).replace(",", "")))
+        if eff_date is not None and exp_date is not None and 150 <= (exp_date - eff_date).days <= 215:
+            policy_term_months = 6
+        else:
+            policy_term_months = 12
+    if reported_premium is not None and policy_term_months:
+        annualized_premium = q_cent(reported_premium * Decimal("12") / Decimal(policy_term_months))
+
     req_bi_p, req_bi_a, req_pd = _parse_required_limits(required_limits)
     limits_ok = (bi_p >= req_bi_p) and (bi_a >= req_bi_a) and (pd_a >= req_pd) and has_full
     active_ok = (
@@ -251,6 +291,9 @@ def parse_insurance_dec_page_pdf(
         confidence=confidence,
         needs_human_review=needs_review,
         issues=issues,
+        reported_premium=reported_premium,
+        policy_term_months=policy_term_months,
+        annualized_premium=annualized_premium,
     )
 
 
@@ -265,6 +308,8 @@ def generate_sample_dec_page_pdf(
     limits_str: str = "100/300/50",
     comp_deductible: int | None = 500,
     coll_deductible: int | None = 500,
+    annual_premium: Decimal | None = None,
+    six_month_premium: Decimal | None = None,
 ) -> bytes:
     """Render an Auto Insurance Declarations Page PDF via PyMuPDF for testing/fixtures."""
     lines = [
@@ -279,6 +324,10 @@ def generate_sample_dec_page_pdf(
         f"Comprehensive Deductible: ${comp_deductible}" if comp_deductible is not None else "Comprehensive: Declined",
         f"Collision Deductible: ${coll_deductible}" if coll_deductible is not None else "Collision: Declined",
     ]
+    if six_month_premium is not None:
+        lines.append(f"6-Month Policy Premium: ${q_cent(six_month_premium)}")
+    elif annual_premium is not None:
+        lines.append(f"Annual Policy Premium: ${q_cent(annual_premium)}")
     doc = pymupdf.open()
     page = doc.new_page(width=612, height=792)
     y = 56

@@ -119,6 +119,7 @@ class VehicleDeclaration(BaseModel):
     no_prohibited_depreciation_attested: bool
     attestation_text: str = ""
     signer_name: str = ""
+    annualized_insurance_premium: Decimal | None = None
 
 
 class MileageTrip(BaseModel):

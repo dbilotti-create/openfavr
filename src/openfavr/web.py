@@ -91,6 +91,11 @@ async def add_security_headers(request: Request, call_next: Any) -> Any:
     return response
 
 
+@app.exception_handler(ValueError)
+async def value_error_handler(_request: Request, exc: ValueError) -> JSONResponse:
+    return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+
 SESSION_COOKIE_NAME = "openfavr_session"
 
 
@@ -581,11 +586,12 @@ def api_portal_logout(
 class SetupBootstrapRequest(BaseModel):
     admin_email: str
     admin_password: str
-    program_name: str = "OpenFAVR Fleet 2026"
-    standard_vehicle_id: str = "toyota_rav4_le_2026"
-    retention_years: int = 4
+    program_name: str | None = None
+    standard_vehicle_id: str | None = None
+    retention_years: int | None = None
     load_demo_fleet: bool = True
     roster_csv_text: str | None = None
+    playbook_id: str | None = None
     db_path: str | None = None
 
 
@@ -619,10 +625,11 @@ def api_portal_setup(payload: SetupBootstrapRequest) -> JSONResponse:
             retention_years=payload.retention_years,
             load_demo_fleet=payload.load_demo_fleet,
             roster_csv_text=payload.roster_csv_text,
+            playbook_id=payload.playbook_id,
         )
         body = {k: v for k, v in res.items() if k != "session_token"}
         return _attach_session_cookie(JSONResponse(body), res["session_token"])
-    except (AuthError, ValueError) as exc:
+    except (AuthError, ValueError, FileNotFoundError, KeyError) as exc:
         code = getattr(exc, "status_code", 400)
         raise HTTPException(status_code=code, detail=str(exc)) from exc
 
@@ -795,16 +802,19 @@ def api_portal_admin_close_month(
 @app.get("/api/portal/clocks")
 def api_portal_clocks(
     program_id: str = "MAIN",
-    as_of_date: str = "2026-07-15",
+    as_of_date: str | None = None,
     db_path: str | None = None,
     authorization: str | None = Header(default=None),
     openfavr_session: str | None = Cookie(default=None),
 ) -> dict[str, Any]:
     try:
         svc = _get_portal(db_path)
-        return svc.run_clock_sweep(_resolve_token(authorization, openfavr_session), program_id, date.fromisoformat(as_of_date))
+        ref_date = date.fromisoformat(as_of_date) if (as_of_date and as_of_date.strip()) else date.today()
+        return svc.run_clock_sweep(_resolve_token(authorization, openfavr_session), program_id, ref_date)
     except AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/portal/auditor/bundle")
@@ -938,7 +948,10 @@ def api_xray_analyze(payload: XrayAnalyzeRequest) -> dict[str, Any]:
 
 @app.post("/api/xray/brief-pdf")
 def api_xray_brief_pdf(payload: XrayAnalyzeRequest) -> Response:
-    serializable = _run_xray_from_request(payload)
+    try:
+        serializable = _run_xray_from_request(payload)
+    except (ValueError, KeyError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     with tempfile.TemporaryDirectory(prefix="openfavr_xray_pdf_") as tmp:
         pdf_path = render_board_switching_brief_pdf(serializable, Path(tmp) / "board_switching_brief.pdf")
         pdf_bytes = pdf_path.read_bytes()
@@ -951,7 +964,10 @@ def api_xray_brief_pdf(payload: XrayAnalyzeRequest) -> Response:
 
 @app.post("/api/xray/workbook.xlsx")
 def api_xray_workbook_xlsx(payload: XrayAnalyzeRequest) -> Response:
-    serializable = _run_xray_from_request(payload)
+    try:
+        serializable = _run_xray_from_request(payload)
+    except (ValueError, KeyError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     xlsx_bytes = build_cfo_xray_workbook_bytes(serializable)
     return Response(
         content=xlsx_bytes,

@@ -33,8 +33,17 @@ jobs:
           trap 'docker compose down -v' EXIT
           sleep 6
           docker compose ps
+          curl -fsS http://127.0.0.1:8000/ >/dev/null
+          curl -fsS http://127.0.0.1:8000/setup >/dev/null
+          curl -fsS http://127.0.0.1:8000/login >/dev/null
+          curl -fsS http://127.0.0.1:8000/portal >/dev/null
+          curl -fsS http://127.0.0.1:8000/xray >/dev/null
           curl -fsS http://127.0.0.1:8000/health
           curl -fsS http://127.0.0.1:8000/ready
           curl -fsS http://127.0.0.1:8000/api/playbooks >/dev/null
           curl -fsS http://127.0.0.1:8000/api/zip/94301
-          curl -fsS http://127.0.0.1:8025/api/v1/messages >/dev/null
+          curl -fsS -c /tmp/cj -X POST http://127.0.0.1:8000/api/portal/setup -H "Content-Type: application/json" -d '{"admin_email":"cfo@ci-test.local","admin_password":"StrongPassword2026!","playbook_id":"national_field_sales_suv","load_demo_fleet":true}' >/dev/null
+          curl -fsS -b /tmp/cj -X POST http://127.0.0.1:8000/api/portal/admin/users -H "Content-Type: application/json" -d '{"email":"driver1@ci-test.local","role":"driver","employee_id":"EMP001"}' >/dev/null
+          docker compose exec -T openfavr-worker openfavr worker --once --db /data/state/openfavr_portal.sqlite >/dev/null
+          curl -fsS -b /tmp/cj -X POST http://127.0.0.1:8000/api/portal/admin/close-month -H "Content-Type: application/json" -d '{"program_id":"ALL","period_ym":"2026-01"}' >/dev/null
+          curl -fsS http://127.0.0.1:8025/api/v1/messages | grep -q "driver1@ci-test.local"

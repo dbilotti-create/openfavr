@@ -1086,47 +1086,87 @@ class FavrPortalService:
         self,
         admin_email: str,
         admin_password: str,
-        program_name: str = "OpenFAVR Fleet 2026",
-        standard_vehicle_id: str = "toyota_rav4_le_2026",
-        retention_years: int = 4,
+        program_name: str | None = None,
+        standard_vehicle_id: str | None = None,
+        retention_years: int | None = None,
         load_demo_fleet: bool = True,
         roster_csv_text: str | None = None,
+        playbook_id: str | None = None,
     ) -> dict[str, Any]:
-        """One-time browser first-run setup creating CFO admin, session token, and initial fleet."""
+        """One-time atomic first-run setup creating CFO admin, session token, and initial fleet."""
         if not self.auth.needs_setup():
             raise AuthError("OpenFAVR instance is already initialized", status_code=409)
+        norm_email = admin_email.strip().lower()
+        if "@" not in norm_email or "." not in norm_email.split("@")[-1]:
+            raise ValueError("Valid administrator email is required")
         if len(admin_password.strip()) < 8:
             raise ValueError("Admin password must be at least 8 characters")
 
-        self.auth.create_user(
-            user_id="U-ADMIN",
-            email=admin_email,
-            role="admin",
-            password=admin_password,
-            actor_user_id="setup_wizard",
-            actor_role="admin",
-        )
-        session_token, principal = self.auth.authenticate_password(admin_email, admin_password)
+        selected_pb = playbook_id.strip() if playbook_id and playbook_id.strip() else None
+        if selected_pb:
+            from .playbooks import load_playbook
 
-        prog = FavrProgramConfig(
-            program_name=program_name,
-            tax_year=2026,
-            standard_vehicle_id=standard_vehicle_id,
-            retention_years=retention_years,
-        )
+            pb_data = load_playbook(selected_pb)
+            prog = FavrProgramConfig.model_validate(pb_data["program_config"])
+            updates: dict[str, Any] = {}
+            if program_name is not None and program_name.strip():
+                updates["program_name"] = program_name.strip()
+            if standard_vehicle_id is not None and standard_vehicle_id.strip():
+                updates["standard_vehicle_id"] = standard_vehicle_id.strip()
+            if retention_years is not None:
+                updates["retention_years"] = retention_years
+            if updates:
+                prog = prog.model_copy(update=updates)
+        else:
+            prog = FavrProgramConfig(
+                program_name=(program_name.strip() if program_name and program_name.strip() else "OpenFAVR Fleet 2026"),
+                tax_year=2026,
+                standard_vehicle_id=(
+                    standard_vehicle_id.strip()
+                    if standard_vehicle_id and standard_vehicle_id.strip()
+                    else "toyota_rav4_le_2026"
+                ),
+                retention_years=retention_years if retention_years is not None else 4,
+            )
+
+        # Validate vehicle and roster inputs completely before opening SQLite write transaction.
+        resolve_standard_auto(prog, self._store())
+
         employees: list[Employee] = []
-        if roster_csv_text and roster_csv_text.strip():
+        if roster_csv_text is not None and roster_csv_text.strip():
             employees = load_roster_csv_text(roster_csv_text)
         elif load_demo_fleet:
             demo_roster = resolve_demo_dir() / "roster.csv"
             if demo_roster.exists():
                 employees = load_roster_csv(demo_roster)
 
-        self.setup_program_and_roster(session_token, "MAIN", prog, employees)
+        with self.auth._connect(immediate=True) as conn:
+            session_token, principal = self.auth._bootstrap_admin_and_session(
+                conn,
+                user_id="U-ADMIN",
+                email=norm_email,
+                password=admin_password,
+            )
+            self.ledger._upsert_program_and_employees_in_conn(conn, "MAIN", prog, employees)
+            self.auth._append_audit_with_conn(
+                conn,
+                principal.user_id,
+                principal.role,
+                "program_roster_configured",
+                "MAIN",
+                {
+                    "program_name": prog.program_name,
+                    "employee_count": len(employees),
+                    "playbook_id": selected_pb,
+                },
+            )
+
         return {
             "session_token": session_token,
             "principal": principal.model_dump(mode="json"),
             "program_id": "MAIN",
+            "playbook_id": selected_pb,
+            "program_config": prog.model_dump(mode="json"),
             "employee_count": len(employees),
         }
 

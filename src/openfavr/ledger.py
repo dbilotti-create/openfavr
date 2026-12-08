@@ -316,6 +316,25 @@ class FavrLedger:
                 (employee.employee_id, sealed),
             )
 
+    def _upsert_program_and_employees_in_conn(
+        self,
+        conn: sqlite3.Connection,
+        program_id: str,
+        program: FavrProgramConfig,
+        employees: list[Employee],
+    ) -> None:
+        """Persist program config and encrypted employee roster inside a caller-managed tx."""
+        conn.execute(
+            "INSERT OR REPLACE INTO programs (program_id, config_json) VALUES (?, ?)",
+            (program_id, program.model_dump_json()),
+        )
+        for emp in employees:
+            sealed = self._seal_text(emp.model_dump_json(), aad=f"employee:{emp.employee_id}")
+            conn.execute(
+                "INSERT OR REPLACE INTO employees (employee_id, employee_json) VALUES (?, ?)",
+                (emp.employee_id, sealed),
+            )
+
     def record_event(
         self,
         event_id: str,

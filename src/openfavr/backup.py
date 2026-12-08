@@ -15,6 +15,7 @@ from .auth import AuthStore
 from .crypto import PiiVault
 from .db import open_sqlite_connection
 from .ledger import FavrLedger
+from .models import MileageTrip, VehicleDeclaration
 
 
 def _check_sqlite_integrity(db_path: Path) -> None:
@@ -161,49 +162,122 @@ def purge_expired_pii(
             "IRS Rev. Proc. 2019-46 & employment tax audit retention requires >= 7 years."
         )
 
-    cutoff = date(as_of_date.year - min_retention_years, as_of_date.month, as_of_date.day)
+    try:
+        cutoff = date(as_of_date.year - min_retention_years, as_of_date.month, as_of_date.day)
+    except ValueError:
+        cutoff = date(as_of_date.year - min_retention_years, as_of_date.month, 28)
+    cutoff_iso = cutoff.isoformat()
     employees = ledger.list_employees()
     purged_ids: list[str] = []
     docs_deleted = 0
+    docs_retained_recent = 0
+    declarations_redacted = 0
+    trips_redacted = 0
 
     for emp in employees:
-        if emp.termination_date is None or emp.termination_date > cutoff:
+        eff_term = emp.termination_date
+        for ev in ledger.list_events(emp.employee_id):
+            if ev["event_type"] == "termination":
+                eff_term = ev["effective_date"]
+            elif ev["event_type"] in {"rehire", "hire"} and eff_term is not None and ev["effective_date"] >= eff_term:
+                eff_term = None
+
+        if eff_term is None or eff_term > cutoff:
             continue
-        if emp.name.startswith("[PURGED_"):
-            continue
-        anonymized = emp.model_copy(
-            update={
-                "name": f"[PURGED_{emp.employee_id}]",
-                "residence": emp.residence.model_copy(update={"city": "REDACTED", "zip_code": "00000"}),
-                "driving_territory": emp.driving_territory.model_copy(update={"city": "REDACTED", "zip_code": "00000"}),
-            }
-        )
-        ledger.upsert_employee(anonymized)
-        purged_ids.append(emp.employee_id)
+
+        if not emp.name.startswith("[PURGED_"):
+            anonymized = emp.model_copy(
+                update={
+                    "name": f"[PURGED_{emp.employee_id}]",
+                    "termination_date": eff_term,
+                    "residence": emp.residence.model_copy(update={"city": "REDACTED", "zip_code": "00000"}),
+                    "driving_territory": emp.driving_territory.model_copy(update={"city": "REDACTED", "zip_code": "00000"}),
+                }
+            )
+            ledger.upsert_employee(anonymized)
+            purged_ids.append(emp.employee_id)
 
         with ledger._connect() as conn:
             cur = conn.execute(
-                "DELETE FROM encrypted_documents WHERE employee_id = ?",
-                (emp.employee_id,),
+                "DELETE FROM encrypted_documents WHERE employee_id = ? AND substr(created_at, 1, 10) <= ?",
+                (emp.employee_id, cutoff_iso),
             )
             docs_deleted += cur.rowcount
+            rem = conn.execute(
+                "SELECT COUNT(*) AS c FROM encrypted_documents WHERE employee_id = ?",
+                (emp.employee_id,),
+            ).fetchone()
+            docs_retained_recent += int(rem["c"]) if rem else 0
+
+            decl_rows = conn.execute(
+                """
+                SELECT decl_id, declaration_json FROM declarations
+                WHERE employee_id = ?
+                  AND submitted_date <= ?
+                  AND (policy_expiration_date IS NULL OR policy_expiration_date <= ?)
+                """,
+                (emp.employee_id, cutoff_iso, cutoff_iso),
+            ).fetchall()
+            for dr in decl_rows:
+                decl = VehicleDeclaration.model_validate_json(
+                    ledger._unseal_text(dr["declaration_json"], aad=f"decl:{dr['decl_id']}")
+                )
+                new_vin = "[PURGED]" if decl.vin else ""
+                new_signer = "REDACTED" if decl.signer_name else ""
+                if decl.vin != new_vin or decl.signer_name != new_signer:
+                    red_decl = decl.model_copy(update={"vin": new_vin, "signer_name": new_signer})
+                    sealed_decl = ledger._seal_text(red_decl.model_dump_json(), aad=f"decl:{dr['decl_id']}")
+                    conn.execute(
+                        "UPDATE declarations SET declaration_json = ? WHERE decl_id = ?",
+                        (sealed_decl, dr["decl_id"]),
+                    )
+                    declarations_redacted += 1
+
+            trip_rows = conn.execute(
+                "SELECT trip_id, trip_json FROM mileage_trips WHERE employee_id = ? AND trip_date <= ?",
+                (emp.employee_id, cutoff_iso),
+            ).fetchall()
+            for tr in trip_rows:
+                trip = MileageTrip.model_validate_json(
+                    ledger._unseal_text(tr["trip_json"], aad=f"trip:{tr['trip_id']}")
+                )
+                if (
+                    trip.origin != "REDACTED"
+                    or trip.destination != "REDACTED"
+                    or trip.business_purpose != "REDACTED"
+                ):
+                    red_trip = trip.model_copy(
+                        update={"origin": "REDACTED", "destination": "REDACTED", "business_purpose": "REDACTED"}
+                    )
+                    sealed_trip = ledger._seal_text(red_trip.model_dump_json(), aad=f"trip:{tr['trip_id']}")
+                    conn.execute(
+                        "UPDATE mileage_trips SET trip_json = ? WHERE trip_id = ?",
+                        (sealed_trip, tr["trip_id"]),
+                    )
+                    trips_redacted += 1
 
     auth_store.append_audit_event(
         actor_user_id="system_retention",
         actor_role="admin",
         action="retention_pii_purged",
-        target_id=cutoff.isoformat(),
+        target_id=cutoff_iso,
         payload={
-            "cutoff_date": cutoff.isoformat(),
+            "cutoff_date": cutoff_iso,
             "min_retention_years": min_retention_years,
             "purged_employee_count": len(purged_ids),
             "documents_deleted": docs_deleted,
+            "documents_retained_recent": docs_retained_recent,
+            "declarations_redacted": declarations_redacted,
+            "trips_redacted": trips_redacted,
         },
     )
     return {
         "as_of_date": as_of_date.isoformat(),
-        "cutoff_date": cutoff.isoformat(),
+        "cutoff_date": cutoff_iso,
         "min_retention_years": min_retention_years,
         "purged_employee_ids": purged_ids,
         "documents_deleted": docs_deleted,
+        "documents_retained_recent": docs_retained_recent,
+        "declarations_redacted": declarations_redacted,
+        "trips_redacted": trips_redacted,
     }

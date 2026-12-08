@@ -73,6 +73,7 @@ EMP06,Sean Brooks,Miami,FL,33131,2026-01-01,17000,700.00</textarea>
         <button id="btnDownloadBrief" class="secondary">Download Board Switching Brief PDF</button>
         <button id="btnDownloadXlsx" class="secondary">Download Live Formula Excel Model (.xlsx)</button>
       </div>
+      <div id="xrayError" class="mono" style="color:#f87171;margin-top:8px;"></div>
     </div>
 
     <div class="grid-4">
@@ -135,12 +136,35 @@ EMP06,Sean Brooks,Miami,FL,33131,2026-01-01,17000,700.00</textarea>
       const abs = Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       return (n >= 0 ? "+$" : "-$") + abs;
     }
+    async function readErrorDetail(resp) {
+      const ct = (resp.headers.get("content-type") || "").toLowerCase();
+      if (ct.includes("application/json")) {
+        try {
+          const err = await resp.json();
+          return String(err.detail || JSON.stringify(err));
+        } catch (_e) {}
+      }
+      try {
+        const txt = await resp.text();
+        if (txt) return txt.slice(0, 300);
+      } catch (_e) {}
+      return `HTTP ${resp.status} ${resp.statusText || ""}`.trim();
+    }
+    function setXrayError(msg) {
+      document.getElementById("xrayError").textContent = msg ? String(msg) : "";
+    }
     document.getElementById("btnRunXray").addEventListener("click", async () => {
-      const data = await fetch("/api/xray/analyze", {
+      setXrayError("");
+      const resp = await fetch("/api/xray/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(buildPayload()),
-      }).then(r => r.json());
+      });
+      if (!resp.ok) {
+        setXrayError(`X-Ray analysis failed: ${await readErrorDetail(resp)}`);
+        return;
+      }
+      const data = await resp.json();
       const s = data.summary;
       document.getElementById("kpiSavings").textContent = fmtMoney(s.annual_employer_cash_savings);
       document.getElementById("kpiTakeHome").textContent = fmtSignedMoney(s.annual_employee_take_home_gain);
@@ -180,12 +204,22 @@ EMP06,Sean Brooks,Miami,FL,33131,2026-01-01,17000,700.00</textarea>
         body.appendChild(tr);
       }
     });
-    async function downloadArtifact(endpoint, filename) {
+    async function downloadArtifact(endpoint, filename, expectedMime) {
+      setXrayError("");
       const resp = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(buildPayload()),
       });
+      const ct = (resp.headers.get("content-type") || "").toLowerCase();
+      if (!resp.ok) {
+        setXrayError(`Export download failed: ${await readErrorDetail(resp)}`);
+        return;
+      }
+      if (expectedMime && !ct.includes(expectedMime)) {
+        setXrayError(`Unexpected response type '${ct || "unknown"}' instead of '${expectedMime}'.`);
+        return;
+      }
       const blob = await resp.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -194,8 +228,8 @@ EMP06,Sean Brooks,Miami,FL,33131,2026-01-01,17000,700.00</textarea>
       a.click();
       URL.revokeObjectURL(url);
     }
-    document.getElementById("btnDownloadBrief").addEventListener("click", () => downloadArtifact("/api/xray/brief-pdf", "openfavr_board_switching_brief.pdf"));
-    document.getElementById("btnDownloadXlsx").addEventListener("click", () => downloadArtifact("/api/xray/workbook.xlsx", "openfavr_cfo_financial_model.xlsx"));
+    document.getElementById("btnDownloadBrief").addEventListener("click", () => downloadArtifact("/api/xray/brief-pdf", "openfavr_board_switching_brief.pdf", "application/pdf"));
+    document.getElementById("btnDownloadXlsx").addEventListener("click", () => downloadArtifact("/api/xray/workbook.xlsx", "openfavr_cfo_financial_model.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
   </script>
 </body>
 </html>

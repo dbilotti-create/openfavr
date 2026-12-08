@@ -299,6 +299,59 @@ class AuthStore:
             )
         return AuthPrincipal(user_id=user_id, email=norm_email, role=role, employee_id=employee_id)
 
+    def _bootstrap_admin_and_session(
+        self,
+        conn: sqlite3.Connection,
+        *,
+        user_id: str,
+        email: str,
+        password: str,
+        ttl_hours: int = 12,
+        actor_user_id: str = "setup_wizard",
+    ) -> tuple[str, AuthPrincipal]:
+        """Atomically create the initial admin user and login session inside an open write tx."""
+        existing = conn.execute(
+            "SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND active = 1"
+        ).fetchone()
+        if existing and int(existing["c"]) > 0:
+            raise AuthError("OpenFAVR instance is already initialized", status_code=409)
+
+        norm_email = email.strip().lower()
+        now = _utc_now()
+        pw_hash = _hash_password(password)
+        conn.execute(
+            """
+            INSERT INTO users (
+                user_id, email, role, employee_id, password_hash, active, created_at_utc
+            ) VALUES (?, ?, 'admin', NULL, ?, 1, ?)
+            """,
+            (user_id, norm_email, pw_hash, now.isoformat()),
+        )
+        session_raw = secrets.token_urlsafe(32)
+        session_exp = (now + timedelta(hours=ttl_hours)).isoformat()
+        conn.execute(
+            "INSERT INTO sessions (session_hash, user_id, expires_at_utc, revoked) VALUES (?, ?, ?, 0)",
+            (_hash_token(session_raw), user_id, session_exp),
+        )
+        principal = AuthPrincipal(user_id=user_id, email=norm_email, role="admin", employee_id=None)
+        self._append_audit_with_conn(
+            conn,
+            actor_user_id,
+            "admin",
+            "user_created",
+            user_id,
+            {"email": norm_email, "role": "admin", "employee_id": None},
+        )
+        self._append_audit_with_conn(
+            conn,
+            principal.user_id,
+            principal.role,
+            "session_created",
+            principal.user_id,
+            {"method": "setup_wizard"},
+        )
+        return session_raw, principal
+
     def issue_magic_link(self, email: str, ttl_minutes: int = 15) -> str:
         """Issue a single-use magic-link token for an active user."""
         norm_email = email.strip().lower()

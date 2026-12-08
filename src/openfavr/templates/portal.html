@@ -130,6 +130,8 @@
             <label for="actEmpId">Zero-Login Driver Link / Email-In Alias (Employee ID)</label>
             <input id="actEmpId" value="EMP001" />
             <button id="btnIssueAction">Issue Zero-Login Action Link &amp; Email-In Alias</button>
+            <label for="clockAsOfDate">Compliance Clock As-Of Date</label>
+            <input id="clockAsOfDate" type="date" />
             <button id="btnSweepClocks" class="secondary">Run 30/60-Day Compliance Clock Sweep</button>
           </div>
         </div>
@@ -245,8 +247,14 @@
       }).then(r => r.json());
       document.getElementById("adminOut").textContent = JSON.stringify(res, null, 2);
     });
+    const clockDateEl = document.getElementById("clockAsOfDate");
+    if (clockDateEl && !clockDateEl.value) {
+      clockDateEl.value = new Date().toISOString().slice(0, 10);
+    }
     document.getElementById("btnSweepClocks").addEventListener("click", async () => {
-      const res = await fetch("/api/portal/clocks?program_id=MAIN&as_of_date=2026-07-15").then(r => r.json());
+      const dt = (clockDateEl && clockDateEl.value) ? clockDateEl.value.trim() : "";
+      const qs = dt ? `program_id=MAIN&as_of_date=${encodeURIComponent(dt)}` : "program_id=MAIN";
+      const res = await fetch(`/api/portal/clocks?${qs}`).then(r => r.json());
       document.getElementById("adminOut").textContent = JSON.stringify(res, null, 2);
     });
     document.getElementById("btnIssueAction").addEventListener("click", async () => {

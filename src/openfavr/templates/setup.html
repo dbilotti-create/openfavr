@@ -87,21 +87,28 @@
       r.readAsText(f);
     });
     document.getElementById("btnBootstrap").addEventListener("click", async () => {
+      const pbId = document.getElementById("sPlaybook").value || null;
+      const pb = pbId ? playbooksById[pbId] : null;
+      const progName = document.getElementById("sProg").value.trim();
+      const stdVeh = document.getElementById("sVeh").value;
+      const payload = {
+        admin_email: document.getElementById("sEmail").value.trim(),
+        admin_password: document.getElementById("sPass").value,
+        playbook_id: pbId,
+        load_demo_fleet: !customRosterCsv,
+        roster_csv_text: customRosterCsv,
+      };
+      if (!pb || progName !== pb.program_config.program_name) payload.program_name = progName;
+      if (!pb || stdVeh !== pb.program_config.standard_vehicle_id) payload.standard_vehicle_id = stdVeh;
       const resp = await fetch("/api/portal/setup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          admin_email: document.getElementById("sEmail").value.trim(),
-          admin_password: document.getElementById("sPass").value,
-          program_name: document.getElementById("sProg").value.trim(),
-          standard_vehicle_id: document.getElementById("sVeh").value,
-          load_demo_fleet: !customRosterCsv,
-          roster_csv_text: customRosterCsv,
-        }),
+        body: JSON.stringify(payload),
       });
-      const data = await resp.json();
+      let data = {};
+      try { data = await resp.json(); } catch (_e) { data = { detail: resp.statusText || "Setup failed" }; }
       if (!resp.ok) {
-        document.getElementById("setupStatus").textContent = JSON.stringify(data, null, 2);
+        document.getElementById("setupStatus").textContent = data.detail || JSON.stringify(data, null, 2);
         return;
       }
       window.location.href = "/portal";

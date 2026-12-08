@@ -11,6 +11,39 @@ import pymupdf
 from .models import FavrProgramConfig, q_cent
 
 
+def _wrap_text_to_width(text: str, fontsize: float, max_width: float = 524.0) -> list[str]:
+    """Word-wrap text using measured PyMuPDF glyph widths, splitting long tokens if needed."""
+    cleaned = text.strip()
+    if not cleaned:
+        return [""]
+    words = cleaned.split()
+    wrapped: list[str] = []
+    current = ""
+    for word in words:
+        cand = f"{current} {word}".strip() if current else word
+        if pymupdf.get_text_length(cand, fontname="helv", fontsize=fontsize) <= max_width:
+            current = cand
+            continue
+        if current:
+            wrapped.append(current)
+            current = ""
+        if pymupdf.get_text_length(word, fontname="helv", fontsize=fontsize) <= max_width:
+            current = word
+        else:
+            chunk = ""
+            for ch in word:
+                if pymupdf.get_text_length(chunk + ch, fontname="helv", fontsize=fontsize) <= max_width:
+                    chunk += ch
+                else:
+                    if chunk:
+                        wrapped.append(chunk)
+                    chunk = ch
+            current = chunk
+    if current:
+        wrapped.append(current)
+    return wrapped or [""]
+
+
 def _render_lines_to_pdf(
     title: str,
     subtitle: str,
@@ -22,16 +55,22 @@ def _render_lines_to_pdf(
     doc = pymupdf.open()
     lines_per_page = 46
 
-    chunks = [lines[i : i + lines_per_page] for i in range(0, max(1, len(lines)), lines_per_page)]
+    wrapped_entries: list[tuple[str, float]] = []
+    for raw in lines:
+        is_heading = raw.startswith("#")
+        fontsize = 10.5 if is_heading else 9.0
+        plain = raw.replace("**", "").replace("`", "").lstrip("# ")
+        for seg in _wrap_text_to_width(plain, fontsize=fontsize):
+            wrapped_entries.append((seg, fontsize))
+
+    chunks = [wrapped_entries[i : i + lines_per_page] for i in range(0, max(1, len(wrapped_entries)), lines_per_page)]
     for page_num, chunk in enumerate(chunks, start=1):
         page = doc.new_page(width=612, height=792)
         page.insert_text((44, 42), title, fontsize=13)
         page.insert_text((44, 58), f"{subtitle}  |  Page {page_num} of {len(chunks)}", fontsize=8.5)
         y = 82
-        for raw in chunk:
-            text = raw.replace("**", "").replace("`", "")[:105]
-            fontsize = 10.5 if raw.startswith("#") else 9.0
-            page.insert_text((44, y), text.lstrip("# "), fontsize=fontsize)
+        for seg, fontsize in chunk:
+            page.insert_text((44, y), seg, fontsize=fontsize)
             y += 14.5
     doc.save(str(out))
     doc.close()

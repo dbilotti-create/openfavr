@@ -230,7 +230,7 @@ def build_cfo_xray_workbook_bytes(xray_report: dict[str, Any]) -> bytes:
         ],
         [
             _CellSpec("OpenFAVR Total Employer Annual Cost"),
-            _CellSpec(openfavr_total, 2, f"'Driver Schedule'!K{tot_drv_row}+{openfavr_fica:.2f}" if openfavr_fica > Decimal("0.00") else f"'Driver Schedule'!K{tot_drv_row}"),
+            _CellSpec(openfavr_total, 2, f"'Driver Schedule'!K{tot_drv_row}+'Driver Schedule'!S{tot_drv_row}"),
             _CellSpec(f"Status: {compliance_tax_status} | FICA=${openfavr_fica}"),
         ],
         [
@@ -274,6 +274,11 @@ def build_cfo_xray_workbook_bytes(xray_report: dict[str, Any]) -> bytes:
     flat_all_in = q_cent(flat_reimb + flat_fica)
     flat_take_home = q_cent(flat_reimb * (Decimal("1.00") - emp_tax_rate))
 
+    openfavr_emp_net_total = sum(
+        (_d(r.get("proposed_employee_net", r.get("openfavr_annual_payout", "0.00"))) for r in driver_rows),
+        Decimal("0.00"),
+    )
+
     comp_rows: list[list[_CellSpec]] = [
         [
             _CellSpec("Program Architecture", 1),
@@ -287,13 +292,13 @@ def build_cfo_xray_workbook_bytes(xray_report: dict[str, Any]) -> bytes:
         ],
         [
             _CellSpec("OpenFAVR (Self-Hosted Glass-Box)"),
-            _CellSpec(openfavr_total, 2, f"'Driver Schedule'!K{tot_drv_row}"),
-            _CellSpec(Decimal("0.00"), 2),
+            _CellSpec(openfavr_payout, 2, f"'Driver Schedule'!K{tot_drv_row}"),
+            _CellSpec(openfavr_fica, 2, f"'Driver Schedule'!S{tot_drv_row}"),
             _CellSpec(Decimal("0.00"), 2),
             _CellSpec(openfavr_total, 6, "SUM(B2:D2)"),
             _CellSpec(q_cent(flat_all_in - openfavr_total), 2, "$E$5-E2"),
             _CellSpec(Decimal("0.00"), 2, "E2-$E$2"),
-            _CellSpec(openfavr_total, 2, "B2"),
+            _CellSpec(q_cent(openfavr_emp_net_total), 2, f"'Driver Schedule'!T{tot_drv_row}"),
         ],
         [
             _CellSpec("Commercial FAVR SaaS (Motus / Cardata / mBurse)"),
@@ -345,8 +350,14 @@ def build_cfo_xray_workbook_bytes(xray_report: dict[str, Any]) -> bytes:
             _CellSpec("Employee Take-Home Delta", 1),
             _CellSpec("Insurance Granularity", 1),
             _CellSpec("SERFF / DMV Citations", 1),
+            _CellSpec("Coverage Proration", 1),
+            _CellSpec("Proposed Taxable Flag", 1),
+            _CellSpec("Current Taxable Flag", 1),
+            _CellSpec("Proposed Employer FICA", 1),
+            _CellSpec("Proposed Employee Net", 1),
         ]
     ]
+    curr_taxable_flag = 1 if mode == "flat_allowance" else 0
     if driver_rows:
         for idx, r in enumerate(driver_rows, start=2):
             c_reimb = _d(r.get("current_annual_reimbursement", "0.00"))
@@ -354,8 +365,12 @@ def build_cfo_xray_workbook_bytes(xray_report: dict[str, Any]) -> bytes:
             m_fixed = _d(r.get("openfavr_monthly_fixed", "0.00"))
             v_rate = _d(r.get("openfavr_variable_rate", "0.0000"), "0.0000")
             o_ann = _d(r.get("openfavr_annual_payout", "0.00"))
-            emp_delta = q_cent(c_total - o_ann)
+            prop_fica = _d(r.get("proposed_employer_fica", "0.00"))
+            prop_net = _d(r.get("proposed_employee_net", str(o_ann)))
+            emp_delta = q_cent(c_total - (o_ann + prop_fica))
             th_delta = _d(r.get("employee_take_home_delta", "0.00"))
+            proration_val = _d(r.get("proration_factor", "1.000000"), "1.000000")
+            prop_tax_flag = 1 if r.get("proposed_disqualified") else 0
             cits = list(r.get("serff_citations", []))
             cit_str = ", ".join(cits) if cits else str(r.get("dmv_citation", ""))
             drv_sheet_rows.append(
@@ -370,18 +385,23 @@ def build_cfo_xray_workbook_bytes(xray_report: dict[str, Any]) -> bytes:
                     _CellSpec(c_total, 2),
                     _CellSpec(m_fixed, 2),
                     _CellSpec(v_rate, 3),
-                    _CellSpec(o_ann, 2),
-                    _CellSpec(emp_delta, 2, f"H{idx}-K{idx}"),
-                    _CellSpec(th_delta, 2),
+                    _CellSpec(o_ann, 2, f"ROUND(I{idx}*12*P{idx}+F{idx}*J{idx},2)"),
+                    _CellSpec(emp_delta, 2, f"ROUND(H{idx}-(K{idx}+S{idx}),2)"),
+                    _CellSpec(th_delta, 2, f"ROUND(T{idx}-(G{idx}*(1-R{idx}*Assumptions!$B$5)),2)"),
                     _CellSpec(r.get("insurance_granularity", "")),
                     _CellSpec(cit_str),
+                    _CellSpec(proration_val, 0),
+                    _CellSpec(prop_tax_flag, 5),
+                    _CellSpec(curr_taxable_flag, 5),
+                    _CellSpec(prop_fica, 2, f"ROUND(K{idx}*Q{idx}*Assumptions!$B$4,2)"),
+                    _CellSpec(prop_net, 2, f"ROUND(K{idx}*(1-Q{idx}*Assumptions!$B$5),2)"),
                 ]
             )
     else:
         drv_sheet_rows.append(
             [_CellSpec("NONE"), _CellSpec("No drivers"), _CellSpec(""), _CellSpec(""), _CellSpec(""), _CellSpec(0, 5)]
             + [_CellSpec(Decimal("0.00"), 2) for _ in range(7)]
-            + [_CellSpec("-"), _CellSpec("-")]
+            + [_CellSpec("-"), _CellSpec("-"), _CellSpec(Decimal("1.000000"), 0), _CellSpec(0, 5), _CellSpec(0, 5), _CellSpec(Decimal("0.00"), 2), _CellSpec(Decimal("0.00"), 2)]
         )
 
     drv_sheet_rows.append(
@@ -396,11 +416,16 @@ def build_cfo_xray_workbook_bytes(xray_report: dict[str, Any]) -> bytes:
             _CellSpec(curr_total, 6, f"SUM(H2:H{last_drv_row})"),
             _CellSpec("", 6),
             _CellSpec("", 6),
-            _CellSpec(openfavr_total, 6, f"SUM(K2:K{last_drv_row})"),
+            _CellSpec(openfavr_payout, 6, f"SUM(K2:K{last_drv_row})"),
             _CellSpec(cash_savings, 6, f"SUM(L2:L{last_drv_row})"),
             _CellSpec(emp_take_home_gain, 6, f"SUM(M2:M{last_drv_row})"),
             _CellSpec("", 6),
             _CellSpec("", 6),
+            _CellSpec("", 6),
+            _CellSpec("", 6),
+            _CellSpec("", 6),
+            _CellSpec(openfavr_fica, 6, f"SUM(S2:S{last_drv_row})"),
+            _CellSpec(q_cent(openfavr_emp_net_total), 6, f"SUM(T2:T{last_drv_row})"),
         ]
     )
 
@@ -521,7 +546,7 @@ def build_cfo_xray_workbook_bytes(xray_report: dict[str, Any]) -> bytes:
     sheets: list[tuple[str, list[list[_CellSpec]], list[float]]] = [
         ("Executive Summary", exec_rows, [38.0, 22.0, 46.0]),
         ("4-Way Comparison", comp_rows, [44.0, 20.0, 16.0, 18.0, 20.0, 22.0, 18.0, 22.0]),
-        ("Driver Schedule", drv_sheet_rows, [14.0, 22.0, 18.0, 8.0, 10.0, 14.0, 20.0, 22.0, 20.0, 20.0, 20.0, 18.0, 22.0, 28.0, 44.0]),
+        ("Driver Schedule", drv_sheet_rows, [14.0, 22.0, 18.0, 8.0, 10.0, 14.0, 20.0, 22.0, 20.0, 20.0, 20.0, 18.0, 22.0, 28.0, 44.0, 14.0, 14.0, 14.0, 18.0, 18.0]),
         ("CA 2802 Reserve", paga_rows, [14.0, 22.0, 8.0, 10.0, 30.0, 20.0, 20.0, 18.0, 22.0, 40.0]),
         ("Assumptions", assump_rows, [42.0, 18.0, 56.0]),
     ]

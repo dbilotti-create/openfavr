@@ -57,6 +57,7 @@ class DecPageExtraction(BaseModel):
     named_insured: str = ""
     vin: str = ""
     vin_valid: bool = False
+    vin_matches: bool = True
     policy_effective_date: date | None = None
     policy_expiration_date: date | None = None
     bi_per_person: int = 0
@@ -101,6 +102,7 @@ def parse_insurance_dec_page_pdf(
     required_limits: str = "100/300/50",
     as_of_date: date | None = None,
     ocr_callback: Callable[[bytes], str] | None = None,
+    expected_vin: str | None = None,
 ) -> DecPageExtraction:
     """Extract policy dates, VIN, liability limits, and deductibles from a real PDF via PyMuPDF."""
     if isinstance(pdf_source, bytes):
@@ -183,7 +185,16 @@ def parse_insurance_dec_page_pdf(
 
     req_bi_p, req_bi_a, req_pd = _parse_required_limits(required_limits)
     limits_ok = (bi_p >= req_bi_p) and (bi_a >= req_bi_a) and (pd_a >= req_pd) and has_full
-    active_ok = exp_date is not None and exp_date >= ref_date
+    active_ok = (
+        eff_date is not None
+        and eff_date <= ref_date
+        and exp_date is not None
+        and exp_date >= ref_date
+    )
+    vin_matches = True
+    if expected_vin is not None and expected_vin.strip():
+        exp_vin_norm = expected_vin.strip().upper()
+        vin_matches = bool(vin) and (vin == exp_vin_norm)
 
     # Confidence scoring across 6 extracted components
     score_parts = [
@@ -198,17 +209,25 @@ def parse_insurance_dec_page_pdf(
 
     if not vin_valid:
         issues.append("Missing or invalid ISO-3779 VIN check digit.")
+    if not vin_matches:
+        issues.append(
+            f"PDF VIN '{vin or 'missing'}' does not match declared VIN '{expected_vin.strip().upper()}'."
+        )
     if not has_full:
         issues.append("Comprehensive and/or Collision deductible missing (liability-only policy).")
     if bi_p < req_bi_p or bi_a < req_bi_a or pd_a < req_pd:
         issues.append(f"Liability limits {limits_str or 'unknown'} below program minimum {required_limits}.")
+    if eff_date is None:
+        issues.append("Policy effective date missing.")
+    elif eff_date > ref_date:
+        issues.append(f"Policy effective date {eff_date.isoformat()} is in the future (> {ref_date.isoformat()}).")
     if exp_date is None:
         issues.append("Policy expiration date missing.")
     elif exp_date < ref_date:
         issues.append(f"Policy expired on {exp_date.isoformat()} (< {ref_date.isoformat()}).")
 
-    meets_program = limits_ok and active_ok
-    needs_review = (confidence < 0.85) or (not meets_program)
+    meets_program = limits_ok and active_ok and vin_matches
+    needs_review = (confidence < 0.85) or (not meets_program) or (not vin_valid)
 
     return DecPageExtraction(
         document_sha256=doc_sha,
@@ -217,6 +236,7 @@ def parse_insurance_dec_page_pdf(
         named_insured=named_insured,
         vin=vin,
         vin_valid=vin_valid,
+        vin_matches=vin_matches,
         policy_effective_date=eff_date,
         policy_expiration_date=exp_date,
         bi_per_person=bi_p,

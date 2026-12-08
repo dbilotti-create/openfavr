@@ -10,7 +10,7 @@ from collections import deque
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Cookie, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -240,6 +240,11 @@ class PortalSection606Request(BaseModel):
     dec_page_pdf_b64: str
     signer_name: str
     declaration_type: str = "initial"
+    ownership_type: Literal["owned", "leased"] = "owned"
+    no_prohibited_depreciation_attested: bool = True
+    cost_as_new: Decimal | None = None
+    first_allowance_year: int | None = None
+    first_year_standard_auto_cost: Decimal | None = None
     db_path: str | None = None
 
 
@@ -269,8 +274,11 @@ class PortalReviewClaimRequest(BaseModel):
 
 class PortalCloseMonthRequest(BaseModel):
     program_id: str = "MAIN"
+    program_ids: list[str] | None = None
     period_ym: str
-    export_dir: str = "build/portal_exports"
+    export_dir: str | None = None
+    auto_heal_strict_state_floor: bool | None = None
+    expected_seal_sha256: str | None = None
     db_path: str | None = None
 
 
@@ -592,8 +600,9 @@ class InviteUserRequest(BaseModel):
 
 class ClosePreviewRequest(BaseModel):
     program_id: str = "MAIN"
+    program_ids: list[str] | None = None
     period_ym: str
-    auto_heal_strict_state_floor: bool = True
+    auto_heal_strict_state_floor: bool | None = None
     db_path: str | None = None
 
 
@@ -690,9 +699,16 @@ def api_portal_driver_section_606(
             dec_page_pdf_bytes=pdf_bytes,
             signer_name=payload.signer_name,
             declaration_type=payload.declaration_type,
+            ownership_type=payload.ownership_type,
+            no_prohibited_depreciation_attested=payload.no_prohibited_depreciation_attested,
+            cost_as_new=payload.cost_as_new,
+            first_allowance_year=payload.first_allowance_year,
+            first_year_standard_auto_cost=payload.first_year_standard_auto_cost,
         )
     except AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/portal/driver/mileage-csv")
@@ -758,7 +774,7 @@ def api_portal_admin_close_month(
     authorization: str | None = Header(default=None),
     openfavr_session: str | None = Cookie(default=None),
 ) -> dict[str, Any]:
-    _enforce_no_path_override(payload.export_dir, default_value="build/portal_exports")
+    _enforce_no_path_override(payload.export_dir)
     try:
         svc = _get_portal(payload.db_path)
         return svc.admin_close_month_and_export(
@@ -766,9 +782,14 @@ def api_portal_admin_close_month(
             program_id=payload.program_id,
             period_ym=payload.period_ym,
             export_dir=payload.export_dir,
+            auto_heal_strict_state_floor=payload.auto_heal_strict_state_floor,
+            program_ids=payload.program_ids,
+            expected_seal_sha256=payload.expected_seal_sha256,
         )
     except AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/portal/clocks")
@@ -845,8 +866,11 @@ def api_action_upload(
     make: str = Form(default=""),
     model: str = Form(default=""),
     model_year: int = Form(default=2026),
+    ownership_type: str = Form(default="owned"),
     purchase_or_cap_cost: Decimal = Form(default=Decimal("0.00")),
+    cost_as_new: Decimal | None = Form(default=None),
     odometer_reading: int = Form(default=0),
+    no_prohibited_depreciation_attested: bool = Form(default=False),
     signer_name: str = Form(default=""),
     db_path: str | None = Form(default=None),
 ) -> dict[str, Any]:
@@ -868,10 +892,15 @@ def api_action_upload(
             purchase_or_cap_cost=purchase_or_cap_cost,
             odometer_reading=odometer_reading,
             dec_page_pdf_bytes=raw_bytes,
-            signer_name=signer_name or "Driver E-Sign",
+            signer_name=signer_name,
+            ownership_type=ownership_type,
+            no_prohibited_depreciation_attested=no_prohibited_depreciation_attested,
+            cost_as_new=cost_as_new,
         )
     except AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/xray", response_class=HTMLResponse)
@@ -1190,9 +1219,12 @@ def api_portal_admin_close_preview(
             program_id=payload.program_id,
             period_ym=payload.period_ym,
             auto_heal_strict_state_floor=payload.auto_heal_strict_state_floor,
+            program_ids=payload.program_ids,
         )
     except AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/downloads/signed")

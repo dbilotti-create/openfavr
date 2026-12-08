@@ -51,6 +51,7 @@ class StandardAutomobile(BaseModel):
     trim: str = ""
     vehicle_class: str
     msrp: Decimal
+    invoice_price: Decimal | None = None
     fuel_type: Literal["gasoline", "electric"] = "gasoline"
     epa_combined_mpg: Decimal | None = None
     epa_kwh_per_100mi: Decimal | None = None
@@ -104,11 +105,17 @@ class VehicleDeclaration(BaseModel):
     model_year: int
     vin: str = ""
     purchase_or_cap_cost: Decimal
+    ownership_type: Literal["owned", "leased"] = "owned"
+    cost_as_new: Decimal | None = None
+    first_allowance_year: int | None = None
+    first_year_standard_auto_cost: Decimal | None = None
     insurance_limits_verified: bool
     insurance_limits_str: str = "100/300/50"
     policy_expiration_date: date | None = None
     odometer_reading: int
     no_prohibited_depreciation_attested: bool
+    attestation_text: str = ""
+    signer_name: str = ""
 
 
 class MileageTrip(BaseModel):
@@ -129,6 +136,7 @@ class RateBreakdown(BaseModel):
     """Component breakdown of localized FAVR fixed and variable costs."""
 
     standard_auto_cost: Decimal
+    local_standard_auto_cost: Decimal | None = None
     residual_pct: Decimal
     residual_source: str
     annual_depreciation: Decimal

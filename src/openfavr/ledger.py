@@ -32,6 +32,18 @@ class PeriodAlreadyClosedError(RuntimeError):
     """Raised when attempting to re-close an already sealed accounting period."""
 
 
+def canonical_period_ym(period_ym: str) -> str:
+    """Validate and normalize YYYY-M / YYYY-MM into strict canonical YYYY-MM form."""
+    txt = (period_ym or "").strip()
+    parts = txt.split("-")
+    if len(parts) != 2 or not parts[0].isdigit() or not parts[1].isdigit():
+        raise ValueError(f"Invalid period_ym {period_ym!r}: expected YYYY-MM")
+    year, month = int(parts[0]), int(parts[1])
+    if year < 1900 or year > 2999 or month < 1 or month > 12:
+        raise ValueError(f"Invalid period_ym {period_ym!r}: month must be 1..12")
+    return f"{year:04d}-{month:02d}"
+
+
 class FavrLedger:
     """Append-only SQLite ledger for monthly FAVR payroll closes, Form 941, and W-2 Box 12L."""
 
@@ -201,8 +213,86 @@ class FavrLedger:
                     reasons_json TEXT NOT NULL,
                     PRIMARY KEY (period_ym, employee_id)
                 );
+                CREATE TABLE IF NOT EXISTS close_policies (
+                    program_id TEXT PRIMARY KEY,
+                    auto_heal_strict_state_floor INTEGER NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
                 """
             )
+            self._migrate_canonical_periods(conn)
+            conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_period_closes_canon_ym ON period_closes(tax_year, period_ym)"
+            )
+
+    def _migrate_canonical_periods(self, conn: sqlite3.Connection) -> None:
+        """Detect canonical period_ym collisions and normalize existing YYYY-M keys safely."""
+        closes = conn.execute("SELECT period_ym, tax_year FROM period_closes").fetchall()
+        seen_canon: dict[str, str] = {}
+        renames: list[tuple[str, str]] = []
+        for row in closes:
+            raw = str(row["period_ym"])
+            canon = canonical_period_ym(raw)
+            if canon in seen_canon:
+                raise RuntimeError(
+                    f"Existing database contains duplicate period closes for {canon}: {seen_canon[canon]!r} and {raw!r}"
+                )
+            seen_canon[canon] = raw
+            if raw != canon:
+                renames.append((raw, canon))
+        for raw, canon in renames:
+            conn.execute("UPDATE period_closes SET period_ym = ? WHERE period_ym = ?", (canon, raw))
+        for table in ("period_line_items", "mileage_trips", "shortfall_claims", "export_artifacts"):
+            distinct_p = conn.execute(f"SELECT DISTINCT period_ym FROM {table}").fetchall()
+            for r in distinct_p:
+                raw = str(r["period_ym"])
+                canon = canonical_period_ym(raw)
+                if raw != canon:
+                    if table == "period_line_items":
+                        collision = conn.execute(
+                            "SELECT employee_id FROM period_line_items WHERE period_ym = ? INTERSECT SELECT employee_id FROM period_line_items WHERE period_ym = ?",
+                            (canon, raw),
+                        ).fetchall()
+                        if collision:
+                            raise RuntimeError(f"Duplicate period_line_items collision for {canon} and {raw}")
+                    conn.execute(f"UPDATE {table} SET period_ym = ? WHERE period_ym = ?", (canon, raw))
+        adj_rows = conn.execute(
+            "SELECT adj_id, target_open_period_ym, original_closed_period_ym FROM period_adjustments"
+        ).fetchall()
+        for r in adj_rows:
+            t_canon = canonical_period_ym(str(r["target_open_period_ym"]))
+            o_canon = canonical_period_ym(str(r["original_closed_period_ym"]))
+            if t_canon != r["target_open_period_ym"] or o_canon != r["original_closed_period_ym"]:
+                conn.execute(
+                    "UPDATE period_adjustments SET target_open_period_ym = ?, original_closed_period_ym = ? WHERE adj_id = ?",
+                    (t_canon, o_canon, r["adj_id"]),
+                )
+
+    def set_close_policy(self, program_id: str, auto_heal_strict_state_floor: bool) -> None:
+        now_iso = date.today().isoformat()
+        with self._connect(immediate=True) as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO close_policies (program_id, auto_heal_strict_state_floor, updated_at)
+                VALUES (?, ?, ?)
+                """,
+                (program_id, 1 if auto_heal_strict_state_floor else 0, now_iso),
+            )
+
+    def get_close_policy(self, program_id: str, default: bool = True) -> bool:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT auto_heal_strict_state_floor FROM close_policies WHERE program_id = ?",
+                (program_id,),
+            ).fetchone()
+        if row is None:
+            return default
+        return bool(int(row["auto_heal_strict_state_floor"]))
+
+    def list_program_ids(self) -> list[str]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT program_id FROM programs ORDER BY program_id ASC").fetchall()
+        return [str(r["program_id"]) for r in rows]
 
     def upsert_program(self, program_id: str, program: FavrProgramConfig) -> None:
         with self._connect() as conn:
@@ -265,7 +355,25 @@ class FavrLedger:
             )
 
     def record_trips(self, trips: list[MileageTrip]) -> None:
-        with self._connect() as conn:
+        if not trips:
+            return
+        with self._connect(immediate=True) as conn:
+            seen_batch: dict[str, str] = {}
+            for t in trips:
+                prev_emp = seen_batch.get(t.trip_id)
+                if prev_emp is not None and prev_emp != t.employee_id:
+                    raise ValueError(
+                        f"Trip ID collision for '{t.trip_id}': owned by '{prev_emp}', cannot overwrite with '{t.employee_id}'."
+                    )
+                row = conn.execute(
+                    "SELECT employee_id FROM mileage_trips WHERE trip_id = ?",
+                    (t.trip_id,),
+                ).fetchone()
+                if row is not None and str(row["employee_id"]) != t.employee_id:
+                    raise ValueError(
+                        f"Trip ID collision for '{t.trip_id}': existing owner '{row['employee_id']}' preserved."
+                    )
+                seen_batch[t.trip_id] = t.employee_id
             conn.executemany(
                 """
                 INSERT OR REPLACE INTO mileage_trips (trip_id, employee_id, trip_date, period_ym, trip_json)
@@ -294,6 +402,7 @@ class FavrLedger:
         receipt_ref: str = "",
         status: str = "approved",
     ) -> None:
+        period_ym = canonical_period_ym(period_ym)
         with self._connect() as conn:
             conn.execute(
                 """
@@ -319,6 +428,7 @@ class FavrLedger:
         period_ym: str,
         store: SnapshotStore,
         auto_heal_strict_state_floor: bool = False,
+        enforce_sequential: bool = True,
     ) -> dict[str, Any]:
         """Close and cryptographically seal one monthly FAVR payroll period."""
         return self.close_month_multi_profile(
@@ -326,6 +436,7 @@ class FavrLedger:
             period_ym=period_ym,
             store=store,
             auto_heal_strict_state_floor=auto_heal_strict_state_floor,
+            enforce_sequential=enforce_sequential,
         )
 
     def close_month_multi_profile(
@@ -335,10 +446,12 @@ class FavrLedger:
         store: SnapshotStore,
         auto_heal_strict_state_floor: bool = False,
         dry_run: bool = False,
+        enforce_sequential: bool = True,
     ) -> dict[str, Any]:
         """Close one or more FAVR vehicle profiles for a month, consolidating payroll/GL/941."""
         if not program_ids:
             raise ValueError("program_ids must contain at least one program_id")
+        period_ym = canonical_period_ym(period_ym)
         year_str, month_str = period_ym.split("-")
         year, month = int(year_str), int(month_str)
         days_in_month = calendar.monthrange(year, month)[1]
@@ -348,12 +461,18 @@ class FavrLedger:
         rules = store.irs_params["statutory_rules"]
         deadline_days = int(rules["declaration_deadline_days"])
 
-        with self._connect() as conn:
+        with self._connect(immediate=(not dry_run)) as conn:
             existing = conn.execute(
                 "SELECT period_ym FROM period_closes WHERE period_ym = ?", (period_ym,)
             ).fetchone()
             if existing is not None:
                 raise PeriodAlreadyClosedError(f"Period {period_ym} is already closed and sealed.")
+
+            closed_year_rows = conn.execute(
+                "SELECT period_ym FROM period_closes WHERE tax_year = ? ORDER BY period_ym ASC",
+                (year,),
+            ).fetchall()
+            closed_year_set = {canonical_period_ym(str(r["period_ym"])) for r in closed_year_rows}
 
             emp_rows = conn.execute("SELECT employee_id, employee_json FROM employees ORDER BY employee_id").fetchall()
             all_employees = [
@@ -417,170 +536,55 @@ class FavrLedger:
                 (f"{year:04d}-%", period_ym),
             ).fetchall()
 
-        events_by_emp: dict[str, list[dict[str, Any]]] = {}
-        for er in ev_rows:
-            events_by_emp.setdefault(er["employee_id"], []).append(
-                {
-                    "effective_date": date.fromisoformat(er["effective_date"]),
-                    "event_type": er["event_type"],
-                    "payload": json.loads(er["payload_json"]),
-                }
-            )
-
-        decls_by_emp: dict[str, list[VehicleDeclaration]] = {}
-        for d in all_decls:
-            decls_by_emp.setdefault(d.employee_id, []).append(d)
-
-        ytd_prior: dict[str, dict[str, Decimal]] = {}
-        for pr in prior_rows:
-            eid = pr["employee_id"]
-            bucket = ytd_prior.setdefault(
-                eid,
-                {
-                    "miles": Decimal("0.00"),
-                    "base_favr": Decimal("0.00"),
-                    "irs_cap": Decimal("0.00"),
-                    "tax_free": Decimal("0.00"),
-                    "taxable_excess": Decimal("0.00"),
-                },
-            )
-            bucket["miles"] += Decimal(pr["substantiated_miles"])
-            bucket["base_favr"] += Decimal(pr["fixed_paid"]) + Decimal(pr["variable_paid"])
-            bucket["irs_cap"] += Decimal(pr["irs_standard_cap"])
-            bucket["tax_free"] += Decimal(pr["tax_free_reimbursement"])
-            bucket["taxable_excess"] += Decimal(pr["taxable_noncompliant_excess"])
-
-        use_profile_filter = len(program_ids) > 1 or any(e.program_id != "MAIN" for e in all_employees)
-        line_items: list[dict[str, Any]] = []
-        tot_tax_free = Decimal("0.00")
-        tot_taxable = Decimal("0.00")
-        tot_true_up = Decimal("0.00")
-        tot_auto_healed = Decimal("0.00")
-        auto_healed_count = 0
-        tot_fica = Decimal("0.00")
-        total_qualifying = 0
-        all_profiles_compliant = True
-        profile_verdicts: dict[str, bool] = {}
-        emp_ids_seen: set[str] = set()
-
-        for pid in program_ids:
-            program = self.get_program(pid)
-            std_auto = resolve_standard_auto(program, store)
-            std_cost = q_cent(std_auto.msrp)
-            min_emp_cost = q_cent(std_cost * Decimal(str(rules["min_employee_vehicle_cost_pct"])))
-            employees = [e for e in all_employees if e.program_id == pid] if use_profile_filter else list(all_employees)
-
-            active_employees: list[tuple[Employee, int, list[dict[str, Any]]]] = []
-            for emp in employees:
-                eff_emp = emp.model_copy(deep=True)
-                emp_events = events_by_emp.get(emp.employee_id, [])
-                for ev in emp_events:
-                    if ev["event_type"] == "locality_move":
-                        res_loc = ev["payload"].get("residence")
-                        terr_loc = ev["payload"].get("driving_territory")
-                        if res_loc:
-                            eff_emp.residence = Locality(**res_loc)
-                        if terr_loc:
-                            eff_emp.driving_territory = Locality(**terr_loc)
-                    elif ev["event_type"] == "termination":
-                        eff_emp.termination_date = date.fromisoformat(ev["payload"]["termination_date"])
-
-                if eff_emp.hire_date > month_end:
-                    continue
-                if eff_emp.termination_date is not None and eff_emp.termination_date < month_start:
-                    continue
-
-                act_start = max(month_start, eff_emp.hire_date)
-                act_end = min(month_end, eff_emp.termination_date) if eff_emp.termination_date else month_end
-                active_days = (act_end - act_start).days + 1
-                active_employees.append((eff_emp, active_days, emp_events))
-
-            m_audit = audit_mileage_logs(
-                month_trips,
-                [e for e, _, _ in active_employees],
-                all_decls,
-                program,
-                as_of_date=month_end,
-            )
-            valid_by_emp: dict[str, list[MileageTrip]] = {}
-            for t in m_audit.valid_trips:
-                valid_by_emp.setdefault(t.employee_id, []).append(t)
-
-            candidate_rows: list[dict[str, Any]] = []
-            for eff_emp, active_days, emp_events in active_employees:
-                eid = eff_emp.employee_id
-                emp_ids_seen.add(eid)
-                reasons: list[str] = []
-                emp_decls = decls_by_emp.get(eid, [])
-
-                if eff_emp.is_control_employee:
-                    reasons.append("IRS-6.05-CONTROL-EMPLOYEE")
-
-                swap_dates = [ev["effective_date"] for ev in emp_events if ev["event_type"] == "vehicle_swap"]
-                latest_swap = max(swap_dates) if swap_dates else None
-
-                if not emp_decls:
-                    reasons.append("IRS-6.06-MISSING-DECLARATION")
-                    latest_decl = None
-                else:
-                    latest_decl = emp_decls[-1]
-                    jan1 = date(year, 1, 1)
-                    if eff_emp.hire_date < jan1:
-                        yr_decls = [d for d in emp_decls if d.coverage_start_date.year == year]
-                        if yr_decls:
-                            first_d = yr_decls[0]
-                            anchor = jan1 if first_d.declaration_type == "annual" else first_d.coverage_start_date
-                            if (first_d.submitted_date - anchor).days > deadline_days:
-                                reasons.append("IRS-6.06-DECLARATION-30D")
-                        elif (month_end - jan1).days >= deadline_days:
-                            reasons.append("IRS-6.06-ANNUAL-RENEWAL-MISSING")
-                    else:
-                        init_decls = [d for d in emp_decls if d.declaration_type == "initial"]
-                        if not init_decls:
-                            if (month_end - eff_emp.hire_date).days >= deadline_days:
-                                reasons.append("IRS-6.06-INITIAL-DECLARATION-MISSING")
-                        else:
-                            if (init_decls[0].submitted_date - init_decls[0].coverage_start_date).days > deadline_days:
-                                reasons.append("IRS-6.06-DECLARATION-30D")
-
-                    if latest_swap is not None:
-                        post_swap = [
-                            d for d in emp_decls
-                            if d.coverage_start_date >= latest_swap or d.submitted_date >= latest_swap
-                        ]
-                        if not post_swap:
-                            if (month_end - latest_swap).days >= deadline_days:
-                                reasons.append("IRS-6.06-SWAP-DECLARATION-30D")
-                        else:
-                            sd = post_swap[0]
-                            if (sd.submitted_date - latest_swap).days > deadline_days:
-                                reasons.append("IRS-6.06-SWAP-DECLARATION-30D")
-
-                    if latest_decl.purchase_or_cap_cost < min_emp_cost:
-                        reasons.append("IRS-6.05-MIN-EMP-COST")
-                    if (year - latest_decl.model_year) > program.retention_years:
-                        reasons.append("IRS-6.05-RETENTION-PERIOD")
-                    if not latest_decl.insurance_limits_verified:
-                        reasons.append("IRS-6.05-INSURANCE-LIMITS")
-                    if not latest_decl.no_prohibited_depreciation_attested:
-                        reasons.append("IRS-6.06-ATTESTATION-MISSING")
-                    if latest_decl.policy_expiration_date is not None and latest_decl.policy_expiration_date < month_end:
-                        reasons.append("IRS-6.05-INSURANCE-LAPSE")
-
-                rate = calculate_driver_rate(program, eff_emp, store)
-                day_frac = Decimal(active_days) / Decimal(days_in_month)
-                fixed_paid = q_cent(rate.breakdown.monthly_fixed_payment * day_frac)
-                dep_in_fixed = q_cent(
-                    (rate.breakdown.annual_depreciation / Decimal("12"))
-                    * rate.breakdown.effective_business_use_pct
-                    * day_frac
+            events_by_emp: dict[str, list[dict[str, Any]]] = {}
+            for er in ev_rows:
+                events_by_emp.setdefault(er["employee_id"], []).append(
+                    {
+                        "effective_date": date.fromisoformat(er["effective_date"]),
+                        "event_type": er["event_type"],
+                        "payload": json.loads(er["payload_json"]),
+                    }
                 )
 
-                emp_valid_trips = valid_by_emp.get(eid, [])
-                sub_miles = q_cent(sum((t.miles for t in emp_valid_trips), Decimal("0.00")))
-                variable_paid = q_cent(sub_miles * rate.breakdown.variable_rate_per_mile)
+            use_profile_filter = len(program_ids) > 1 or any(e.program_id != "MAIN" for e in all_employees)
+            scoped_emps = (
+                [e for e in all_employees if e.program_id in set(program_ids)]
+                if use_profile_filter
+                else list(all_employees)
+            )
+            if enforce_sequential:
+                later_closed = [ym for ym in sorted(closed_year_set) if ym > period_ym]
+                if later_closed:
+                    raise ValueError(
+                        f"Cannot close {period_ym} out of chronological order; {later_closed[0]} is already closed."
+                    )
+                for prev_m in range(1, month):
+                    prev_ym = f"{year:04d}-{prev_m:02d}"
+                    if prev_ym in closed_year_set:
+                        continue
+                    prev_start = date(year, prev_m, 1)
+                    prev_end = date(year, prev_m, calendar.monthrange(year, prev_m)[1])
+                    any_prev_active = any(
+                        e.hire_date <= prev_end and (e.termination_date is None or e.termination_date >= prev_start)
+                        for e in scoped_emps
+                    )
+                    if any_prev_active:
+                        raise ValueError(
+                            f"Prior active period {prev_ym} must be closed before closing {period_ym}."
+                        )
 
-                prior_info = ytd_prior.get(
+            decls_by_emp: dict[str, list[VehicleDeclaration]] = {}
+            vin_first_std_cost: dict[str, Decimal] = {}
+            for d in all_decls:
+                decls_by_emp.setdefault(d.employee_id, []).append(d)
+                vnorm = (d.vin or "").strip().upper()
+                if vnorm and d.first_year_standard_auto_cost is not None and vnorm not in vin_first_std_cost:
+                    vin_first_std_cost[vnorm] = q_cent(d.first_year_standard_auto_cost)
+
+            ytd_prior: dict[str, dict[str, Decimal]] = {}
+            for pr in prior_rows:
+                eid = pr["employee_id"]
+                bucket = ytd_prior.setdefault(
                     eid,
                     {
                         "miles": Decimal("0.00"),
@@ -590,228 +594,544 @@ class FavrLedger:
                         "taxable_excess": Decimal("0.00"),
                     },
                 )
-                high_mileage_paid = Decimal("0.00")
-                if program.optional_high_mileage_rate > Decimal("0") and program.high_mileage_threshold is not None:
-                    thresh = Decimal(program.high_mileage_threshold)
-                    prev_over = max(Decimal("0.00"), prior_info["miles"] - thresh)
-                    curr_over = max(Decimal("0.00"), (prior_info["miles"] + sub_miles) - thresh)
-                    high_mileage_paid = q_cent((curr_over - prev_over) * program.optional_high_mileage_rate)
+                bucket["miles"] += Decimal(pr["substantiated_miles"])
+                bucket["base_favr"] += Decimal(pr["fixed_paid"]) + Decimal(pr["variable_paid"])
+                bucket["irs_cap"] += Decimal(pr["irs_standard_cap"])
+                bucket["tax_free"] += Decimal(pr["tax_free_reimbursement"])
+                bucket["taxable_excess"] += Decimal(pr["taxable_noncompliant_excess"])
 
-                irs_cap = Decimal("0.00")
-                for t in emp_valid_trips:
-                    irs_cap += t.miles * store.get_irs_standard_mileage_rate(year, t.trip_date)
-                irs_cap = q_cent(irs_cap)
+            programs_by_pid = {
+                pid: FavrProgramConfig.model_validate_json(
+                    conn.execute("SELECT config_json FROM programs WHERE program_id = ?", (pid,)).fetchone()["config_json"]
+                )
+                if conn.execute("SELECT config_json FROM programs WHERE program_id = ?", (pid,)).fetchone() is not None
+                else None
+                for pid in program_ids
+            }
+            for pid, pcfg in programs_by_pid.items():
+                if pcfg is None:
+                    raise KeyError(f"Unknown program_id: {pid}")
 
-                true_up = claims_by_emp.get(eid, Decimal("0.00"))
-                auto_healed_amt = Decimal("0.00")
-                if auto_heal_strict_state_floor:
-                    strict_info = (
-                        store.get_strict_indemnification_info(eff_emp.residence.state)
-                        or store.get_strict_indemnification_info(eff_emp.driving_territory.state)
-                    )
-                    if strict_info is not None:
-                        month_fixed_floor = q_cent(
-                            (rate.breakdown.total_annual_fixed_cost / Decimal("12"))
-                            * rate.breakdown.raw_business_use_pct
-                            * day_frac
+            line_items: list[dict[str, Any]] = []
+            tot_tax_free = Decimal("0.00")
+            tot_taxable = Decimal("0.00")
+            tot_true_up = Decimal("0.00")
+            tot_auto_healed = Decimal("0.00")
+            auto_healed_count = 0
+            tot_fica = Decimal("0.00")
+            total_qualifying = 0
+            all_profiles_compliant = True
+            profile_verdicts: dict[str, bool] = {}
+            emp_ids_seen: set[str] = set()
+            emp_program_map: dict[str, str] = {}
+
+            per_profile_batches: list[dict[str, Any]] = []
+            for pid in program_ids:
+                program = programs_by_pid[pid]
+                assert program is not None
+                std_auto = resolve_standard_auto(program, store)
+                std_cost = q_cent(std_auto.invoice_price if std_auto.invoice_price is not None else std_auto.msrp)
+                employees = [e for e in all_employees if e.program_id == pid] if use_profile_filter else list(all_employees)
+
+                max_local_std = std_cost
+                ret_yrs = max(1, program.retention_years)
+                if std_auto.invoice_price is not None:
+                    for e_chk in employees:
+                        ann_tax, _, _ = store.get_dmv_and_tax(
+                            e_chk.residence.state, std_cost, ret_yrs, zip_code=e_chk.residence.zip_code
                         )
-                        month_var_floor = q_cent(sub_miles * rate.breakdown.variable_rate_per_mile)
-                        floor_total = q_cent(month_fixed_floor + month_var_floor)
-                        current_payout = q_cent(fixed_paid + variable_paid + true_up)
-                        if floor_total > current_payout:
-                            auto_healed_amt = q_cent(floor_total - current_payout)
-                            true_up = q_cent(true_up + auto_healed_amt)
+                        loc_tot = q_cent(std_cost + (q_cent(ann_tax) * Decimal(ret_yrs)))
+                        if loc_tot > max_local_std:
+                            max_local_std = loc_tot
 
-                annual_cliff_failed = False
-                if month == 12:
-                    _, _, yr_proration = compute_coverage_proration(eff_emp, year)
-                    req_yr_miles = q_cent(
-                        max(
-                            Decimal(str(rules["min_annual_business_miles"])),
-                            Decimal(str(rules["min_program_mileage_pct"])) * Decimal(program.projected_annual_business_miles),
+                active_employees: list[tuple[Employee, int, list[dict[str, Any]]]] = []
+                for emp in employees:
+                    eff_emp = emp.model_copy(deep=True)
+                    emp_events = events_by_emp.get(emp.employee_id, [])
+                    for ev in emp_events:
+                        if ev["event_type"] == "locality_move":
+                            res_loc = ev["payload"].get("residence")
+                            terr_loc = ev["payload"].get("driving_territory")
+                            if res_loc:
+                                eff_emp.residence = Locality(**res_loc)
+                            if terr_loc:
+                                eff_emp.driving_territory = Locality(**terr_loc)
+                        elif ev["event_type"] == "termination":
+                            eff_emp.termination_date = date.fromisoformat(ev["payload"]["termination_date"])
+
+                    if eff_emp.hire_date > month_end:
+                        continue
+                    if eff_emp.termination_date is not None and eff_emp.termination_date < month_start:
+                        continue
+
+                    act_start = max(month_start, eff_emp.hire_date)
+                    act_end = min(month_end, eff_emp.termination_date) if eff_emp.termination_date else month_end
+                    active_days = (act_end - act_start).days + 1
+                    active_employees.append((eff_emp, active_days, emp_events))
+
+                m_audit = audit_mileage_logs(
+                    month_trips,
+                    [e for e, _, _ in active_employees],
+                    all_decls,
+                    program,
+                    as_of_date=month_end,
+                )
+                valid_by_emp: dict[str, list[MileageTrip]] = {}
+                for t in m_audit.valid_trips:
+                    valid_by_emp.setdefault(t.employee_id, []).append(t)
+
+                candidate_rows: list[dict[str, Any]] = []
+                for eff_emp, active_days, emp_events in active_employees:
+                    eid = eff_emp.employee_id
+                    emp_ids_seen.add(eid)
+                    emp_program_map[eid] = pid
+                    reasons: list[str] = []
+                    emp_decls = decls_by_emp.get(eid, [])
+
+                    if eff_emp.is_control_employee:
+                        reasons.append("IRS-6.05-CONTROL-EMPLOYEE")
+
+                    swap_dates = [ev["effective_date"] for ev in emp_events if ev["event_type"] == "vehicle_swap"]
+                    latest_swap = max(swap_dates) if swap_dates else None
+
+                    if not emp_decls:
+                        reasons.append("IRS-6.06-MISSING-DECLARATION")
+                        latest_decl = None
+                    else:
+                        latest_decl = emp_decls[-1]
+                        jan1 = date(year, 1, 1)
+                        if eff_emp.hire_date < jan1:
+                            yr_decls = [d for d in emp_decls if d.coverage_start_date.year == year]
+                            if yr_decls:
+                                first_d = yr_decls[0]
+                                anchor = jan1 if first_d.declaration_type == "annual" else first_d.coverage_start_date
+                                if (first_d.submitted_date - anchor).days > deadline_days:
+                                    reasons.append("IRS-6.06-DECLARATION-30D")
+                            elif (month_end - jan1).days >= deadline_days:
+                                reasons.append("IRS-6.06-ANNUAL-RENEWAL-MISSING")
+                        else:
+                            init_decls = [d for d in emp_decls if d.declaration_type == "initial"]
+                            if not init_decls:
+                                if (month_end - eff_emp.hire_date).days >= deadline_days:
+                                    reasons.append("IRS-6.06-INITIAL-DECLARATION-MISSING")
+                            else:
+                                if (init_decls[0].submitted_date - init_decls[0].coverage_start_date).days > deadline_days:
+                                    reasons.append("IRS-6.06-DECLARATION-30D")
+
+                        if latest_swap is not None:
+                            post_swap = [
+                                d for d in emp_decls
+                                if d.coverage_start_date >= latest_swap or d.submitted_date >= latest_swap
+                            ]
+                            if not post_swap:
+                                if (month_end - latest_swap).days >= deadline_days:
+                                    reasons.append("IRS-6.06-SWAP-DECLARATION-30D")
+                            else:
+                                sd = post_swap[0]
+                                if (sd.submitted_date - latest_swap).days > deadline_days:
+                                    reasons.append("IRS-6.06-SWAP-DECLARATION-30D")
+
+                        vnorm = (latest_decl.vin or "").strip().upper()
+                        std_basis = (
+                            q_cent(latest_decl.first_year_standard_auto_cost)
+                            if latest_decl.first_year_standard_auto_cost is not None
+                            else vin_first_std_cost.get(vnorm, std_cost)
                         )
-                        * yr_proration
-                    )
-                    ytd_miles_total = prior_info["miles"] + sub_miles
-                    if ytd_miles_total < req_yr_miles:
-                        reasons.append("IRS-6.05-MIN-MILEAGE-ANNUAL")
-                        annual_cliff_failed = True
+                        min_emp_cost = q_cent(std_basis * Decimal(str(rules["min_employee_vehicle_cost_pct"])))
+                        emp_cost_basis = q_cent(
+                            latest_decl.cost_as_new
+                            if latest_decl.cost_as_new is not None
+                            else latest_decl.purchase_or_cap_cost
+                        )
+                        if emp_cost_basis < min_emp_cost:
+                            reasons.append("IRS-6.05-MIN-EMP-COST")
+                        if (year - latest_decl.model_year) > program.retention_years:
+                            reasons.append("IRS-6.05-RETENTION-PERIOD")
+                        if not latest_decl.insurance_limits_verified:
+                            reasons.append("IRS-6.05-INSURANCE-LIMITS")
+                        if not latest_decl.no_prohibited_depreciation_attested:
+                            reasons.append("IRS-6.06-ATTESTATION-MISSING")
+                        if latest_decl.policy_expiration_date is not None and latest_decl.policy_expiration_date < month_end:
+                            reasons.append("IRS-6.05-INSURANCE-LAPSE")
 
-                candidate_rows.append(
+                    rate = calculate_driver_rate(program, eff_emp, store)
+                    day_frac = Decimal(active_days) / Decimal(days_in_month)
+                    fixed_paid = q_cent(rate.breakdown.monthly_fixed_payment * day_frac)
+                    dep_in_fixed = q_cent(
+                        (rate.breakdown.annual_depreciation / Decimal("12"))
+                        * rate.breakdown.effective_business_use_pct
+                        * day_frac
+                    )
+
+                    emp_valid_trips = valid_by_emp.get(eid, [])
+                    sub_miles = q_cent(sum((t.miles for t in emp_valid_trips), Decimal("0.00")))
+                    variable_paid = q_cent(sub_miles * rate.breakdown.variable_rate_per_mile)
+
+                    prior_info = ytd_prior.get(
+                        eid,
+                        {
+                            "miles": Decimal("0.00"),
+                            "base_favr": Decimal("0.00"),
+                            "irs_cap": Decimal("0.00"),
+                            "tax_free": Decimal("0.00"),
+                            "taxable_excess": Decimal("0.00"),
+                        },
+                    )
+                    high_mileage_paid = Decimal("0.00")
+                    if program.optional_high_mileage_rate > Decimal("0") and program.high_mileage_threshold is not None:
+                        thresh = Decimal(program.high_mileage_threshold)
+                        prev_over = max(Decimal("0.00"), prior_info["miles"] - thresh)
+                        curr_over = max(Decimal("0.00"), (prior_info["miles"] + sub_miles) - thresh)
+                        high_mileage_paid = q_cent((curr_over - prev_over) * program.optional_high_mileage_rate)
+
+                    irs_cap = Decimal("0.00")
+                    for t in emp_valid_trips:
+                        irs_cap += t.miles * store.get_irs_standard_mileage_rate(year, t.trip_date)
+                    irs_cap = q_cent(irs_cap)
+
+                    true_up = claims_by_emp.get(eid, Decimal("0.00"))
+                    auto_healed_amt = Decimal("0.00")
+                    if auto_heal_strict_state_floor:
+                        strict_info = (
+                            store.get_strict_indemnification_info(eff_emp.residence.state)
+                            or store.get_strict_indemnification_info(eff_emp.driving_territory.state)
+                        )
+                        if strict_info is not None:
+                            month_fixed_floor = q_cent(
+                                (rate.breakdown.total_annual_fixed_cost / Decimal("12"))
+                                * rate.breakdown.raw_business_use_pct
+                                * day_frac
+                            )
+                            month_var_floor = q_cent(sub_miles * rate.breakdown.variable_rate_per_mile)
+                            floor_total = q_cent(month_fixed_floor + month_var_floor)
+                            current_payout = q_cent(fixed_paid + variable_paid + true_up)
+                            if floor_total > current_payout:
+                                auto_healed_amt = q_cent(floor_total - current_payout)
+                                true_up = q_cent(true_up + auto_healed_amt)
+
+                    annual_cliff_failed = False
+                    if month == 12:
+                        _, _, yr_proration = compute_coverage_proration(eff_emp, year)
+                        req_yr_miles = q_cent(
+                            max(
+                                Decimal(str(rules["min_annual_business_miles"])),
+                                Decimal(str(rules["min_program_mileage_pct"])) * Decimal(program.projected_annual_business_miles),
+                            )
+                            * yr_proration
+                        )
+                        ytd_miles_total = prior_info["miles"] + sub_miles
+                        if ytd_miles_total < req_yr_miles:
+                            reasons.append("IRS-6.05-MIN-MILEAGE-ANNUAL")
+                            annual_cliff_failed = True
+
+                    candidate_rows.append(
+                        {
+                            "employee": eff_emp,
+                            "active_days": active_days,
+                            "sub_miles": sub_miles,
+                            "fixed_paid": fixed_paid,
+                            "variable_paid": variable_paid,
+                            "high_mileage_paid": high_mileage_paid,
+                            "true_up": true_up,
+                            "irs_cap": irs_cap,
+                            "dep_in_fixed": dep_in_fixed,
+                            "prior_info": prior_info,
+                            "reasons": reasons,
+                            "annual_cliff_failed": annual_cliff_failed,
+                            "auto_healed_amt": auto_healed_amt,
+                        }
+                    )
+
+                per_profile_batches.append(
                     {
-                        "employee": eff_emp,
-                        "active_days": active_days,
-                        "sub_miles": sub_miles,
-                        "fixed_paid": fixed_paid,
-                        "variable_paid": variable_paid,
-                        "high_mileage_paid": high_mileage_paid,
-                        "true_up": true_up,
-                        "irs_cap": irs_cap,
-                        "dep_in_fixed": dep_in_fixed,
-                        "prior_info": prior_info,
-                        "reasons": reasons,
-                        "annual_cliff_failed": annual_cliff_failed,
-                        "auto_healed_amt": auto_healed_amt,
+                        "pid": pid,
+                        "program": program,
+                        "std_cost": std_cost,
+                        "max_local_std": max_local_std,
+                        "candidate_rows": candidate_rows,
                     }
                 )
 
-            qualifying = [r for r in candidate_rows if not r["reasons"]]
-            mgmt_qual = sum(1 for r in qualifying if r["employee"].is_management)
-            prof_ok = (
-                len(qualifying) >= int(rules["min_employees"])
-                and (mgmt_qual * 2 <= len(qualifying))
-                and std_cost <= store.get_max_standard_auto_cost(year)
-                and program.retention_years >= int(rules["min_retention_years"])
+            # Separate §6.05(1) payor-wide simultaneous 5-employee floor from §6.05(2) per-profile management majority
+            all_qualifying_intervals: list[tuple[date, date]] = []
+            month_sample_dates: set[date] = {month_start, month_end}
+            for batch in per_profile_batches:
+                for r in batch["candidate_rows"]:
+                    if r["reasons"]:
+                        continue
+                    e = r["employee"]
+                    s = max(month_start, e.hire_date)
+                    en = min(month_end, e.termination_date) if e.termination_date else month_end
+                    if s <= en:
+                        all_qualifying_intervals.append((s, en))
+                        month_sample_dates.add(s)
+                        month_sample_dates.add(en)
+                        if s > month_start:
+                            month_sample_dates.add(s - timedelta(days=1))
+                        if en < month_end:
+                            month_sample_dates.add(en + timedelta(days=1))
+
+            sorted_month_dates = sorted(month_sample_dates)
+            min_sim_payor = (
+                min(
+                    sum(1 for s, en in all_qualifying_intervals if s <= d <= en)
+                    for d in sorted_month_dates
+                )
+                if all_qualifying_intervals
+                else 0
             )
-            profile_verdicts[pid] = prof_ok
-            all_profiles_compliant = all_profiles_compliant and prof_ok
-            total_qualifying += len(qualifying)
+            payor_floor_ok = min_sim_payor >= int(rules["min_employees"])
 
-            for row in candidate_rows:
-                emp = row["employee"]
-                if row["auto_healed_amt"] > Decimal("0.00"):
-                    tot_auto_healed = q_cent(tot_auto_healed + row["auto_healed_amt"])
-                    auto_healed_count += 1
-                reasons = list(row["reasons"])
-                if not prof_ok and not reasons:
-                    reasons.append("IRS-6.01-PLAN-DISQUALIFIED")
+            for batch in per_profile_batches:
+                pid = batch["pid"]
+                program = batch["program"]
+                std_cost = batch["std_cost"]
+                max_local_std = batch["max_local_std"]
+                candidate_rows = batch["candidate_rows"]
 
-                emp_ok = prof_ok and (len(reasons) == 0)
-                base_favr = q_cent(row["fixed_paid"] + row["variable_paid"])
-                true_up = row["true_up"]
-                high_pay = row["high_mileage_paid"]
-                irs_cap = row["irs_cap"]
-                prior_info = row["prior_info"]
+                qualifying = [r for r in candidate_rows if not r["reasons"]]
+                prof_intervals = [
+                    (
+                        r["employee"],
+                        max(month_start, r["employee"].hire_date),
+                        min(month_end, r["employee"].termination_date) if r["employee"].termination_date else month_end,
+                    )
+                    for r in qualifying
+                ]
+                mgmt_ok = True
+                for d in sorted_month_dates:
+                    act_prof = [emp for emp, s, en in prof_intervals if s <= d <= en]
+                    if act_prof and sum(1 for emp in act_prof if emp.is_management) * 2 > len(act_prof):
+                        mgmt_ok = False
+                        break
 
-                if emp_ok:
-                    tax_free = q_cent(base_favr + true_up)
-                    taxable_excess = Decimal("0.00")
-                elif month == 12 and row["annual_cliff_failed"]:
-                    ytd_base = q_cent(prior_info["base_favr"] + base_favr)
-                    ytd_cap = q_cent(prior_info["irs_cap"] + irs_cap)
-                    target_ytd_excess = q_cent(max(Decimal("0.00"), ytd_base - ytd_cap))
-                    taxable_excess = q_cent(target_ytd_excess - prior_info["taxable_excess"])
-                    tax_free = q_cent(base_favr + true_up - taxable_excess)
-                else:
-                    tax_free_base = min(base_favr, irs_cap)
-                    tax_free = q_cent(tax_free_base + true_up)
-                    taxable_excess = q_cent(max(Decimal("0.00"), base_favr - tax_free_base))
+                max_irs_cost = store.get_max_standard_auto_cost(year)
+                prof_ok = (
+                    payor_floor_ok
+                    and len(qualifying) > 0
+                    and mgmt_ok
+                    and std_cost <= max_irs_cost
+                    and max_local_std <= max_irs_cost
+                    and program.retention_years >= int(rules["min_retention_years"])
+                )
+                profile_verdicts[pid] = prof_ok
+                all_profiles_compliant = all_profiles_compliant and prof_ok
+                total_qualifying += len(qualifying)
 
-                emp_adj = adj_by_emp.get(emp.employee_id)
-                if emp_adj is not None:
-                    true_up = q_cent(true_up + emp_adj["true_up"])
-                    tax_free = q_cent(tax_free + emp_adj["tax_free"] + emp_adj["true_up"])
-                    taxable_excess = q_cent(taxable_excess + emp_adj["taxable"])
+                for row in candidate_rows:
+                    emp = row["employee"]
+                    if row["auto_healed_amt"] > Decimal("0.00"):
+                        tot_auto_healed = q_cent(tot_auto_healed + row["auto_healed_amt"])
+                        auto_healed_count += 1
+                    reasons = list(row["reasons"])
+                    if not prof_ok and not reasons:
+                        reasons.append("IRS-6.01-PLAN-DISQUALIFIED")
 
-                total_taxable_emp = q_cent(high_pay + taxable_excess)
-                fica = q_cent(max(Decimal("0.00"), total_taxable_emp) * EMPLOYER_FICA_RATE)
+                    emp_ok = prof_ok and (len(reasons) == 0)
+                    base_favr = q_cent(row["fixed_paid"] + row["variable_paid"])
+                    true_up = row["true_up"]
+                    high_pay = row["high_mileage_paid"]
+                    irs_cap = row["irs_cap"]
+                    prior_info = row["prior_info"]
 
+                    if emp_ok:
+                        tax_free = q_cent(base_favr + true_up)
+                        taxable_excess = Decimal("0.00")
+                    elif month == 12 and row["annual_cliff_failed"]:
+                        ytd_base = q_cent(prior_info["base_favr"] + base_favr)
+                        ytd_cap = q_cent(prior_info["irs_cap"] + irs_cap)
+                        target_ytd_excess = q_cent(max(Decimal("0.00"), ytd_base - ytd_cap))
+                        taxable_excess = q_cent(target_ytd_excess - prior_info["taxable_excess"])
+                        tax_free = q_cent(base_favr + true_up - taxable_excess)
+                    else:
+                        tax_free_base = min(base_favr, irs_cap)
+                        tax_free = q_cent(tax_free_base + true_up)
+                        taxable_excess = q_cent(max(Decimal("0.00"), base_favr - tax_free_base))
+
+                    emp_adj = adj_by_emp.get(emp.employee_id)
+                    if emp_adj is not None:
+                        true_up = q_cent(true_up + emp_adj["true_up"])
+                        tax_free = q_cent(tax_free + emp_adj["tax_free"] + emp_adj["true_up"])
+                        taxable_excess = q_cent(taxable_excess + emp_adj["taxable"])
+
+                    total_taxable_emp = q_cent(high_pay + taxable_excess)
+                    fica = q_cent(max(Decimal("0.00"), total_taxable_emp) * EMPLOYER_FICA_RATE)
+
+                    tot_tax_free = q_cent(tot_tax_free + tax_free)
+                    tot_taxable = q_cent(tot_taxable + total_taxable_emp)
+                    tot_true_up = q_cent(tot_true_up + true_up)
+                    tot_fica = q_cent(tot_fica + fica)
+
+                    stored_emp_name = f"[ENC:{emp.employee_id}]" if self.pii_vault is not None else emp.name
+                    line_items.append(
+                        {
+                            "period_ym": period_ym,
+                            "employee_id": emp.employee_id,
+                            "employee_name": stored_emp_name,
+                            "state": emp.residence.state,
+                            "active_days": row["active_days"],
+                            "days_in_month": days_in_month,
+                            "substantiated_miles": str(row["sub_miles"]),
+                            "fixed_paid": str(row["fixed_paid"]),
+                            "variable_paid": str(row["variable_paid"]),
+                            "high_mileage_paid": str(high_pay),
+                            "ca_2802_true_up": str(true_up),
+                            "irs_standard_cap": str(irs_cap),
+                            "tax_free_reimbursement": str(tax_free),
+                            "taxable_high_mileage_wages": str(high_pay),
+                            "taxable_noncompliant_excess": str(taxable_excess),
+                            "employer_fica_tax": str(fica),
+                            "depreciation_in_fixed": str(row["dep_in_fixed"]),
+                            "compliant": 1 if emp_ok else 0,
+                            "reasons_json": json.dumps(reasons),
+                        }
+                    )
+
+            # Year-end mileage reconciliation for separated employees who left before December (#6)
+            emp_lookup = {e.employee_id: e for e in all_employees}
+            sep_handled: set[str] = set()
+            if month == 12:
+                default_prog = programs_by_pid[program_ids[0]]
+                for eid, prior_info in sorted(ytd_prior.items()):
+                    if eid in emp_ids_seen or eid not in emp_lookup:
+                        continue
+                    raw_emp = emp_lookup[eid]
+                    if use_profile_filter and raw_emp.program_id not in programs_by_pid:
+                        continue
+                    prog_sep = programs_by_pid.get(raw_emp.program_id) or default_prog
+                    assert prog_sep is not None
+                    eff_sep = raw_emp.model_copy(deep=True)
+                    for ev in events_by_emp.get(eid, []):
+                        if ev["event_type"] == "termination":
+                            eff_sep.termination_date = date.fromisoformat(ev["payload"]["termination_date"])
+                    _, _, yr_proration = compute_coverage_proration(eff_sep, year)
+                    if yr_proration <= Decimal("0.0000"):
+                        continue
+                    req_yr_miles = q_cent(
+                        max(
+                            Decimal(str(rules["min_annual_business_miles"])),
+                            Decimal(str(rules["min_program_mileage_pct"])) * Decimal(prog_sep.projected_annual_business_miles),
+                        )
+                        * yr_proration
+                    )
+                    if prior_info["miles"] < req_yr_miles:
+                        ytd_base = prior_info["base_favr"]
+                        ytd_cap = prior_info["irs_cap"]
+                        target_ytd_excess = q_cent(max(Decimal("0.00"), ytd_base - ytd_cap))
+                        reclass_excess = q_cent(target_ytd_excess - prior_info["taxable_excess"])
+                        if reclass_excess != Decimal("0.00") or eid in adj_by_emp:
+                            sep_handled.add(eid)
+                            emp_adj = adj_by_emp.get(eid, {"tax_free": Decimal("0.00"), "taxable": Decimal("0.00"), "true_up": Decimal("0.00")})
+                            true_up = emp_adj["true_up"]
+                            taxable_excess = q_cent(reclass_excess + emp_adj["taxable"])
+                            tax_free = q_cent(-reclass_excess + emp_adj["tax_free"] + emp_adj["true_up"])
+                            fica = q_cent(max(Decimal("0.00"), taxable_excess) * EMPLOYER_FICA_RATE)
+                            tot_tax_free = q_cent(tot_tax_free + tax_free)
+                            tot_taxable = q_cent(tot_taxable + taxable_excess)
+                            tot_true_up = q_cent(tot_true_up + true_up)
+                            tot_fica = q_cent(tot_fica + fica)
+                            stored_emp_name = f"[ENC:{eff_sep.employee_id}]" if self.pii_vault is not None else eff_sep.name
+                            line_items.append(
+                                {
+                                    "period_ym": period_ym,
+                                    "employee_id": eid,
+                                    "employee_name": stored_emp_name,
+                                    "state": eff_sep.residence.state,
+                                    "active_days": 0,
+                                    "days_in_month": days_in_month,
+                                    "substantiated_miles": "0.00",
+                                    "fixed_paid": "0.00",
+                                    "variable_paid": "0.00",
+                                    "high_mileage_paid": "0.00",
+                                    "ca_2802_true_up": str(true_up),
+                                    "irs_standard_cap": "0.00",
+                                    "tax_free_reimbursement": str(tax_free),
+                                    "taxable_high_mileage_wages": "0.00",
+                                    "taxable_noncompliant_excess": str(taxable_excess),
+                                    "employer_fica_tax": str(fica),
+                                    "depreciation_in_fixed": "0.00",
+                                    "compliant": 0,
+                                    "reasons_json": json.dumps(["IRS-6.05-MIN-MILEAGE-ANNUAL-SEPARATED"]),
+                                }
+                            )
+
+            # Also apply any prior-period adjustments for terminated/inactive employees not active this month
+            for eid, emp_adj in sorted(adj_by_emp.items()):
+                if eid in emp_ids_seen or eid in sep_handled or eid not in emp_lookup:
+                    continue
+                emp = emp_lookup[eid]
+                true_up = emp_adj["true_up"]
+                tax_free = q_cent(emp_adj["tax_free"] + emp_adj["true_up"])
+                taxable_excess = emp_adj["taxable"]
+                fica = q_cent(max(Decimal("0.00"), taxable_excess) * EMPLOYER_FICA_RATE)
                 tot_tax_free = q_cent(tot_tax_free + tax_free)
-                tot_taxable = q_cent(tot_taxable + total_taxable_emp)
+                tot_taxable = q_cent(tot_taxable + taxable_excess)
                 tot_true_up = q_cent(tot_true_up + true_up)
                 tot_fica = q_cent(tot_fica + fica)
-
                 stored_emp_name = f"[ENC:{emp.employee_id}]" if self.pii_vault is not None else emp.name
                 line_items.append(
                     {
                         "period_ym": period_ym,
-                        "employee_id": emp.employee_id,
+                        "employee_id": eid,
                         "employee_name": stored_emp_name,
                         "state": emp.residence.state,
-                        "active_days": row["active_days"],
+                        "active_days": 0,
                         "days_in_month": days_in_month,
-                        "substantiated_miles": str(row["sub_miles"]),
-                        "fixed_paid": str(row["fixed_paid"]),
-                        "variable_paid": str(row["variable_paid"]),
-                        "high_mileage_paid": str(high_pay),
+                        "substantiated_miles": "0.00",
+                        "fixed_paid": "0.00",
+                        "variable_paid": "0.00",
+                        "high_mileage_paid": "0.00",
                         "ca_2802_true_up": str(true_up),
-                        "irs_standard_cap": str(irs_cap),
+                        "irs_standard_cap": "0.00",
                         "tax_free_reimbursement": str(tax_free),
-                        "taxable_high_mileage_wages": str(high_pay),
+                        "taxable_high_mileage_wages": "0.00",
                         "taxable_noncompliant_excess": str(taxable_excess),
                         "employer_fica_tax": str(fica),
-                        "depreciation_in_fixed": str(row["dep_in_fixed"]),
-                        "compliant": 1 if emp_ok else 0,
-                        "reasons_json": json.dumps(reasons),
+                        "depreciation_in_fixed": "0.00",
+                        "compliant": 1,
+                        "reasons_json": json.dumps(["PRIOR-PERIOD-ADJUSTMENT"]),
                     }
                 )
 
-        # Also apply any prior-period adjustments for terminated/inactive employees not active this month
-        emp_lookup = {e.employee_id: e for e in all_employees}
-        for eid, emp_adj in sorted(adj_by_emp.items()):
-            if eid in emp_ids_seen or eid not in emp_lookup:
-                continue
-            emp = emp_lookup[eid]
-            true_up = emp_adj["true_up"]
-            tax_free = q_cent(emp_adj["tax_free"] + emp_adj["true_up"])
-            taxable_excess = emp_adj["taxable"]
-            fica = q_cent(max(Decimal("0.00"), taxable_excess) * EMPLOYER_FICA_RATE)
-            tot_tax_free = q_cent(tot_tax_free + tax_free)
-            tot_taxable = q_cent(tot_taxable + taxable_excess)
-            tot_true_up = q_cent(tot_true_up + true_up)
-            tot_fica = q_cent(tot_fica + fica)
-            stored_emp_name = f"[ENC:{emp.employee_id}]" if self.pii_vault is not None else emp.name
-            line_items.append(
+            line_items.sort(key=lambda item: item["employee_id"])
+
+            seal_payload = json.dumps(
                 {
                     "period_ym": period_ym,
-                    "employee_id": eid,
-                    "employee_name": stored_emp_name,
-                    "state": emp.residence.state,
-                    "active_days": 0,
-                    "days_in_month": days_in_month,
-                    "substantiated_miles": "0.00",
-                    "fixed_paid": "0.00",
-                    "variable_paid": "0.00",
-                    "high_mileage_paid": "0.00",
-                    "ca_2802_true_up": str(true_up),
-                    "irs_standard_cap": "0.00",
-                    "tax_free_reimbursement": str(tax_free),
-                    "taxable_high_mileage_wages": "0.00",
-                    "taxable_noncompliant_excess": str(taxable_excess),
-                    "employer_fica_tax": str(fica),
-                    "depreciation_in_fixed": "0.00",
-                    "compliant": 1,
-                    "reasons_json": json.dumps(["PRIOR-PERIOD-ADJUSTMENT"]),
-                }
+                    "snapshot_sha256": store.manifest_sha256,
+                    "items": line_items,
+                },
+                sort_keys=True,
             )
+            seal_sha256 = hashlib.sha256(seal_payload.encode("utf-8")).hexdigest()
 
-        line_items.sort(key=lambda item: item["employee_id"])
-
-        seal_payload = json.dumps(
-            {
-                "period_ym": period_ym,
-                "snapshot_sha256": store.manifest_sha256,
-                "items": line_items,
-            },
-            sort_keys=True,
-        )
-        seal_sha256 = hashlib.sha256(seal_payload.encode("utf-8")).hexdigest()
-
-        if not dry_run:
-            with self._connect() as conn:
-                conn.execute(
-                    """
-                    INSERT INTO period_closes (
-                        period_ym, tax_year, quarter, snapshot_id, snapshot_sha256,
-                        plan_compliant, qualifying_count, total_tax_free, total_taxable_wages,
-                        total_true_up, total_employer_fica, seal_sha256
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        period_ym,
-                        year,
-                        quarter,
-                        store.snapshot_id,
-                        store.manifest_sha256,
-                        1 if all_profiles_compliant else 0,
-                        total_qualifying,
-                        str(tot_tax_free),
-                        str(tot_taxable),
-                        str(tot_true_up),
-                        str(tot_fica),
-                        seal_sha256,
-                    ),
-                )
+            if not dry_run:
+                try:
+                    conn.execute(
+                        """
+                        INSERT INTO period_closes (
+                            period_ym, tax_year, quarter, snapshot_id, snapshot_sha256,
+                            plan_compliant, qualifying_count, total_tax_free, total_taxable_wages,
+                            total_true_up, total_employer_fica, seal_sha256
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            period_ym,
+                            year,
+                            quarter,
+                            store.snapshot_id,
+                            store.manifest_sha256,
+                            1 if all_profiles_compliant else 0,
+                            total_qualifying,
+                            str(tot_tax_free),
+                            str(tot_taxable),
+                            str(tot_true_up),
+                            str(tot_fica),
+                            seal_sha256,
+                        ),
+                    )
+                except sqlite3.IntegrityError as exc:
+                    raise PeriodAlreadyClosedError(f"Period {period_ym} is already closed and sealed.") from exc
                 conn.executemany(
                     """
                     INSERT INTO period_line_items (
@@ -862,6 +1182,7 @@ class FavrLedger:
         return rows
 
     def get_period_line_items(self, period_ym: str) -> list[dict[str, Any]]:
+        period_ym = canonical_period_ym(period_ym)
         with self._connect() as conn:
             rows = conn.execute(
                 "SELECT * FROM period_line_items WHERE period_ym = ? ORDER BY employee_id",
@@ -920,6 +1241,19 @@ class FavrLedger:
             fica = q_cent(sum((Decimal(r["employer_fica_tax"]) for r in erows), Decimal("0.00")))
             dep = q_cent(sum((Decimal(r["depreciation_in_fixed"]) for r in erows), Decimal("0.00")))
             total_paid = q_cent(fixed + var + high + true_up)
+            # 2026 IRS Form W-2 / W-3 Code L instructions: report nontaxable portion in Box 12 Code L
+            # ONLY when reimbursement exceeded the substantiated / accountable-plan limit (taxable > 0).
+            box_12l_reportable = tax_free if taxable_total > Decimal("0.00") else Decimal("0.00")
+            dep_schedule = [
+                {
+                    "period_ym": r["period_ym"],
+                    "active_days": int(r["active_days"]),
+                    "days_in_month": int(r["days_in_month"]),
+                    "fixed_paid": str(r["fixed_paid"]),
+                    "depreciation_in_fixed": str(r["depreciation_in_fixed"]),
+                }
+                for r in erows
+            ]
 
             out.append(
                 {
@@ -933,12 +1267,14 @@ class FavrLedger:
                     "annual_high_mileage_paid": str(high),
                     "annual_ca_2802_true_up": str(true_up),
                     "annual_total_paid": str(total_paid),
-                    "w2_box_12_code_l_nontaxable": str(tax_free),
+                    "annual_nontaxable_reimbursement": str(tax_free),
+                    "w2_box_12_code_l_nontaxable": str(box_12l_reportable),
                     "w2_box_1_3_5_taxable": str(taxable_total),
                     "taxable_high_mileage_wages": str(taxable_high),
                     "taxable_noncompliant_excess": str(taxable_excess),
                     "employer_fica_tax": str(fica),
                     "annual_depreciation_in_fixed": str(dep),
+                    "period_depreciation_schedule": dep_schedule,
                 }
             )
         return self._hydrate_employee_names(out)
@@ -1245,6 +1581,7 @@ class FavrLedger:
         employee_id: str | None = None,
     ) -> dict[str, Any]:
         """Register a generated payroll CSV or PDF artifact with SHA-256 checksum."""
+        period_ym = canonical_period_ym(period_ym)
         p = Path(file_path).resolve()
         digest = hashlib.sha256(p.read_bytes()).hexdigest()
         now_iso = date.today().isoformat()
@@ -1304,6 +1641,8 @@ class FavrLedger:
         reason: str = "",
     ) -> dict[str, Any]:
         """Post an append-only prior-period delta into a future open period without mutating sealed history."""
+        target_open_period_ym = canonical_period_ym(target_open_period_ym)
+        original_closed_period_ym = canonical_period_ym(original_closed_period_ym)
         now_iso = date.today().isoformat()
         with self._connect() as conn:
             orig_row = conn.execute(

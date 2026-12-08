@@ -59,6 +59,9 @@ def render_section_607_pdf(
     output_pdf: Path | str,
 ) -> Path:
     """Render an employee's IRS Rev. Proc. 2019-46 §6.07 Annual Depreciation Statement PDF."""
+    nontaxable_total = w2_row.get(
+        "annual_nontaxable_reimbursement", w2_row["w2_box_12_code_l_nontaxable"]
+    )
     lines = [
         f"Employer Program: {program.program_name} (Tax Year {program.tax_year})",
         f"Employee: {w2_row['employee_name']} ({w2_row['employee_id']}) | State: {w2_row['state']}",
@@ -72,15 +75,32 @@ def render_section_607_pdf(
         f"Annual High-Mileage Payments (Taxable): ${w2_row['annual_high_mileage_paid']}",
         f"Strict-State True-Up Reimbursements: ${w2_row['annual_ca_2802_true_up']}",
         f"Total Paid: ${w2_row['annual_total_paid']}",
-        f"W-2 Box 12 Code L (Non-Taxable FAVR): ${w2_row['w2_box_12_code_l_nontaxable']}",
+        f"Total Non-Taxable Accountable Plan Reimbursements: ${nontaxable_total}",
+        f"W-2 Box 12 Code L (Reportable Only When Excess Paid): ${w2_row['w2_box_12_code_l_nontaxable']}",
         f"W-2 Box 1/3/5 Taxable Wages: ${w2_row['w2_box_1_3_5_taxable']}",
-        f"Depreciation Included in Fixed Payments: ${w2_row['annual_depreciation_in_fixed']}",
-        "",
-        "=== Required Tax Notice (Rev. Proc. 2019-46 Section 6.07(2)) ===",
-        "You may not claim MACRS accelerated depreciation, Section 179 expensing,",
-        "or actual-expense deductions on the business use of the covered automobile",
-        "in any manner inconsistent with Rev. Proc. 2019-46 Sections 6.05 and 6.07.",
+        f"Total Depreciation Included in Fixed Payments: ${w2_row['annual_depreciation_in_fixed']}",
     ]
+    schedule = w2_row.get("period_depreciation_schedule") or []
+    if schedule:
+        lines.append("")
+        lines.append("=== Periodic Fixed-Payment Depreciation Breakdown (§6.07(2)(b)) ===")
+        for item in schedule:
+            lines.append(
+                f"  {item['period_ym']}: active_days={item['active_days']}/{item['days_in_month']} | "
+                f"fixed_paid=${item['fixed_paid']} | depreciation_in_fixed=${item['depreciation_in_fixed']}"
+            )
+    lines.extend(
+        [
+            "",
+            "=== Required Tax Notice & MACRS Election Explanation (Rev. Proc. 2019-46 §6.07(2)) ===",
+            "You may not claim MACRS accelerated depreciation, Section 179 expensing,",
+            "or actual-expense deductions on the business use of the covered automobile",
+            "in any manner inconsistent with Rev. Proc. 2019-46 Sections 6.05 and 6.07.",
+            "Using the standard mileage rate or FAVR allowance constitutes an election to",
+            "exclude the automobile from MACRS under IRC §168(f)(1); if you switch to",
+            "actual expenses in a later year, straight-line depreciation is required.",
+        ]
+    )
     return _render_lines_to_pdf(
         title=f"IRS Rev. Proc. 2019-46 Section 6.07 Annual Depreciation Statement ({program.tax_year})",
         subtitle=f"Employee {w2_row['employee_id']} - {w2_row['employee_name']}",
@@ -98,6 +118,12 @@ def render_cpa_signoff_binder_pdf(
 ) -> Path:
     """Render an executive CPA & Counsel pre-close / year-end audit sign-off binder PDF."""
     tot_paid = q_cent(sum((Decimal(r["annual_total_paid"]) for r in w2_rows), Decimal("0.00")))
+    tot_nontax = q_cent(
+        sum(
+            (Decimal(r.get("annual_nontaxable_reimbursement", r["w2_box_12_code_l_nontaxable"])) for r in w2_rows),
+            Decimal("0.00"),
+        )
+    )
     tot_box12 = q_cent(sum((Decimal(r["w2_box_12_code_l_nontaxable"]) for r in w2_rows), Decimal("0.00")))
     tot_taxable = q_cent(sum((Decimal(r["w2_box_1_3_5_taxable"]) for r in w2_rows), Decimal("0.00")))
     tot_fica = q_cent(sum((Decimal(r["employer_fica_tax"]) for r in w2_rows), Decimal("0.00")))
@@ -111,7 +137,8 @@ def render_cpa_signoff_binder_pdf(
         "",
         "=== Annual Tie-Out Summary ===",
         f"Total Paid (Fixed + Variable + High-Mileage + True-Up): ${tot_paid:,.2f}",
-        f"Total Form W-2 Box 12 Code L (Non-Taxable): ${tot_box12:,.2f}",
+        f"Total Non-Taxable Accountable Plan Reimbursements: ${tot_nontax:,.2f}",
+        f"Total Form W-2 Box 12 Code L (Reportable Excess Cases): ${tot_box12:,.2f}",
         f"Total Form W-2 Box 1/3/5 (Taxable Wages): ${tot_taxable:,.2f}",
         f"Total Strict-State True-Up Reimbursements: ${tot_tu:,.2f}",
         f"Total Employer FICA on Taxable Wages: ${tot_fica:,.2f}",

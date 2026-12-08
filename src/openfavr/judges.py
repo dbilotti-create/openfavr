@@ -110,20 +110,28 @@ def oracle_plan_compliant(
     if len(qualifying) < 5:
         return False
 
-    # Check simultaneous coverage at every interval endpoint
+    # Check simultaneous coverage and management majority at every effective-dated boundary (incl. 1-day gaps)
     year_start = date(program.tax_year, 1, 1)
     year_end = date(program.tax_year, 12, 31)
     intervals = [
-        (max(year_start, e.hire_date), min(year_end, e.termination_date or year_end))
+        (e, max(year_start, e.hire_date), min(year_end, e.termination_date or year_end))
         for e in qualifying
     ]
-    dates_to_check = {year_start, year_end} | {s for s, _ in intervals} | {e for _, e in intervals}
-    if any(sum(1 for s, e in intervals if s <= d <= e) < 5 for d in dates_to_check):
+    dates_to_check: set[date] = {year_start, year_end}
+    for _, s, e in intervals:
+        dates_to_check.add(s)
+        dates_to_check.add(e)
+        if s > year_start:
+            dates_to_check.add(s - timedelta(days=1))
+        if e < year_end:
+            dates_to_check.add(e + timedelta(days=1))
+    if any(sum(1 for _, s, e in intervals if s <= d <= e) < 5 for d in dates_to_check):
         return False
 
-    mgmt = sum(1 for e in qualifying if e.is_management)
-    if mgmt * 2 > len(qualifying):
-        return False
+    for d in dates_to_check:
+        active = [emp for emp, s, e in intervals if s <= d <= e]
+        if active and sum(1 for emp in active if emp.is_management) * 2 > len(active):
+            return False
     return True
 
 

@@ -26,15 +26,24 @@
     <label for="vin">17-Char VIN (for Dec Page §6.06)</label>
     <input id="vin" placeholder="1FA6P8CF..." />
     <label for="make">Vehicle Make</label>
-    <input id="make" value="Toyota" />
+    <input id="make" placeholder="e.g. Honda" />
     <label for="model">Vehicle Model</label>
-    <input id="model" value="RAV4" />
+    <input id="model" placeholder="e.g. CR-V" />
     <label for="year">Model Year</label>
-    <input id="year" value="2026" />
-    <label for="cost">Purchase / Cap Cost ($)</label>
-    <input id="cost" value="31500.00" />
+    <input id="year" placeholder="2025" />
+    <label for="ownershipType">Vehicle Ownership</label>
+    <select id="ownershipType" style="width:100%;border-radius:8px;padding:9px;background:#0b101b;color:var(--text);border:1px solid var(--border);">
+      <option value="owned">Owned / Purchased</option>
+      <option value="leased">Leased</option>
+    </select>
+    <label for="cost">Purchase / Gross Cap Cost As New ($)</label>
+    <input id="cost" placeholder="32500.00" />
     <label for="odo">Odometer Reading</label>
-    <input id="odo" value="12000" />
+    <input id="odo" placeholder="12000" />
+    <label for="attestNoDep" style="display:flex;align-items:flex-start;gap:8px;margin-top:12px;color:var(--text);">
+      <input type="checkbox" id="attestNoDep" style="width:auto;margin-top:2px;" />
+      <span>I attest under Rev. Proc. 2019-46 §6.06(1)(e) that I have not claimed and will not claim prohibited MACRS depreciation, §179 expensing, or actual-expense/lease deductions while covered by this FAVR allowance.</span>
+    </label>
     <label for="signer">Electronic Signature (Full Legal Name)</label>
     <input id="signer" placeholder="Driver Full Name" />
     <button id="btnSubmitAction">Submit Securely</button>
@@ -53,9 +62,12 @@
       fd.append("vin", document.getElementById("vin").value.trim());
       fd.append("make", document.getElementById("make").value.trim());
       fd.append("model", document.getElementById("model").value.trim());
-      fd.append("model_year", document.getElementById("year").value.trim());
-      fd.append("purchase_or_cap_cost", document.getElementById("cost").value.trim());
-      fd.append("odometer_reading", document.getElementById("odo").value.trim());
+      fd.append("model_year", document.getElementById("year").value.trim() || "2026");
+      fd.append("ownership_type", document.getElementById("ownershipType").value);
+      fd.append("purchase_or_cap_cost", document.getElementById("cost").value.trim() || "0.00");
+      fd.append("cost_as_new", document.getElementById("cost").value.trim() || "");
+      fd.append("odometer_reading", document.getElementById("odo").value.trim() || "0");
+      fd.append("no_prohibited_depreciation_attested", document.getElementById("attestNoDep").checked ? "true" : "false");
       fd.append("signer_name", document.getElementById("signer").value.trim());
       const res = await fetch(`/api/action/${encodeURIComponent(token)}/upload`, {
         method: "POST",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -22,7 +23,7 @@ from .exporters import (
     export_gusto_csv,
     export_rippling_csv,
 )
-from .ledger import FavrLedger
+from .ledger import FavrLedger, PeriodAlreadyClosedError, canonical_period_ym
 from .io_helpers import load_roster_csv, load_roster_csv_text
 from .mileage_validator import audit_mileage_logs, parse_mileage_csv
 from .models import Employee, FavrProgramConfig, MileageTrip, VehicleDeclaration, q_cent
@@ -76,6 +77,21 @@ class FavrPortalService:
         )
         return {"program_id": program_id, "employee_count": len(employees)}
 
+    def _canonical_attestation_text(self, ownership_type: str, no_prohibited_attested: bool) -> str:
+        if ownership_type == "leased":
+            base = (
+                "Rev. Proc. 2019-46 §6.06(1)(e) Lessee Attestation: I have not claimed, and will not claim, "
+                "lease-payment or actual-expense deductions prohibited under Rev. Proc. 2019-46 §6.05-§6.06 "
+                "on the leased vehicle covered by this FAVR allowance."
+            )
+        else:
+            base = (
+                "Rev. Proc. 2019-46 §6.06(1)(e) Owner Attestation: I have not claimed, and will not claim, "
+                "MACRS accelerated depreciation, Section 179 expensing, or actual-expense deductions "
+                "prohibited under Rev. Proc. 2019-46 §6.05-§6.06 on the covered automobile."
+            )
+        return base if no_prohibited_attested else f"DECLINED: {base}"
+
     def _execute_section_606_onboarding(
         self,
         actor_user_id: str,
@@ -94,7 +110,21 @@ class FavrPortalService:
         submitted_date: date | None = None,
         coverage_start_date: date | None = None,
         declaration_type: str = "initial",
+        ownership_type: str = "owned",
+        no_prohibited_depreciation_attested: bool = True,
+        cost_as_new: Decimal | None = None,
+        first_allowance_year: int | None = None,
+        first_year_standard_auto_cost: Decimal | None = None,
     ) -> dict[str, Any]:
+        make_clean = make.strip()
+        model_clean = model.strip()
+        signer_clean = signer_name.strip()
+        if not make_clean or not model_clean or not signer_clean:
+            raise ValueError("Vehicle make, model, and legal signer_name are required for §6.06 onboarding")
+        own_clean = ownership_type.strip().lower()
+        if own_clean not in {"owned", "leased"}:
+            raise ValueError(f"Unsupported ownership_type {ownership_type!r}; expected 'owned' or 'leased'")
+
         program = self.ledger.get_program(program_id)
         store = self._store()
         std_auto = resolve_standard_auto(program, store)
@@ -109,24 +139,36 @@ class FavrPortalService:
             required_limits=program.required_insurance_limits,
             as_of_date=sub_date,
             ocr_callback=vision_ocr.extract_dec_page_text if vision_ocr is not None else None,
+            expected_vin=vin_clean,
         )
 
-        min_cost = q_cent(std_auto.msrp * Decimal("0.90"))
+        std_cost = q_cent(std_auto.invoice_price if std_auto.invoice_price is not None else std_auto.msrp)
+        first_yr_std = q_cent(first_year_standard_auto_cost) if first_year_standard_auto_cost is not None else std_cost
+        min_cost = q_cent(first_yr_std * Decimal("0.90"))
         cost_q = q_cent(purchase_or_cap_cost)
-        cost_ok = cost_q >= min_cost
+        cost_new_q = q_cent(cost_as_new) if cost_as_new is not None else None
+        effective_emp_cost = cost_new_q if cost_new_q is not None else cost_q
+        cost_ok = effective_emp_cost >= min_cost
         age_ok = (program.tax_year - model_year) <= program.retention_years
+        att_flag = bool(no_prohibited_depreciation_attested)
+        att_text = self._canonical_attestation_text(own_clean, att_flag)
+        limits_verified = bool(dec_ext.meets_program_limits and not dec_ext.needs_human_review)
 
         esign_payload = {
             "program_id": program_id,
             "employee_id": employee_id,
             "vin": vin_clean,
-            "make": make,
-            "model": model,
+            "make": make_clean,
+            "model": model_clean,
             "model_year": model_year,
+            "ownership_type": own_clean,
             "purchase_or_cap_cost": str(cost_q),
+            "cost_as_new": str(cost_new_q) if cost_new_q is not None else None,
             "odometer_reading": odometer_reading,
             "dec_page_sha256": dec_ext.document_sha256,
-            "signer_name": signer_name,
+            "no_prohibited_depreciation_attested": att_flag,
+            "attestation_text": att_text,
+            "signer_name": signer_clean,
             "signer_ip": signer_ip,
             "submitted_date": sub_date.isoformat(),
         }
@@ -137,20 +179,26 @@ class FavrPortalService:
             declaration_type="annual" if declaration_type == "annual" else "initial",
             submitted_date=sub_date,
             coverage_start_date=cov_start,
-            make=make,
-            model=model,
+            make=make_clean,
+            model=model_clean,
             model_year=model_year,
             vin=vin_clean,
             purchase_or_cap_cost=cost_q,
-            insurance_limits_verified=dec_ext.meets_program_limits,
+            ownership_type=own_clean,  # type: ignore[arg-type]
+            cost_as_new=cost_new_q,
+            first_allowance_year=first_allowance_year or program.tax_year,
+            first_year_standard_auto_cost=first_yr_std,
+            insurance_limits_verified=limits_verified,
             insurance_limits_str=dec_ext.limits_str or program.required_insurance_limits,
             policy_expiration_date=dec_ext.policy_expiration_date,
             odometer_reading=odometer_reading,
-            no_prohibited_depreciation_attested=True,
+            no_prohibited_depreciation_attested=att_flag,
+            attestation_text=att_text,
+            signer_name=signer_clean,
         )
         decl_id = f"DECL-{employee_id}-{sub_date.isoformat()}-{esign_sha256[:8]}"
         self.ledger.record_declaration(decl_id, decl)
-        if dec_ext.needs_human_review:
+        if dec_ext.needs_human_review or not limits_verified:
             self.ledger.record_declaration_review(
                 decl_id=decl_id,
                 employee_id=employee_id,
@@ -185,7 +233,16 @@ class FavrPortalService:
             actor_role,
             "section_606_esigned",
             decl_id,
-            {"esign_sha256": esign_sha256, "vin_valid": vin_ok, "cost_ok": cost_ok, "age_ok": age_ok},
+            {
+                "esign_sha256": esign_sha256,
+                "vin_valid": vin_ok,
+                "vin_matches": dec_ext.vin_matches,
+                "cost_ok": cost_ok,
+                "age_ok": age_ok,
+                "ownership_type": own_clean,
+                "no_prohibited_depreciation_attested": att_flag,
+                "limits_verified": limits_verified,
+            },
         )
 
         return {
@@ -195,12 +252,21 @@ class FavrPortalService:
             "employee_id": employee_id,
             "vin": vin_clean,
             "vin_valid": vin_ok,
+            "vin_matches_dec_page": dec_ext.vin_matches,
+            "make": make_clean,
+            "model": model_clean,
+            "model_year": model_year,
+            "ownership_type": own_clean,
+            "no_prohibited_depreciation_attested": att_flag,
+            "attestation_text": att_text,
+            "signer_name": signer_clean,
             "cost_meets_90pct": cost_ok,
             "vehicle_age_compliant": age_ok,
+            "limits_verified": limits_verified,
             "dec_page": dec_ext.model_dump(mode="json"),
             "esign_sha256": esign_sha256,
             "compliant_on_submission": (
-                vin_ok and cost_ok and age_ok and dec_ext.meets_program_limits
+                vin_ok and cost_ok and age_ok and limits_verified and att_flag
             ),
         }
 
@@ -221,6 +287,11 @@ class FavrPortalService:
         submitted_date: date | None = None,
         coverage_start_date: date | None = None,
         declaration_type: str = "initial",
+        ownership_type: str = "owned",
+        no_prohibited_depreciation_attested: bool = True,
+        cost_as_new: Decimal | None = None,
+        first_allowance_year: int | None = None,
+        first_year_standard_auto_cost: Decimal | None = None,
     ) -> dict[str, Any]:
         principal = self.auth.require_role(token, {"driver", "admin"}, target_employee_id=employee_id)
         return self._execute_section_606_onboarding(
@@ -240,6 +311,11 @@ class FavrPortalService:
             submitted_date=submitted_date,
             coverage_start_date=coverage_start_date,
             declaration_type=declaration_type,
+            ownership_type=ownership_type,
+            no_prohibited_depreciation_attested=no_prohibited_depreciation_attested,
+            cost_as_new=cost_as_new,
+            first_allowance_year=first_allowance_year,
+            first_year_standard_auto_cost=first_year_standard_auto_cost,
         )
 
     def _execute_mileage_upload(
@@ -359,42 +435,100 @@ class FavrPortalService:
         )
         return updated
 
-    def admin_close_month_and_export(
-        self,
-        token: str | None,
-        program_id: str,
-        period_ym: str,
-        export_dir: Path | str,
-        store_override: SnapshotStore | None = None,
-        auto_heal_strict_state_floor: bool = False,
-    ) -> dict[str, Any]:
-        principal = self.auth.require_role(token, {"admin", "payroll"})
-        store = store_override or self._store()
-        close_res = self.ledger.close_month(
-            program_id,
-            period_ym,
-            store,
-            auto_heal_strict_state_floor=auto_heal_strict_state_floor,
-        )
-        items = self.ledger.get_period_line_items(period_ym)
-        out = Path(export_dir)
-        gusto_p = export_gusto_csv(items, out / f"gusto_{period_ym}.csv")
-        adp_p = export_adp_csv(items, out / f"adp_{period_ym}.csv")
-        rip_p = export_rippling_csv(items, out / f"rippling_{period_ym}.csv")
-        gl_res = export_gl_journal_csv(items, period_ym, out / f"gl_{period_ym}.csv")
+    def _resolve_export_dir(self, export_dir: Path | str | None) -> Path:
+        if export_dir is not None and str(export_dir).strip():
+            return Path(export_dir)
+        env_dir = os.environ.get("OPENFAVR_EXPORT_DIR", "").strip()
+        if env_dir:
+            return Path(env_dir)
+        return self.db_path.parent / "exports"
 
-        prog = self.ledger.get_program(program_id)
-        plan_pdf = render_plan_document_pdf(
-            prog,
-            f"# {prog.program_name}\nIRS Rev. Proc. 2019-46 Section 6 Accountable Plan\nPeriod {period_ym}\n",
-            out / "plan_document.pdf",
+    def _resolve_close_programs_and_policy(
+        self,
+        program_id: str,
+        program_ids: list[str] | None,
+        auto_heal_override: bool | None,
+    ) -> tuple[list[str], str, bool]:
+        all_pids = self.ledger.list_program_ids()
+        if program_ids:
+            pids = [p.strip() for p in program_ids if p.strip()]
+            if not pids:
+                raise ValueError("program_ids must contain at least one program_id")
+        elif program_id.strip().upper() == "ALL":
+            if not all_pids:
+                raise KeyError("No programs configured in ledger")
+            pids = all_pids
+        else:
+            active_emp_pids = sorted({e.program_id for e in self.ledger.list_employees() if e.program_id in set(all_pids)})
+            if len(active_emp_pids) > 1 and set(active_emp_pids) != {program_id}:
+                raise ValueError(
+                    f"Employer has multiple active profiles ({active_emp_pids}); close all profiles together "
+                    f"using program_id='ALL' or program_ids={active_emp_pids} so no drivers are omitted."
+                )
+            pids = [program_id]
+
+        policy_key = "ALL" if len(pids) > 1 else pids[0]
+        if auto_heal_override is not None:
+            self.ledger.set_close_policy(policy_key, bool(auto_heal_override))
+            auto_heal = bool(auto_heal_override)
+        else:
+            auto_heal = self.ledger.get_close_policy(policy_key, default=True)
+        return pids, policy_key, auto_heal
+
+    def _generate_and_register_period_exports(
+        self,
+        program_id_for_doc: str,
+        period_ym: str,
+        out: Path,
+    ) -> tuple[list[str], dict[str, Any]]:
+        out.mkdir(parents=True, exist_ok=True)
+        items = self.ledger.get_period_line_items(period_ym)
+        prog = self.ledger.get_program(program_id_for_doc)
+
+        def _atomic_write(target: Path, builder: Any) -> Path:
+            tmp_p = target.parent / f".tmp.{os.getpid()}.{target.name}"
+            try:
+                builder(tmp_p)
+                os.replace(tmp_p, target)
+                return target
+            finally:
+                if tmp_p.exists():
+                    tmp_p.unlink(missing_ok=True)
+
+        gusto_target = out / f"gusto_{period_ym}.csv"
+        adp_target = out / f"adp_{period_ym}.csv"
+        rip_target = out / f"rippling_{period_ym}.csv"
+        gl_target = out / f"gl_{period_ym}.csv"
+        plan_target = out / f"plan_document_{period_ym}.pdf"
+
+        gusto_p = _atomic_write(gusto_target, lambda p: export_gusto_csv(items, p))
+        adp_p = _atomic_write(adp_target, lambda p: export_adp_csv(items, p))
+        rip_p = _atomic_write(rip_target, lambda p: export_rippling_csv(items, p))
+
+        tmp_gl = gl_target.parent / f".tmp.{os.getpid()}.{gl_target.name}"
+        try:
+            gl_res = export_gl_journal_csv(items, period_ym, tmp_gl)
+            os.replace(tmp_gl, gl_target)
+            gl_res["path"] = str(gl_target)
+        finally:
+            if tmp_gl.exists():
+                tmp_gl.unlink(missing_ok=True)
+
+        plan_pdf = _atomic_write(
+            plan_target,
+            lambda p: render_plan_document_pdf(
+                prog,
+                f"# {prog.program_name}\nIRS Rev. Proc. 2019-46 Section 6 Accountable Plan\nPeriod {period_ym}\n",
+                p,
+            ),
         )
+
         artifact_ids: list[str] = []
         for aid, atype, apath, mtype in (
             (f"ART-{period_ym}-gusto", "gusto_csv", gusto_p, "text/csv"),
             (f"ART-{period_ym}-adp", "adp_csv", adp_p, "text/csv"),
             (f"ART-{period_ym}-rippling", "rippling_csv", rip_p, "text/csv"),
-            (f"ART-{period_ym}-gl", "gl_csv", out / f"gl_{period_ym}.csv", "text/csv"),
+            (f"ART-{period_ym}-gl", "gl_csv", gl_target, "text/csv"),
             (f"ART-{period_ym}-plan", "plan_pdf", plan_pdf, "application/pdf"),
         ):
             self.ledger.register_export_artifact(
@@ -408,23 +542,128 @@ class FavrPortalService:
             )
             artifact_ids.append(aid)
 
+        return artifact_ids, {
+            "gusto_csv": str(gusto_p),
+            "adp_csv": str(adp_p),
+            "rippling_csv": str(rip_p),
+            "gl_journal": gl_res,
+            "plan_pdf": str(plan_pdf),
+        }
+
+    def regenerate_period_exports(
+        self,
+        token: str | None,
+        program_id: str,
+        period_ym: str,
+        export_dir: Path | str | None = None,
+        program_ids: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Restartably rebuild payroll CSV and per-period Plan PDF exports from sealed ledger rows."""
+        principal = self.auth.require_role(token, {"admin", "payroll"})
+        period_ym = canonical_period_ym(period_ym)
+        closes = {c["period_ym"]: c for c in self.ledger.list_period_closes()}
+        if period_ym not in closes:
+            raise KeyError(f"Period {period_ym} is not closed yet")
+        pids, _, _ = self._resolve_close_programs_and_policy(program_id, program_ids, None)
+        out = self._resolve_export_dir(export_dir)
+        artifact_ids, exports = self._generate_and_register_period_exports(pids[0], period_ym, out)
+        self.auth.append_audit_event(
+            principal.user_id,
+            principal.role,
+            "period_exports_regenerated",
+            period_ym,
+            {"artifact_ids": artifact_ids},
+        )
+        return {"close": closes[period_ym], "artifact_ids": artifact_ids, "exports": exports, "resumed_exports": True}
+
+    def admin_close_month_and_export(
+        self,
+        token: str | None,
+        program_id: str,
+        period_ym: str,
+        export_dir: Path | str | None = None,
+        store_override: SnapshotStore | None = None,
+        auto_heal_strict_state_floor: bool | None = None,
+        program_ids: list[str] | None = None,
+        expected_seal_sha256: str | None = None,
+    ) -> dict[str, Any]:
+        principal = self.auth.require_role(token, {"admin", "payroll"})
+        period_ym = canonical_period_ym(period_ym)
+        store = store_override or self._store()
+        pids, _, auto_heal = self._resolve_close_programs_and_policy(
+            program_id, program_ids, auto_heal_strict_state_floor
+        )
+        out = self._resolve_export_dir(export_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        probe = out / f".openfavr_probe_{os.getpid()}"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+
+        existing_closes = {c["period_ym"]: c for c in self.ledger.list_period_closes()}
+        if period_ym in existing_closes:
+            expected_aids = [
+                f"ART-{period_ym}-gusto",
+                f"ART-{period_ym}-adp",
+                f"ART-{period_ym}-rippling",
+                f"ART-{period_ym}-gl",
+                f"ART-{period_ym}-plan",
+            ]
+            arts_by_id = {a["artifact_id"]: a for a in self.ledger.list_export_artifacts()}
+            all_present_on_disk = all(
+                aid in arts_by_id
+                and Path(arts_by_id[aid]["file_path"]).exists()
+                and hashlib.sha256(Path(arts_by_id[aid]["file_path"]).read_bytes()).hexdigest()
+                == arts_by_id[aid]["sha256"]
+                for aid in expected_aids
+            )
+            if all_present_on_disk:
+                raise PeriodAlreadyClosedError(f"Period {period_ym} is already closed and exported.")
+            artifact_ids, exports = self._generate_and_register_period_exports(pids[0], period_ym, out)
+            return {
+                "close": existing_closes[period_ym],
+                "artifact_ids": artifact_ids,
+                "exports": exports,
+                "resumed_exports": True,
+            }
+
+        if expected_seal_sha256:
+            preview = self.ledger.close_month_multi_profile(
+                pids,
+                period_ym=period_ym,
+                store=store,
+                auto_heal_strict_state_floor=auto_heal,
+                dry_run=True,
+            )
+            if preview["seal_sha256"] != expected_seal_sha256:
+                raise ValueError(
+                    f"Close seal mismatch: preview seal {expected_seal_sha256} != current seal {preview['seal_sha256']}. "
+                    "Re-run preview before sealing."
+                )
+
+        close_res = self.ledger.close_month_multi_profile(
+            pids,
+            period_ym=period_ym,
+            store=store,
+            auto_heal_strict_state_floor=auto_heal,
+        )
+        artifact_ids, exports = self._generate_and_register_period_exports(pids[0], period_ym, out)
+
         self.auth.append_audit_event(
             principal.user_id,
             principal.role,
             "month_closed_and_exported",
             period_ym,
-            {"seal_sha256": close_res["seal_sha256"], "gl_balanced": gl_res["balanced"]},
+            {
+                "program_ids": pids,
+                "auto_heal_strict_state_floor": auto_heal,
+                "seal_sha256": close_res["seal_sha256"],
+                "gl_balanced": exports["gl_journal"]["balanced"],
+            },
         )
         return {
             "close": close_res,
             "artifact_ids": artifact_ids,
-            "exports": {
-                "gusto_csv": str(gusto_p),
-                "adp_csv": str(adp_p),
-                "rippling_csv": str(rip_p),
-                "gl_journal": gl_res,
-                "plan_pdf": str(plan_pdf),
-            },
+            "exports": exports,
         }
 
     def run_clock_sweep(
@@ -540,6 +779,11 @@ class FavrPortalService:
         submitted_date: date | None = None,
         coverage_start_date: date | None = None,
         declaration_type: str = "initial",
+        ownership_type: str = "owned",
+        no_prohibited_depreciation_attested: bool = True,
+        cost_as_new: Decimal | None = None,
+        first_allowance_year: int | None = None,
+        first_year_standard_auto_cost: Decimal | None = None,
     ) -> dict[str, Any]:
         """Accept a driver §6.06 onboarding submission via a single-use action link."""
         ctx = self.auth.validate_action_token(
@@ -564,6 +808,11 @@ class FavrPortalService:
             submitted_date=submitted_date,
             coverage_start_date=coverage_start_date,
             declaration_type=declaration_type,
+            ownership_type=ownership_type,
+            no_prohibited_depreciation_attested=no_prohibited_depreciation_attested,
+            cost_as_new=cost_as_new,
+            first_allowance_year=first_allowance_year,
+            first_year_standard_auto_cost=first_year_standard_auto_cost,
         )
         self.auth.consume_action_token(action_token)
         return res
@@ -1031,28 +1280,35 @@ class FavrPortalService:
         token: str | None,
         program_id: str,
         period_ym: str,
-        auto_heal_strict_state_floor: bool = True,
+        auto_heal_strict_state_floor: bool | None = None,
+        program_ids: list[str] | None = None,
     ) -> dict[str, Any]:
         """Dry-run Steps 1-3 of the Guided Monthly Close Wizard without sealing the month."""
         self.auth.require_role(token, {"admin", "payroll"})
+        period_ym = canonical_period_ym(period_ym)
         store = self._store()
+        pids, _, auto_heal = self._resolve_close_programs_and_policy(
+            program_id, program_ids, auto_heal_strict_state_floor
+        )
         yr_s, mo_s = period_ym.split("-")
         import calendar
 
         yr, mo = int(yr_s), int(mo_s)
         as_of = date(yr, mo, calendar.monthrange(yr, mo)[1])
-        clocks = evaluate_compliance_clocks(self.ledger, program_id, as_of, store)
+        clocks = evaluate_compliance_clocks(self.ledger, pids[0], as_of, store)
         queue = self.admin_list_review_queue(token)
         dry = self.ledger.close_month_multi_profile(
-            [program_id],
+            pids,
             period_ym=period_ym,
             store=store,
-            auto_heal_strict_state_floor=auto_heal_strict_state_floor,
+            auto_heal_strict_state_floor=auto_heal,
             dry_run=True,
         )
         return {
             "period_ym": period_ym,
             "program_id": program_id,
+            "program_ids": pids,
+            "auto_heal_strict_state_floor": auto_heal,
             "step1_clocks": {
                 "critical_count": clocks.critical_count,
                 "warning_count": clocks.warning_count,

@@ -275,11 +275,14 @@ def _run_live_ops_in_dir(root: Path) -> dict[str, Any]:
     sum_m_tx = q_cent(sum((Decimal(i["taxable_high_mileage_wages"]) + Decimal(i["taxable_noncompliant_excess"]) for i in all_items), Decimal("0.00")))
     sum_q_tf = q_cent(sum((Decimal(q["total_tax_free_reimbursements"]) for q in q941s), Decimal("0.00")))
     sum_q_tx = q_cent(sum((Decimal(q["total_taxable_wages_941"]) for q in q941s), Decimal("0.00")))
+    sum_w2_nontax = q_cent(
+        sum((Decimal(w.get("annual_nontaxable_reimbursement", w["w2_box_12_code_l_nontaxable"])) for w in w2_rows), Decimal("0.00"))
+    )
     sum_w2_12l = q_cent(sum((Decimal(w["w2_box_12_code_l_nontaxable"]) for w in w2_rows), Decimal("0.00")))
     sum_w2_tx = q_cent(sum((Decimal(w["w2_box_1_3_5_taxable"]) for w in w2_rows), Decimal("0.00")))
     sum_w2_paid = q_cent(sum((Decimal(w["annual_total_paid"]) for w in w2_rows), Decimal("0.00")))
 
-    tieout_drift = abs((sum_m_tf + sum_m_tx) - sum_w2_paid) + abs(sum_m_tf - sum_q_tf) + abs(sum_q_tf - sum_w2_12l) + abs(sum_m_tx - sum_q_tx) + abs(sum_q_tx - sum_w2_tx)
+    tieout_drift = abs((sum_m_tf + sum_m_tx) - sum_w2_paid) + abs(sum_m_tf - sum_q_tf) + abs(sum_q_tf - sum_w2_nontax) + abs(sum_m_tx - sum_q_tx) + abs(sum_q_tx - sum_w2_tx)
 
     # Check lifecycle behavior assertions
     m4_d003 = [i for i in ledger.get_period_line_items("2026-04") if i["employee_id"] == "D003"][0]

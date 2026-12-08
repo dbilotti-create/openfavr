@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 from collections import Counter, defaultdict
 from datetime import date
@@ -78,9 +79,9 @@ def parse_mileage_csv(
 
     col_map = {field: _resolve_col(headers_lower, field) for field in COLUMN_ALIASES}
     trips: list[MileageTrip] = []
-    for idx, row in enumerate(reader, start=1):
+    auto_key_counts: Counter[str] = Counter()
+    for _idx, row in enumerate(reader, start=1):
         emp_id = (row.get(col_map["employee_id"] or "") or default_employee_id).strip()
-        trip_id = (row.get(col_map["trip_id"] or "") or f"{emp_id}-TRIP-{idx:04d}").strip()
         raw_trip_date = (row.get(col_map["trip_date"] or "") or "").strip()
         raw_sub_date = (row.get(col_map["submitted_date"] or "") or raw_trip_date).strip()
         origin = (row.get(col_map["origin"] or "") or "").strip()
@@ -90,6 +91,15 @@ def parse_mileage_csv(
         classification = ((row.get(col_map["classification"] or "") or "business").strip().lower())
         if classification not in ("business", "personal", "commute"):
             classification = "business"
+
+        explicit_id = (row.get(col_map["trip_id"] or "") or "").strip()
+        if explicit_id:
+            trip_id = explicit_id
+        else:
+            row_sig = f"{emp_id}|{raw_trip_date}|{raw_sub_date}|{origin}|{destination}|{purpose}|{raw_miles}|{classification}"
+            auto_key_counts[row_sig] += 1
+            digest = hashlib.sha256(f"{row_sig}|{auto_key_counts[row_sig]}".encode("utf-8")).hexdigest()[:12]
+            trip_id = f"{emp_id}-AUTO-{digest}"
 
         trips.append(
             MileageTrip(
@@ -134,6 +144,60 @@ def audit_mileage_logs(
 
     for trip in trips:
         trip_errors: list[TripAuditIssue] = []
+
+        emp = emp_map.get(trip.employee_id)
+        if emp_map and emp is None:
+            trip_errors.append(
+                TripAuditIssue(
+                    trip_id=trip.trip_id,
+                    employee_id=trip.employee_id,
+                    severity="ERROR",
+                    rule_id="ROSTER-UNKNOWN-EMP",
+                    citation="Rev. Proc. 2019-46 §6.05",
+                    message=f"Trip references employee_id '{trip.employee_id}' not found on active FAVR roster.",
+                )
+            )
+        if trip.trip_date.year != program.tax_year:
+            trip_errors.append(
+                TripAuditIssue(
+                    trip_id=trip.trip_id,
+                    employee_id=trip.employee_id,
+                    severity="ERROR",
+                    rule_id="IRC-274D-OUTSIDE-TAX-YEAR",
+                    citation="IRC §274(d) & Rev. Proc. 2019-46 §6",
+                    message=f"Trip date {trip.trip_date} is outside program tax year {program.tax_year}.",
+                )
+            )
+        if as_of_date is not None and (trip.trip_date > as_of_date or trip.submitted_date > as_of_date):
+            trip_errors.append(
+                TripAuditIssue(
+                    trip_id=trip.trip_id,
+                    employee_id=trip.employee_id,
+                    severity="ERROR",
+                    rule_id="IRC-274D-AFTER-CUTOFF",
+                    citation="IRC §274(d)",
+                    message=(
+                        f"Trip ({trip.trip_date}) or submission ({trip.submitted_date}) exceeds audit cutoff {as_of_date}."
+                    ),
+                )
+            )
+        if emp is not None and (
+            trip.trip_date < emp.hire_date
+            or (emp.termination_date is not None and trip.trip_date > emp.termination_date)
+        ):
+            trip_errors.append(
+                TripAuditIssue(
+                    trip_id=trip.trip_id,
+                    employee_id=trip.employee_id,
+                    severity="ERROR",
+                    rule_id="IRS-6.05-OUTSIDE-EMPLOYMENT",
+                    citation="Rev. Proc. 2019-46 §6.05",
+                    message=(
+                        f"Trip date {trip.trip_date} falls outside employment window "
+                        f"({emp.hire_date}..{emp.termination_date or 'active'})."
+                    ),
+                )
+            )
 
         if trip.classification != "business":
             trip_errors.append(
@@ -329,21 +393,6 @@ def audit_mileage_logs(
             odometer_consistent=odo_consistent,
             odometer_delta=odo_delta,
         )
-
-    # Also capture any trips whose employee_id wasn't in roster
-    for eid in set(per_emp_valid.keys()) | set(per_emp_rejected.keys()):
-        if eid not in emp_map:
-            for t in per_emp_valid.get(eid, []) + per_emp_rejected.get(eid, []):
-                issues.append(
-                    TripAuditIssue(
-                        trip_id=t.trip_id,
-                        employee_id=eid,
-                        severity="ERROR",
-                        rule_id="ROSTER-UNKNOWN-EMP",
-                        citation="Rev. Proc. 2019-46 §6.05",
-                        message=f"Trip references employee_id '{eid}' not found on active FAVR roster.",
-                    )
-                )
 
     return MileageAuditResult(
         valid_trips=valid_trips,

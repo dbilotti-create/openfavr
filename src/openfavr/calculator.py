@@ -61,7 +61,7 @@ def calculate_driver_rate(
 ) -> DriverRate:
     """Calculate localized fixed (residence) and variable (territory) FAVR rates."""
     std_auto = resolve_standard_auto(program, store)
-    std_cost = q_cent(std_auto.msrp)
+    std_cost = q_cent(std_auto.invoice_price if std_auto.invoice_price is not None else std_auto.msrp)
     residual_pct, residual_source = resolve_residual_pct(program, store)
     retention = Decimal(max(1, program.retention_years))
 
@@ -75,6 +75,7 @@ def calculate_driver_rate(
     )
     annual_sales_tax = q_cent(annual_sales_tax)
     annual_reg_prop = q_cent(annual_reg_prop)
+    local_std_auto_cost = q_cent(std_cost + (annual_sales_tax * retention))
 
     annual_insurance_raw, ins_granularity, ins_uncertainty, ins_citations = (
         store.get_insurance_estimate_with_citations(
@@ -131,6 +132,7 @@ def calculate_driver_rate(
 
     breakdown = RateBreakdown(
         standard_auto_cost=std_cost,
+        local_standard_auto_cost=local_std_auto_cost,
         residual_pct=residual_pct,
         residual_source=residual_source,
         annual_depreciation=annual_depreciation,

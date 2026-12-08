@@ -10,6 +10,7 @@ services:
       OPENFAVR_SQLITE_WAL: ${OPENFAVR_SQLITE_WAL:-1}
       OPENFAVR_SNAPSHOT_DIR: /app/data/snapshots/2026-q4
       OPENFAVR_PORTAL_DB: /data/state/openfavr_portal.sqlite
+      OPENFAVR_EXPORT_DIR: /data/state/exports
       OPENFAVR_PII_KEY: ${OPENFAVR_PII_KEY:-}
       OPENFAVR_PII_KEY_ID: ${OPENFAVR_PII_KEY_ID:-k1}
       OPENFAVR_DOWNLOAD_SECRET: ${OPENFAVR_DOWNLOAD_SECRET:?Set OPENFAVR_DOWNLOAD_SECRET in .env}
@@ -53,6 +54,7 @@ services:
       OPENFAVR_SQLITE_WAL: ${OPENFAVR_SQLITE_WAL:-1}
       OPENFAVR_SNAPSHOT_DIR: /app/data/snapshots/2026-q4
       OPENFAVR_PORTAL_DB: /data/state/openfavr_portal.sqlite
+      OPENFAVR_EXPORT_DIR: /data/state/exports
       OPENFAVR_PII_KEY: ${OPENFAVR_PII_KEY:-}
       OPENFAVR_SMTP_HOST: ${OPENFAVR_SMTP_HOST:-mailpit}
       OPENFAVR_SMTP_PORT: ${OPENFAVR_SMTP_PORT:-1025}

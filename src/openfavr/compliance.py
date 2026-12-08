@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from .calculator import compute_coverage_proration, resolve_standard_auto
@@ -24,8 +24,20 @@ from .models import (
 EMPLOYER_FICA_RATE = Decimal("0.0765")
 
 
+def _transition_dates(intervals: list[tuple[date, date]], year_start: date, year_end: date) -> list[date]:
+    sample_dates: set[date] = {year_start, year_end}
+    for s, e in intervals:
+        sample_dates.add(s)
+        sample_dates.add(e)
+        if s > year_start:
+            sample_dates.add(s - timedelta(days=1))
+        if e < year_end:
+            sample_dates.add(e + timedelta(days=1))
+    return sorted(sample_dates)
+
+
 def _min_simultaneous_count(employees: list[Employee], tax_year: int) -> int:
-    """Compute minimum simultaneous active headcount across active plan dates in tax_year."""
+    """Compute minimum simultaneous active headcount across effective-dated changes in tax_year."""
     year_start = date(tax_year, 1, 1)
     year_end = date(tax_year, 12, 31)
     intervals: list[tuple[date, date]] = []
@@ -37,17 +49,47 @@ def _min_simultaneous_count(employees: list[Employee], tax_year: int) -> int:
     if not intervals:
         return 0
 
-    # Sweep across all active interval endpoints inside tax_year
-    sample_dates: set[date] = {year_start, year_end}
-    for s, e in intervals:
-        sample_dates.add(s)
-        sample_dates.add(e)
-
     counts = [
         sum(1 for s, e in intervals if s <= d <= e)
-        for d in sorted(sample_dates)
+        for d in _transition_dates(intervals, year_start, year_end)
     ]
     return min(counts) if counts else 0
+
+
+def _evaluate_management_majority_over_time(
+    employees: list[Employee], tax_year: int
+) -> tuple[bool, bool, int, int]:
+    """Check whether management > 50% or == 50% on any active effective date in tax_year."""
+    year_start = date(tax_year, 1, 1)
+    year_end = date(tax_year, 12, 31)
+    intervals: list[tuple[Employee, date, date]] = []
+    for emp in employees:
+        start = max(year_start, emp.hire_date)
+        end = min(year_end, emp.termination_date) if emp.termination_date else year_end
+        if start <= end:
+            intervals.append((emp, start, end))
+    if not intervals:
+        return False, False, 0, 0
+
+    breach_pair: tuple[int, int] | None = None
+    tie_pair: tuple[int, int] | None = None
+    for d in _transition_dates([(s, e) for _, s, e in intervals], year_start, year_end):
+        active = [emp for emp, s, e in intervals if s <= d <= e]
+        if not active:
+            continue
+        mgmt = sum(1 for emp in active if emp.is_management)
+        tot = len(active)
+        if mgmt * 2 > tot and (breach_pair is None or mgmt > breach_pair[0]):
+            breach_pair = (mgmt, tot)
+        elif mgmt * 2 == tot and tie_pair is None:
+            tie_pair = (mgmt, tot)
+
+    if breach_pair is not None:
+        return True, False, breach_pair[0], breach_pair[1]
+    if tie_pair is not None:
+        return False, True, tie_pair[0], tie_pair[1]
+    mgmt_all = sum(1 for e, _, _ in intervals if e.is_management)
+    return False, False, mgmt_all, len(intervals)
 
 
 def _check_employee_declarations(
@@ -190,8 +232,14 @@ def _check_employee_declarations(
                 )
             )
 
-        min_required_cost = q_cent(std_cost * min_cost_pct)
-        if decl.purchase_or_cap_cost < min_required_cost:
+        std_basis = (
+            q_cent(decl.first_year_standard_auto_cost)
+            if decl.first_year_standard_auto_cost is not None
+            else std_cost
+        )
+        emp_cost_basis = q_cent(decl.cost_as_new if decl.cost_as_new is not None else decl.purchase_or_cap_cost)
+        min_required_cost = q_cent(std_basis * min_cost_pct)
+        if emp_cost_basis < min_required_cost:
             violations.append(
                 ComplianceViolation(
                     rule_id="IRS-6.05-MIN-EMP-COST",
@@ -200,8 +248,8 @@ def _check_employee_declarations(
                     employee_id=employee.employee_id,
                     citation="Rev. Proc. 2019-46 §6.05(3)",
                     message=(
-                        f"Employee vehicle cost ${decl.purchase_or_cap_cost} is below 90% of standard auto cost "
-                        f"(${min_required_cost} of ${std_cost})."
+                        f"Employee vehicle cost as new ${emp_cost_basis} is below 90% of first-year standard auto cost "
+                        f"(${min_required_cost} of ${std_basis})."
                     ),
                 )
             )
@@ -242,16 +290,27 @@ def evaluate_program_compliance(
     declarations: list[VehicleDeclaration],
     mileage_summary: dict[str, EmployeeMileageSummary],
     store: SnapshotStore,
+    payor_qualifying_employees: list[Employee] | None = None,
 ) -> ComplianceReport:
     """Evaluate all Rev. Proc. 2019-46 §6 plan-level and employee-level requirements."""
     violations: list[ComplianceViolation] = []
     rules = store.irs_params["statutory_rules"]
     std_auto = resolve_standard_auto(program, store)
-    std_cost = q_cent(std_auto.msrp)
+    std_cost = q_cent(std_auto.invoice_price if std_auto.invoice_price is not None else std_auto.msrp)
     max_std_cost = store.get_max_standard_auto_cost(program.tax_year)
 
-    # Plan-level checks
-    if std_cost > max_std_cost:
+    # Plan-level checks (including local invoice + local sales tax ceiling per §6.02(6))
+    retention = max(1, program.retention_years)
+    local_ceiling_cost = std_cost
+    for emp in employees:
+        ann_tax, _, _ = store.get_dmv_and_tax(
+            emp.residence.state, std_cost, retention, zip_code=emp.residence.zip_code
+        )
+        local_total = q_cent(std_cost + (q_cent(ann_tax) * Decimal(retention)))
+        if local_total > local_ceiling_cost:
+            local_ceiling_cost = local_total
+    effective_ceiling_test_cost = local_ceiling_cost if std_auto.invoice_price is not None else std_cost
+    if effective_ceiling_test_cost > max_std_cost or std_cost > max_std_cost:
         citation = store.get_tax_year_params(program.tax_year)["max_standard_auto_citation"]
         violations.append(
             ComplianceViolation(
@@ -260,7 +319,7 @@ def evaluate_program_compliance(
                 scope="plan",
                 citation=f"Rev. Proc. 2019-46 §6.02(6) & {citation}",
                 message=(
-                    f"Standard automobile cost ${std_cost} exceeds {program.tax_year} IRS ceiling "
+                    f"Standard automobile cost ${effective_ceiling_test_cost} exceeds {program.tax_year} IRS ceiling "
                     f"of ${max_std_cost}."
                 ),
             )
@@ -288,10 +347,13 @@ def evaluate_program_compliance(
             )
         )
 
-    # Initial employee count & simultaneous coverage check
-    initial_min_sim = _min_simultaneous_count(employees, program.tax_year)
+    # Initial employee count & simultaneous coverage check (payor-wide if shared pool provided)
     min_employees = int(rules["min_employees"])
-    if len(employees) < min_employees or initial_min_sim < min_employees:
+    initial_floor_pool = employees if payor_qualifying_employees is None else list(employees) + [
+        e for e in payor_qualifying_employees if e.employee_id not in {x.employee_id for x in employees}
+    ]
+    initial_min_sim = _min_simultaneous_count(initial_floor_pool, program.tax_year)
+    if len(initial_floor_pool) < min_employees or initial_min_sim < min_employees:
         violations.append(
             ComplianceViolation(
                 rule_id="IRS-6.01-MIN-EMPLOYEES",
@@ -300,7 +362,7 @@ def evaluate_program_compliance(
                 citation="Rev. Proc. 2019-46 §6.01 & §6.05(1)",
                 message=(
                     f"Program requires >= {min_employees} employees covered at all times during the year "
-                    f"(roster={len(employees)}, min simultaneous coverage={initial_min_sim})."
+                    f"(roster={len(initial_floor_pool)}, min simultaneous coverage={initial_min_sim})."
                 ),
             )
         )
@@ -375,10 +437,13 @@ def evaluate_program_compliance(
             disqualified_ids.add(emp.employee_id)
 
     qualifying_employees = [e for e in employees if e.employee_id not in disqualified_ids]
-    min_sim_qualifying = _min_simultaneous_count(qualifying_employees, program.tax_year)
+    floor_qualifying = (
+        qualifying_employees if payor_qualifying_employees is None else payor_qualifying_employees
+    )
+    min_sim_qualifying = _min_simultaneous_count(floor_qualifying, program.tax_year)
 
-    if (len(employees) >= min_employees and initial_min_sim >= min_employees) and (
-        len(qualifying_employees) < min_employees or min_sim_qualifying < min_employees
+    if (len(initial_floor_pool) >= min_employees and initial_min_sim >= min_employees) and (
+        len(floor_qualifying) < min_employees or min_sim_qualifying < min_employees
     ):
         violations.append(
             ComplianceViolation(
@@ -393,12 +458,13 @@ def evaluate_program_compliance(
             )
         )
 
-    # Majority management check against qualifying covered employees (and full roster if >=1)
+    # Majority management check against this particular allowance over time (§6.05(2))
     check_pool = qualifying_employees if qualifying_employees else employees
-    mgmt_count = sum(1 for e in check_pool if e.is_management)
-    pool_count = len(check_pool)
+    mgmt_breach, mgmt_tied, mgmt_count, pool_count = _evaluate_management_majority_over_time(
+        check_pool, program.tax_year
+    )
     if pool_count > 0:
-        if mgmt_count * 2 > pool_count:
+        if mgmt_breach:
             violations.append(
                 ComplianceViolation(
                     rule_id="IRS-6.05-MAJORITY-MANAGEMENT",
@@ -407,11 +473,11 @@ def evaluate_program_compliance(
                     citation="Rev. Proc. 2019-46 §6.05(2)",
                     message=(
                         f"Management employees ({mgmt_count}/{pool_count}) comprise a majority (>50%) "
-                        "of covered FAVR participants."
+                        "of covered FAVR participants during the plan year."
                     ),
                 )
             )
-        elif mgmt_count * 2 == pool_count:
+        elif mgmt_tied:
             violations.append(
                 ComplianceViolation(
                     rule_id="IRS-6.05-MAJORITY-MANAGEMENT",
@@ -419,14 +485,14 @@ def evaluate_program_compliance(
                     scope="plan",
                     citation="Rev. Proc. 2019-46 §6.05(2)",
                     message=(
-                        f"Management employees ({mgmt_count}/{pool_count}) are exactly 50% of participants; "
+                        f"Management employees ({mgmt_count}/{pool_count}) are 50% of participants at an effective date; "
                         "any non-management departure will disqualify the plan."
                     ),
                 )
             )
 
     plan_errors = [v for v in violations if v.scope == "plan" and v.severity == "ERROR"]
-    plan_compliant = len(plan_errors) == 0 and len(qualifying_employees) >= min_employees and min_sim_qualifying >= min_employees
+    plan_compliant = len(plan_errors) == 0 and len(floor_qualifying) >= min_employees and min_sim_qualifying >= min_employees
 
     employee_status = {
         emp.employee_id: (plan_compliant and emp.employee_id not in disqualified_ids)

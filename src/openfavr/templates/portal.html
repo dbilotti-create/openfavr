@@ -71,10 +71,24 @@
           <h2>2. Driver §6.06 Onboarding &amp; E-Sign</h2>
           <label for="dEmpId">Employee ID</label><input id="dEmpId" value="EMP001" />
           <label for="dVin">17-Char VIN (ISO-3779 check-digit verified)</label><input id="dVin" placeholder="1FA6P8CF..." />
-          <label for="dCost">Purchase / Cap Cost ($)</label><input id="dCost" value="32000.00" />
-          <label for="dOdo">Odometer Reading</label><input id="dOdo" value="14200" />
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <div><label for="dMake">Vehicle Make</label><input id="dMake" placeholder="e.g. Honda" /></div>
+            <div><label for="dModel">Vehicle Model</label><input id="dModel" placeholder="e.g. CR-V" /></div>
+            <div><label for="dYear">Model Year</label><input id="dYear" placeholder="2025" /></div>
+          </div>
+          <label for="dOwnership">Ownership Type</label>
+          <select id="dOwnership">
+            <option value="owned">Owned / Purchased</option>
+            <option value="leased">Leased</option>
+          </select>
+          <label for="dCost">Purchase Price / Gross Cap Cost As New ($)</label><input id="dCost" placeholder="32000.00" />
+          <label for="dOdo">Odometer Reading</label><input id="dOdo" placeholder="14200" />
           <label for="dPdfFile">Insurance Declarations Page PDF</label><input type="file" id="dPdfFile" accept=".pdf" />
-          <label for="dSigner">Electronic Signature Name</label><input id="dSigner" placeholder="Driver Full Name" />
+          <label style="display:flex;align-items:flex-start;gap:8px;margin-top:10px;color:var(--text);">
+            <input type="checkbox" id="dAttest" style="width:auto;margin-top:2px;" />
+            <span>I attest under IRS Rev. Proc. 2019-46 §6.06(1)(e) that I have not claimed and will not claim prohibited MACRS depreciation, §179 expensing, or actual-expense/lease deductions while covered by this FAVR allowance.</span>
+          </label>
+          <label for="dSigner">Electronic Signature (Full Legal Name)</label><input id="dSigner" placeholder="Driver Full Name" />
           <button id="btnOnboard">Parse Dec Page &amp; E-Sign §6.06</button>
           <div id="onboardOut" class="mono"></div>
         </div>
@@ -104,6 +118,10 @@
           <div>
             <label for="closePeriod">Step 1-4 Target Period (YYYY-MM)</label>
             <input id="closePeriod" value="2026-01" />
+            <label style="display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--text);">
+              <input type="checkbox" id="closeAutoHeal" checked style="width:auto;" />
+              <span>Auto-heal strict-state (§2802) floor true-ups</span>
+            </label>
             <button id="btnClosePreview">Step 1-3: Preview Clocks, Queue &amp; §2802 Auto-Heal</button>
             <button id="btnCloseMonth">Step 4-5: Seal Month &amp; Generate Payroll Exports</button>
             <button id="btnLoadQueue" class="secondary">Inspect Review Queue</button>
@@ -200,19 +218,30 @@
       window.location.href = "/login";
     });
     document.getElementById("btnLoadDrivers").addEventListener("click", loadDrivers);
+    let lastApprovedCloseSeal = null;
     document.getElementById("btnClosePreview").addEventListener("click", async () => {
       const res = await fetch("/api/portal/admin/close-preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ program_id: "MAIN", period_ym: document.getElementById("closePeriod").value.trim() }),
+        body: JSON.stringify({
+          program_id: "ALL",
+          period_ym: document.getElementById("closePeriod").value.trim(),
+          auto_heal_strict_state_floor: document.getElementById("closeAutoHeal").checked,
+        }),
       }).then(r => r.json());
+      lastApprovedCloseSeal = res.step3_projected_close ? res.step3_projected_close.seal_sha256 : null;
       document.getElementById("adminOut").textContent = JSON.stringify(res, null, 2);
     });
     document.getElementById("btnCloseMonth").addEventListener("click", async () => {
       const res = await fetch("/api/portal/admin/close-month", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ program_id: "MAIN", period_ym: document.getElementById("closePeriod").value.trim() }),
+        body: JSON.stringify({
+          program_id: "ALL",
+          period_ym: document.getElementById("closePeriod").value.trim(),
+          auto_heal_strict_state_floor: document.getElementById("closeAutoHeal").checked,
+          expected_seal_sha256: lastApprovedCloseSeal,
+        }),
       }).then(r => r.json());
       document.getElementById("adminOut").textContent = JSON.stringify(res, null, 2);
     });
@@ -317,13 +346,16 @@
           program_id: "MAIN",
           employee_id: document.getElementById("dEmpId").value.trim(),
           vin: document.getElementById("dVin").value.trim(),
-          make: "Toyota",
-          model: "RAV4",
-          model_year: 2026,
+          make: document.getElementById("dMake").value.trim(),
+          model: document.getElementById("dModel").value.trim(),
+          model_year: Number(document.getElementById("dYear").value.trim() || "0"),
+          ownership_type: document.getElementById("dOwnership").value,
           purchase_or_cap_cost: document.getElementById("dCost").value.trim(),
+          cost_as_new: document.getElementById("dCost").value.trim() || null,
           odometer_reading: Number(document.getElementById("dOdo").value.trim() || "0"),
           dec_page_pdf_b64: b64,
-          signer_name: document.getElementById("dSigner").value.trim() || "Driver E-Sign",
+          no_prohibited_depreciation_attested: document.getElementById("dAttest").checked,
+          signer_name: document.getElementById("dSigner").value.trim(),
         }),
       }).then(r => r.json());
       document.getElementById("onboardOut").textContent = JSON.stringify(res, null, 2);

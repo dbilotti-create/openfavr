@@ -26,7 +26,7 @@ Grounded directly in:
 
 ## Quickstart (100% Offline Reproducible)
 
-Run the full test suite (all **16 Outside Judges**):
+Run the full test suite (all **19 Outside Judges**, **62 tests**):
 ```powershell
 python -m pytest -v -s
 ```
@@ -53,11 +53,11 @@ openfavr deploy generate-pii-key   # paste into OPENFAVR_PII_KEY in .env
 docker compose up --build -d       # launches FastAPI (:8000) + Worker + Mailpit (:8025)
 ```
 
-Read [docs/cfo_playbook.md](docs/cfo_playbook.md), [docs/deployment.md](docs/deployment.md), [docs/openratebook_data_guide.md](docs/openratebook_data_guide.md), and [docs/full_zip_roadmap.md](docs/full_zip_roadmap.md) for production rollout and full-US ZIP coverage guides.
+Read [docs/build_plan.md](docs/build_plan.md), [docs/cfo_playbook.md](docs/cfo_playbook.md), [docs/deployment.md](docs/deployment.md), [docs/openratebook_data_guide.md](docs/openratebook_data_guide.md), and [docs/full_zip_roadmap.md](docs/full_zip_roadmap.md) for the `v0.3.0–v1.0.0` roadmap, production rollout, and full-US ZIP coverage guides.
 
 ---
 
-## Public Data Provenance (`data/snapshots/2026-q4/`)
+## Public Data Provenance (`data/snapshots/2026-q4-r2/`)
 
 Every snapshot file is SHA-256 verified by `SnapshotStore` at load time via `manifest.json`:
 

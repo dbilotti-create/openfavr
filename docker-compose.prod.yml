@@ -60,6 +60,18 @@ services:
       - openfavr_state:/data/state
     depends_on:
       - openfavr
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import json, os, pathlib, time; p=pathlib.Path(os.environ.get('OPENFAVR_WORKER_HEARTBEAT','/data/state/.worker_heartbeat.json')); d=json.loads(p.read_text()); assert d.get('status')=='ok' and (time.time()-float(d.get('epoch',0)))<7500",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     restart: unless-stopped
 
   caddy:

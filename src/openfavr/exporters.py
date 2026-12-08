@@ -51,6 +51,8 @@ def export_gusto_csv(line_items: list[dict[str, Any]], output_path: Path | str) 
         taxable = q_cent(
             Decimal(item["taxable_high_mileage_wages"]) + Decimal(item["taxable_noncompliant_excess"])
         )
+        if tax_free == Decimal("0.00") and taxable == Decimal("0.00"):
+            continue
         rows.append(
             [
                 item["employee_id"],
@@ -84,6 +86,8 @@ def export_adp_csv(
         taxable = q_cent(
             Decimal(item["taxable_high_mileage_wages"]) + Decimal(item["taxable_noncompliant_excess"])
         )
+        if tax_free == Decimal("0.00") and taxable == Decimal("0.00"):
+            continue
         rows.append(
             [
                 company_code,
@@ -114,6 +118,8 @@ def export_rippling_csv(line_items: list[dict[str, Any]], output_path: Path | st
             Decimal(item["taxable_high_mileage_wages"]) + Decimal(item["taxable_noncompliant_excess"])
         )
         fica = q_cent(Decimal(item["employer_fica_tax"]))
+        if tax_free == Decimal("0.00") and taxable == Decimal("0.00"):
+            continue
         rows.append(
             [
                 item["employee_id"],

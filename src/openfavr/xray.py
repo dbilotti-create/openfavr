@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import calendar
 import csv
 import io
 import json
 import re
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any, Literal
 
@@ -145,6 +146,31 @@ def parse_xray_fleet_csv(
     return employees, baseline_by_emp
 
 
+def _schedule_proration_factor(emp: Employee, tax_year: int) -> tuple[Decimal, Decimal]:
+    """Return (active_month_equivalents, 6dp_annual_proration_factor) aligned to monthly payroll schedules."""
+    yr_start = date(tax_year, 1, 1)
+    yr_end = date(tax_year, 12, 31)
+    act_start = max(yr_start, emp.hire_date)
+    act_end = min(yr_end, emp.termination_date) if emp.termination_date else yr_end
+    if act_end < act_start:
+        return Decimal("0"), Decimal("0.000000")
+    exact_months = Decimal("0")
+    for m in range(1, 13):
+        dim = calendar.monthrange(tax_year, m)[1]
+        ms = date(tax_year, m, 1)
+        me = date(tax_year, m, dim)
+        os_d = max(act_start, ms)
+        oe_d = min(act_end, me)
+        if os_d <= oe_d:
+            days_in = (oe_d - os_d).days + 1
+            if days_in == dim:
+                exact_months += Decimal("1")
+            else:
+                exact_months += Decimal(days_in) / Decimal(dim)
+    proration_6dp = (exact_months / Decimal("12")).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
+    return exact_months, proration_6dp
+
+
 def run_shadow_xray(
     fleet_csv: str | Path,
     mode: XrayMode,
@@ -222,6 +248,7 @@ def run_shadow_xray(
         )
 
     actual_miles_by_emp: dict[str, Decimal] = {}
+    actual_irs_cap_by_emp: dict[str, Decimal] = {}
     if mileage_logs_csv is not None:
         trips = parse_mileage_csv(
             _load_csv_text(mileage_logs_csv, allow_file_path=allow_file_path),
@@ -230,6 +257,10 @@ def run_shadow_xray(
         m_audit = audit_mileage_logs(trips, employees, [], prog)
         for tr in m_audit.valid_trips:
             actual_miles_by_emp[tr.employee_id] = actual_miles_by_emp.get(tr.employee_id, Decimal("0.00")) + tr.miles
+            trip_cap = tr.miles * store.get_irs_standard_mileage_rate(prog.tax_year, tr.trip_date)
+            actual_irs_cap_by_emp[tr.employee_id] = (
+                actual_irs_cap_by_emp.get(tr.employee_id, Decimal("0.00")) + trip_cap
+            )
         for iss in m_audit.issues:
             irs_bombs.append(
                 {
@@ -271,29 +302,37 @@ def run_shadow_xray(
         rate = rates[eid]
         br = rate.breakdown
         base = baseline_by_emp[eid]
-        proration = rate.proration_factor
-        prorated_miles = Decimal(emp.projected_annual_business_miles) * proration
-        tot_miles += int(round(float(prorated_miles)))
+        exact_months, proration = _schedule_proration_factor(emp, prog.tax_year)
+        prorated_miles = Decimal(emp.projected_annual_business_miles) * (exact_months / Decimal("12"))
+        annual_miles_int = int(round(float(prorated_miles)))
+        tot_miles += annual_miles_int
 
-        openfavr_annual = q_cent(br.prorated_annual_fixed_payment + (prorated_miles * br.variable_rate_per_mile))
+        openfavr_annual = q_cent(
+            (br.monthly_fixed_payment * Decimal("12") * proration)
+            + (Decimal(annual_miles_int) * br.variable_rate_per_mile)
+        )
 
         if base["current_annual_explicit"]:
             curr_reimb = base["current_annual_reimbursement"]
         elif mode == "flat_allowance":
-            curr_reimb = q_cent(base["vendor_monthly_fixed"] * Decimal("12") * proration)
+            curr_reimb = q_cent(base["vendor_monthly_fixed"] * exact_months)
         else:
-            curr_reimb = q_cent((base["vendor_monthly_fixed"] * Decimal("12") * proration) + (prorated_miles * base["vendor_variable_rate"]))
+            curr_reimb = q_cent(
+                (base["vendor_monthly_fixed"] * exact_months)
+                + (Decimal(annual_miles_int) * base["vendor_variable_rate"])
+            )
 
         if mode == "flat_allowance":
             curr_fica = q_cent(curr_reimb * EMPLOYER_FICA_RATE)
             curr_saas = Decimal("0.00")
         else:
             curr_fica = base["current_employer_fica"]
-            curr_saas = q_cent(base["vendor_saas_monthly"] * Decimal("12") * proration)
+            curr_saas = q_cent(base["vendor_saas_monthly"] * exact_months)
         curr_emp_total = q_cent(curr_reimb + curr_fica + curr_saas)
 
         req_prorated_miles = q_cent(
-            max(min_yr_floor, min_prog_pct * Decimal(prog.projected_annual_business_miles)) * proration
+            max(min_yr_floor, min_prog_pct * Decimal(prog.projected_annual_business_miles))
+            * (exact_months / Decimal("12"))
         )
         emp_disqualified = plan_disqualified or emp.is_control_employee or (prorated_miles < req_prorated_miles)
         if emp_disqualified:
@@ -302,7 +341,7 @@ def run_shadow_xray(
                 proposed_tax_free = Decimal("0.00")
                 proposed_taxable = openfavr_annual
             else:
-                irs_cap = q_cent(actual_miles_by_emp.get(eid, Decimal("0.00")) * blended_irs_rate)
+                irs_cap = q_cent(actual_irs_cap_by_emp.get(eid, Decimal("0.00")))
                 proposed_tax_free = min(openfavr_annual, irs_cap)
                 proposed_taxable = q_cent(max(Decimal("0.00"), openfavr_annual - proposed_tax_free))
         else:

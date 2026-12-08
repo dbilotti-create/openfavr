@@ -11,7 +11,12 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Iterator
 
-from .calculator import calculate_driver_rate, compute_coverage_proration, resolve_standard_auto
+from .calculator import (
+    calculate_driver_rate,
+    compute_coverage_proration,
+    evaluate_standard_auto_ceiling,
+    resolve_standard_auto,
+)
 from .compliance import EMPLOYER_FICA_RATE
 from .crypto import PiiDecryptionError, PiiVault
 from .data_loader import SnapshotStore
@@ -128,7 +133,8 @@ class FavrLedger:
                     total_taxable_wages TEXT NOT NULL,
                     total_true_up TEXT NOT NULL,
                     total_employer_fica TEXT NOT NULL,
-                    seal_sha256 TEXT NOT NULL
+                    seal_sha256 TEXT NOT NULL,
+                    policy_snapshot_json TEXT NOT NULL DEFAULT '{}'
                 );
                 CREATE TABLE IF NOT EXISTS encrypted_documents (
                     doc_id TEXT PRIMARY KEY,
@@ -196,7 +202,8 @@ class FavrLedger:
                 CREATE TABLE IF NOT EXISTS close_policies (
                     program_id TEXT PRIMARY KEY,
                     auto_heal_strict_state_floor INTEGER NOT NULL,
-                    updated_at TEXT NOT NULL
+                    updated_at TEXT NOT NULL,
+                    hold_payment_on_pending_review INTEGER NOT NULL DEFAULT 0
                 );
                 CREATE TABLE IF NOT EXISTS vin_decode_cache (
                     vin TEXT PRIMARY KEY,
@@ -225,9 +232,29 @@ class FavrLedger:
                 """
             )
             self._migrate_canonical_periods(conn)
+            self._ensure_v031_columns(conn)
             conn.execute(
                 "CREATE UNIQUE INDEX IF NOT EXISTS idx_period_closes_canon_ym ON period_closes(tax_year, period_ym)"
             )
+
+    def _ensure_v031_columns(self, conn: UnifiedConnection) -> None:
+        """Add v0.3.1 schema columns idempotently on existing SQLite or PostgreSQL databases."""
+        targets = (
+            ("period_closes", "policy_snapshot_json", "TEXT NOT NULL DEFAULT '{}'"),
+            ("close_policies", "hold_payment_on_pending_review", "INTEGER NOT NULL DEFAULT 0"),
+        )
+        for table, col, col_def in targets:
+            if conn.is_postgres:
+                rows = conn.execute(
+                    "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ?",
+                    (table,),
+                ).fetchall()
+                existing_cols = {str(r["column_name"]) for r in rows}
+            else:
+                rows = conn.execute(f"PRAGMA table_info({table})").fetchall()
+                existing_cols = {str(r["name"]) for r in rows}
+            if col not in existing_cols:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {col_def}")
 
     def _migrate_canonical_periods(self, conn: UnifiedConnection) -> None:
         """Detect canonical period_ym collisions and normalize existing YYYY-M keys safely."""
@@ -272,18 +299,34 @@ class FavrLedger:
                     (t_canon, o_canon, r["adj_id"]),
                 )
 
-    def set_close_policy(self, program_id: str, auto_heal_strict_state_floor: bool) -> None:
+    def set_close_policy(
+        self,
+        program_id: str,
+        auto_heal_strict_state_floor: bool,
+        hold_payment_on_pending_review: bool | None = None,
+    ) -> None:
         now_iso = date.today().isoformat()
         with self._connect(immediate=True) as conn:
+            if hold_payment_on_pending_review is None:
+                existing = conn.execute(
+                    "SELECT hold_payment_on_pending_review FROM close_policies WHERE program_id = ?",
+                    (program_id,),
+                ).fetchone()
+                hold_flag = int(existing["hold_payment_on_pending_review"]) if existing is not None else 0
+            else:
+                hold_flag = 1 if hold_payment_on_pending_review else 0
             conn.execute(
                 """
-                INSERT INTO close_policies (program_id, auto_heal_strict_state_floor, updated_at)
-                VALUES (?, ?, ?)
+                INSERT INTO close_policies (
+                    program_id, auto_heal_strict_state_floor, updated_at, hold_payment_on_pending_review
+                )
+                VALUES (?, ?, ?, ?)
                 ON CONFLICT (program_id) DO UPDATE SET
                     auto_heal_strict_state_floor = EXCLUDED.auto_heal_strict_state_floor,
-                    updated_at = EXCLUDED.updated_at
+                    updated_at = EXCLUDED.updated_at,
+                    hold_payment_on_pending_review = EXCLUDED.hold_payment_on_pending_review
                 """,
-                (program_id, 1 if auto_heal_strict_state_floor else 0, now_iso),
+                (program_id, 1 if auto_heal_strict_state_floor else 0, now_iso, hold_flag),
             )
 
     def get_close_policy(self, program_id: str, default: bool = True) -> bool:
@@ -295,6 +338,34 @@ class FavrLedger:
         if row is None:
             return default
         return bool(int(row["auto_heal_strict_state_floor"]))
+
+    def get_close_hold_policy(self, program_id: str, default: bool = False) -> bool:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT hold_payment_on_pending_review FROM close_policies WHERE program_id = ?",
+                (program_id,),
+            ).fetchone()
+        if row is None:
+            return default
+        return bool(int(row["hold_payment_on_pending_review"]))
+
+    def get_closed_period_program(self, period_ym: str, program_id: str) -> FavrProgramConfig:
+        """Return the frozen close-time FavrProgramConfig when stored, else current program config."""
+        period_ym = canonical_period_ym(period_ym)
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT policy_snapshot_json FROM period_closes WHERE period_ym = ?",
+                (period_ym,),
+            ).fetchone()
+        if row is not None and row["policy_snapshot_json"]:
+            try:
+                snap = json.loads(row["policy_snapshot_json"])
+                progs = snap.get("programs") if isinstance(snap, dict) else None
+                if isinstance(progs, dict) and program_id in progs:
+                    return FavrProgramConfig.model_validate(progs[program_id])
+            except Exception:
+                pass
+        return self.get_program(program_id)
 
     def list_program_ids(self) -> list[str]:
         with self._connect() as conn:
@@ -492,6 +563,7 @@ class FavrLedger:
         store: SnapshotStore,
         auto_heal_strict_state_floor: bool = False,
         enforce_sequential: bool = True,
+        hold_payment_on_pending_review: bool = False,
     ) -> dict[str, Any]:
         """Close and cryptographically seal one monthly FAVR payroll period."""
         return self.close_month_multi_profile(
@@ -500,6 +572,7 @@ class FavrLedger:
             store=store,
             auto_heal_strict_state_floor=auto_heal_strict_state_floor,
             enforce_sequential=enforce_sequential,
+            hold_payment_on_pending_review=hold_payment_on_pending_review,
         )
 
     def close_month_multi_profile(
@@ -510,10 +583,18 @@ class FavrLedger:
         auto_heal_strict_state_floor: bool = False,
         dry_run: bool = False,
         enforce_sequential: bool = True,
+        hold_payment_on_pending_review: bool = False,
     ) -> dict[str, Any]:
         """Close one or more FAVR vehicle profiles for a month, consolidating payroll/GL/941."""
         if not program_ids:
             raise ValueError("program_ids must contain at least one program_id")
+        clean_pids = [p.strip() for p in program_ids if p.strip()]
+        if not clean_pids or len(clean_pids) != len(program_ids):
+            raise ValueError("program_ids must contain non-empty program_ids")
+        if len(set(clean_pids)) != len(clean_pids):
+            raise ValueError(f"Duplicate program_id supplied in program_ids={clean_pids}")
+        program_ids = clean_pids
+
         period_ym = canonical_period_ym(period_ym)
         year_str, month_str = period_ym.split("-")
         year, month = int(year_str), int(month_str)
@@ -532,10 +613,39 @@ class FavrLedger:
                 raise PeriodAlreadyClosedError(f"Period {period_ym} is already closed and sealed.")
 
             closed_year_rows = conn.execute(
-                "SELECT period_ym FROM period_closes WHERE tax_year = ? ORDER BY period_ym ASC",
+                "SELECT period_ym, plan_compliant, policy_snapshot_json FROM period_closes WHERE tax_year = ? ORDER BY period_ym ASC",
                 (year,),
             ).fetchall()
             closed_year_set = {canonical_period_ym(str(r["period_ym"])) for r in closed_year_rows}
+            prior_year_payor_failed = False
+            prior_failed_profiles: set[str] = set()
+            prior_had_compliant = False
+            for cr in closed_year_rows:
+                pym = canonical_period_ym(str(cr["period_ym"]))
+                if pym >= period_ym:
+                    continue
+                if int(cr["plan_compliant"]) == 1:
+                    prior_had_compliant = True
+                snap_raw = cr["policy_snapshot_json"] if "policy_snapshot_json" in cr.keys() else "{}"
+                parsed_snap: dict[str, Any] = {}
+                if snap_raw:
+                    try:
+                        parsed_snap = json.loads(snap_raw)
+                    except Exception:
+                        parsed_snap = {}
+                if parsed_snap and "payor_floor_ok" in parsed_snap:
+                    if not parsed_snap.get("payor_floor_ok", True):
+                        prior_year_payor_failed = True
+                    for pv_pid, pv_ok in (parsed_snap.get("profile_verdicts") or {}).items():
+                        if not pv_ok:
+                            prior_failed_profiles.add(str(pv_pid))
+                elif int(cr["plan_compliant"]) == 0:
+                    prior_year_payor_failed = True
+
+            pending_review_rows = conn.execute(
+                "SELECT decl_id FROM declaration_reviews WHERE status = 'pending'"
+            ).fetchall()
+            pending_review_decl_ids = {str(r["decl_id"]) for r in pending_review_rows}
 
             emp_rows = conn.execute("SELECT employee_id, employee_json FROM employees ORDER BY employee_id").fetchall()
             all_employees = [
@@ -552,10 +662,14 @@ class FavrLedger:
                 "SELECT decl_id, declaration_json FROM declarations WHERE submitted_date <= ? ORDER BY submitted_date ASC, coverage_start_date ASC",
                 (month_end.isoformat(),),
             ).fetchall()
-            all_decls = [
-                VehicleDeclaration.model_validate_json(self._unseal_text(r["declaration_json"], aad=f"decl:{r['decl_id']}"))
-                for r in decl_rows
-            ]
+            all_decls: list[VehicleDeclaration] = []
+            decl_ids_by_emp: dict[str, list[str]] = {}
+            for r in decl_rows:
+                dec_obj = VehicleDeclaration.model_validate_json(
+                    self._unseal_text(r["declaration_json"], aad=f"decl:{r['decl_id']}")
+                )
+                all_decls.append(dec_obj)
+                decl_ids_by_emp.setdefault(dec_obj.employee_id, []).append(str(r["decl_id"]))
 
             trip_rows = conn.execute(
                 "SELECT trip_id, trip_json FROM mileage_trips WHERE period_ym = ?", (period_ym,)
@@ -607,6 +721,34 @@ class FavrLedger:
                         "event_type": er["event_type"],
                         "payload": json.loads(er["payload_json"]),
                     }
+                )
+
+            configured_pids = {
+                str(r["program_id"])
+                for r in conn.execute("SELECT program_id FROM programs").fetchall()
+            }
+            active_pids_in_month: set[str] = set()
+            for emp_chk in all_employees:
+                if emp_chk.program_id not in configured_pids:
+                    continue
+                eff_hire = emp_chk.hire_date
+                eff_term = emp_chk.termination_date
+                for ev in events_by_emp.get(emp_chk.employee_id, []):
+                    if ev["event_type"] == "termination":
+                        eff_term = date.fromisoformat(ev["payload"]["termination_date"])
+                    elif ev["event_type"] == "rehire":
+                        eff_hire = date.fromisoformat(
+                            str(ev["payload"].get("hire_date") or ev["effective_date"].isoformat())
+                        )
+                        eff_term = None
+                if eff_hire <= month_end and (eff_term is None or eff_term >= month_start):
+                    active_pids_in_month.add(emp_chk.program_id)
+
+            missing_active_pids = sorted(active_pids_in_month - set(program_ids))
+            if missing_active_pids:
+                raise ValueError(
+                    f"Partial close rejected for {period_ym}: active profiles {missing_active_pids} omitted; "
+                    f"close all active profiles together ({sorted(active_pids_in_month)})."
                 )
 
             use_profile_filter = len(program_ids) > 1 or any(e.program_id != "MAIN" for e in all_employees)
@@ -696,16 +838,27 @@ class FavrLedger:
                 std_cost = q_cent(std_auto.invoice_price if std_auto.invoice_price is not None else std_auto.msrp)
                 employees = [e for e in all_employees if e.program_id == pid] if use_profile_filter else list(all_employees)
 
-                max_local_std = std_cost
+                chosen_basis = (
+                    q_cent(program.standard_auto_cost_override)
+                    if program.standard_auto_cost_override is not None
+                    else std_cost
+                )
+                max_local_std = chosen_basis
+                min_statutory_bound = store.get_max_standard_auto_cost(year)
                 ret_yrs = max(1, program.retention_years)
                 if std_auto.invoice_price is not None:
                     for e_chk in employees:
                         ann_tax, _, _ = store.get_dmv_and_tax(
                             e_chk.residence.state, std_cost, ret_yrs, zip_code=e_chk.residence.zip_code
                         )
-                        loc_tot = q_cent(std_cost + (q_cent(ann_tax) * Decimal(ret_yrs)))
+                        c_basis, loc_tot, stat_bound = evaluate_standard_auto_ceiling(
+                            program, std_auto, q_cent(ann_tax), store
+                        )
+                        chosen_basis = c_basis
                         if loc_tot > max_local_std:
                             max_local_std = loc_tot
+                        if stat_bound < min_statutory_bound:
+                            min_statutory_bound = stat_bound
 
                 active_employees: list[tuple[Employee, int, list[dict[str, Any]]]] = []
                 for emp in employees:
@@ -755,6 +908,13 @@ class FavrLedger:
                     emp_program_map[eid] = pid
                     reasons: list[str] = []
                     emp_decls = decls_by_emp.get(eid, [])
+                    emp_decl_ids = decl_ids_by_emp.get(eid, [])
+                    latest_decl_id = emp_decl_ids[-1] if emp_decl_ids else None
+                    payment_held_pending = (
+                        hold_payment_on_pending_review
+                        and latest_decl_id is not None
+                        and latest_decl_id in pending_review_decl_ids
+                    )
 
                     if eff_emp.is_control_employee:
                         reasons.append("IRS-6.05-CONTROL-EMPLOYEE")
@@ -892,6 +1052,13 @@ class FavrLedger:
                             reasons.append("IRS-6.05-MIN-MILEAGE-ANNUAL")
                             annual_cliff_failed = True
 
+                    if payment_held_pending:
+                        fixed_paid = Decimal("0.00")
+                        variable_paid = Decimal("0.00")
+                        high_mileage_paid = Decimal("0.00")
+                        dep_in_fixed = Decimal("0.00")
+                        reasons.append("POLICY-HOLD-PENDING-INSURANCE-REVIEW")
+
                     candidate_rows.append(
                         {
                             "employee": eff_emp,
@@ -915,6 +1082,8 @@ class FavrLedger:
                         "pid": pid,
                         "program": program,
                         "std_cost": std_cost,
+                        "chosen_basis": chosen_basis,
+                        "min_statutory_bound": min_statutory_bound,
                         "max_local_std": max_local_std,
                         "candidate_rows": candidate_rows,
                     }
@@ -948,12 +1117,15 @@ class FavrLedger:
                 if all_qualifying_intervals
                 else 0
             )
-            payor_floor_ok = min_sim_payor >= int(rules["min_employees"])
+            payor_floor_ok = (not prior_year_payor_failed) and (min_sim_payor >= int(rules["min_employees"]))
+            reclaimed_prior_periods = False
 
             for batch in per_profile_batches:
                 pid = batch["pid"]
                 program = batch["program"]
                 std_cost = batch["std_cost"]
+                chosen_basis = batch["chosen_basis"]
+                min_statutory_bound = batch["min_statutory_bound"]
                 max_local_std = batch["max_local_std"]
                 candidate_rows = batch["candidate_rows"]
 
@@ -976,8 +1148,10 @@ class FavrLedger:
                 max_irs_cost = store.get_max_standard_auto_cost(year)
                 prof_ok = (
                     payor_floor_ok
+                    and (pid not in prior_failed_profiles)
                     and len(qualifying) > 0
                     and mgmt_ok
+                    and chosen_basis <= min_statutory_bound
                     and std_cost <= max_irs_cost
                     and max_local_std <= max_irs_cost
                     and program.retention_years >= int(rules["min_retention_years"])
@@ -993,7 +1167,11 @@ class FavrLedger:
                         auto_healed_count += 1
                     reasons = list(row["reasons"])
                     if not prof_ok and not reasons:
-                        reasons.append("IRS-6.01-PLAN-DISQUALIFIED")
+                        reasons.append(
+                            "IRS-6.01-PRIOR-PERIOD-PLAN-DISQUALIFIED"
+                            if prior_year_payor_failed
+                            else "IRS-6.01-PLAN-DISQUALIFIED"
+                        )
 
                     emp_ok = prof_ok and (len(reasons) == 0)
                     base_favr = q_cent(row["fixed_paid"] + row["variable_paid"])
@@ -1005,12 +1183,17 @@ class FavrLedger:
                     if emp_ok:
                         tax_free = q_cent(base_favr + true_up)
                         taxable_excess = Decimal("0.00")
-                    elif month == 12 and row["annual_cliff_failed"]:
+                    elif (month == 12 and row["annual_cliff_failed"]) or (
+                        not prof_ok and prior_had_compliant and prior_info["tax_free"] > Decimal("0.00")
+                    ):
                         ytd_base = q_cent(prior_info["base_favr"] + base_favr)
                         ytd_cap = q_cent(prior_info["irs_cap"] + irs_cap)
                         target_ytd_excess = q_cent(max(Decimal("0.00"), ytd_base - ytd_cap))
                         taxable_excess = q_cent(target_ytd_excess - prior_info["taxable_excess"])
                         tax_free = q_cent(base_favr + true_up - taxable_excess)
+                        period_only_excess = q_cent(max(Decimal("0.00"), base_favr - min(base_favr, irs_cap)))
+                        if taxable_excess > period_only_excess:
+                            reclaimed_prior_periods = True
                     else:
                         tax_free_base = min(base_favr, irs_cap)
                         tax_free = q_cent(tax_free_base + true_up)
@@ -1055,10 +1238,10 @@ class FavrLedger:
                         }
                     )
 
-            # Year-end mileage reconciliation for separated employees who left before December (#6)
+            # Year-end & mid-year plan-disqualification reconciliation for separated employees who left earlier (#2, #6)
             emp_lookup = {e.employee_id: e for e in all_employees}
             sep_handled: set[str] = set()
-            if month == 12:
+            if month == 12 or (not all_profiles_compliant and prior_had_compliant):
                 default_prog = programs_by_pid[program_ids[0]]
                 for eid, prior_info in sorted(ytd_prior.items()):
                     if eid in emp_ids_seen or eid not in emp_lookup:
@@ -1082,12 +1265,16 @@ class FavrLedger:
                         )
                         * yr_proration
                     )
-                    if prior_info["miles"] < req_yr_miles:
+                    sep_mileage_failed = (month == 12 and prior_info["miles"] < req_yr_miles)
+                    sep_plan_disq = not profile_verdicts.get(raw_emp.program_id, all_profiles_compliant)
+                    if sep_mileage_failed or sep_plan_disq:
                         ytd_base = prior_info["base_favr"]
                         ytd_cap = prior_info["irs_cap"]
                         target_ytd_excess = q_cent(max(Decimal("0.00"), ytd_base - ytd_cap))
                         reclass_excess = q_cent(target_ytd_excess - prior_info["taxable_excess"])
                         if reclass_excess != Decimal("0.00") or eid in adj_by_emp:
+                            if reclass_excess > Decimal("0.00"):
+                                reclaimed_prior_periods = True
                             sep_handled.add(eid)
                             emp_adj = adj_by_emp.get(eid, {"tax_free": Decimal("0.00"), "taxable": Decimal("0.00"), "true_up": Decimal("0.00")})
                             true_up = emp_adj["true_up"]
@@ -1099,6 +1286,11 @@ class FavrLedger:
                             tot_true_up = q_cent(tot_true_up + true_up)
                             tot_fica = q_cent(tot_fica + fica)
                             stored_emp_name = f"[ENC:{eff_sep.employee_id}]" if self.pii_vault is not None else eff_sep.name
+                            sep_reason = (
+                                "IRS-6.05-MIN-MILEAGE-ANNUAL-SEPARATED"
+                                if sep_mileage_failed
+                                else "IRS-6.01-PLAN-DISQUALIFIED-SEPARATED"
+                            )
                             line_items.append(
                                 {
                                     "period_ym": period_ym,
@@ -1119,7 +1311,7 @@ class FavrLedger:
                                     "employer_fica_tax": str(fica),
                                     "depreciation_in_fixed": "0.00",
                                     "compliant": 0,
-                                    "reasons_json": json.dumps(["IRS-6.05-MIN-MILEAGE-ANNUAL-SEPARATED"]),
+                                    "reasons_json": json.dumps([sep_reason]),
                                 }
                             )
 
@@ -1173,6 +1365,32 @@ class FavrLedger:
             )
             seal_sha256 = hashlib.sha256(seal_payload.encode("utf-8")).hexdigest()
 
+            policy_snapshot_json = json.dumps(
+                {
+                    "programs": {
+                        pid: p.model_dump(mode="json")
+                        for pid, p in programs_by_pid.items()
+                        if p is not None
+                    },
+                    "payor_floor_ok": payor_floor_ok,
+                    "profile_verdicts": profile_verdicts,
+                    "hold_payment_on_pending_review": hold_payment_on_pending_review,
+                },
+                sort_keys=True,
+            )
+
+            prior_quarters_affected = (
+                sorted(
+                    {
+                        ((int(p.split("-")[1]) - 1) // 3) + 1
+                        for p in closed_year_set
+                        if p < period_ym and (((int(p.split("-")[1]) - 1) // 3) + 1) < quarter
+                    }
+                )
+                if reclaimed_prior_periods
+                else []
+            )
+
             if not dry_run:
                 try:
                     conn.execute(
@@ -1180,8 +1398,8 @@ class FavrLedger:
                         INSERT INTO period_closes (
                             period_ym, tax_year, quarter, snapshot_id, snapshot_sha256,
                             plan_compliant, qualifying_count, total_tax_free, total_taxable_wages,
-                            total_true_up, total_employer_fica, seal_sha256
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            total_true_up, total_employer_fica, seal_sha256, policy_snapshot_json
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                         (
                             period_ym,
@@ -1196,6 +1414,7 @@ class FavrLedger:
                             str(tot_true_up),
                             str(tot_fica),
                             seal_sha256,
+                            policy_snapshot_json,
                         ),
                     )
                 except DatabaseIntegrityError as exc:
@@ -1253,6 +1472,9 @@ class FavrLedger:
             "auto_healed_count": auto_healed_count,
             "total_employer_fica": str(tot_fica),
             "seal_sha256": seal_sha256,
+            "hold_payment_on_pending_review": hold_payment_on_pending_review,
+            "prior_quarters_affected": prior_quarters_affected,
+            "form_941x_recommended": bool(prior_quarters_affected),
         }
         if dry_run:
             res["line_items"] = self._hydrate_employee_names([dict(li) for li in line_items])
@@ -1297,6 +1519,181 @@ class FavrLedger:
             "total_employer_fica": str(tot_fica),
         }
 
+    @staticmethod
+    def _build_cadence_installments(
+        tax_year: int,
+        erows: list[Any],
+        cadence: str,
+        emp: Employee | None,
+    ) -> list[dict[str, Any]]:
+        """Build dated fixed/depreciation installments matching the program's payment cadence."""
+        if cadence == "quarterly":
+            q_buckets: dict[int, list[Any]] = {}
+            for r in erows:
+                _, m_s = canonical_period_ym(str(r["period_ym"])).split("-")
+                q_idx = ((int(m_s) - 1) // 3) + 1
+                q_buckets.setdefault(q_idx, []).append(r)
+            q_out: list[dict[str, Any]] = []
+            for q_idx, qrows in sorted(q_buckets.items()):
+                q_end_m = q_idx * 3
+                q_pay_dt = date(tax_year, q_end_m, calendar.monthrange(tax_year, q_end_m)[1]).isoformat()
+                q_fixed = q_cent(sum((Decimal(x["fixed_paid"]) for x in qrows), Decimal("0.00")))
+                q_dep = q_cent(sum((Decimal(x["depreciation_in_fixed"]) for x in qrows), Decimal("0.00")))
+                q_act = sum(int(x["active_days"]) for x in qrows)
+                q_dim = sum(int(x["days_in_month"]) for x in qrows)
+                q_out.append(
+                    {
+                        "period_ym": f"{tax_year:04d}-Q{q_idx}",
+                        "cadence": "quarterly",
+                        "payment_date": q_pay_dt,
+                        "active_days": q_act,
+                        "days_in_month": q_dim,
+                        "fixed_paid": str(q_fixed),
+                        "depreciation_in_fixed": str(q_dep),
+                    }
+                )
+            return q_out
+
+        # For biweekly / weekly / semi_monthly / monthly, generate canonical dated periods and intersect with active windows
+        if cadence in {"biweekly", "weekly"}:
+            step_days = 14 if cadence == "biweekly" else 7
+            yr_start = date(tax_year, 1, 1)
+            yr_end = date(tax_year, 12, 31)
+            raw_periods: list[tuple[date, date, date]] = []
+            cur = yr_start
+            while cur <= yr_end:
+                p_end = min(yr_end, cur + timedelta(days=step_days - 1))
+                raw_periods.append((cur, p_end, p_end))
+                cur = p_end + timedelta(days=1)
+
+            # Build per-month active window & proportionally allocate exact pennies across overlapping pay periods
+            schedule_by_pay: dict[str, dict[str, Any]] = {}
+            for r in erows:
+                pym = canonical_period_ym(str(r["period_ym"]))
+                y_s, m_s = pym.split("-")
+                y_i, m_i = int(y_s), int(m_s)
+                dim = int(r["days_in_month"])
+                act_days = int(r["active_days"])
+                m_fixed = q_cent(r["fixed_paid"])
+                m_dep = q_cent(r["depreciation_in_fixed"])
+                if act_days <= 0:
+                    if m_fixed != Decimal("0.00") or m_dep != Decimal("0.00"):
+                        m_dt = date(y_i, m_i, dim).isoformat()
+                        schedule_by_pay[f"SEP-{pym}"] = {
+                            "period_ym": pym,
+                            "cadence": cadence,
+                            "payment_date": m_dt,
+                            "active_days": 0,
+                            "days_in_month": dim,
+                            "fixed_paid": str(m_fixed),
+                            "depreciation_in_fixed": str(m_dep),
+                        }
+                    continue
+                m_start = date(y_i, m_i, 1)
+                m_end = date(y_i, m_i, dim)
+                act_start = max(m_start, emp.hire_date) if emp is not None else m_start
+                if act_start > m_end:
+                    act_start = m_start
+                act_end = min(m_end, act_start + timedelta(days=act_days - 1))
+                if emp is not None and emp.termination_date is not None and emp.termination_date < m_end:
+                    act_end = min(m_end, emp.termination_date)
+                    act_start = max(m_start, act_end - timedelta(days=act_days - 1))
+
+                overlaps: list[tuple[date, date, date, int]] = []
+                for ps, pe, pdt in raw_periods:
+                    os_d = max(act_start, ps)
+                    oe_d = min(act_end, pe)
+                    if os_d <= oe_d:
+                        overlaps.append((ps, pe, pdt, (oe_d - os_d).days + 1))
+
+                tot_ov = sum(x[3] for x in overlaps) or 1
+                rem_fixed = m_fixed
+                rem_dep = m_dep
+                for idx_o, (_ps, _pe, pdt, odays) in enumerate(overlaps):
+                    if idx_o == len(overlaps) - 1:
+                        part_fixed = rem_fixed
+                        part_dep = rem_dep
+                    else:
+                        frac = Decimal(odays) / Decimal(tot_ov)
+                        part_fixed = q_cent(m_fixed * frac)
+                        part_dep = q_cent(m_dep * frac)
+                        rem_fixed = q_cent(rem_fixed - part_fixed)
+                        rem_dep = q_cent(rem_dep - part_dep)
+                    k = f"{pdt.isoformat()}|{pym}"
+                    if k in schedule_by_pay:
+                        cur_e = schedule_by_pay[k]
+                        cur_e["active_days"] += odays
+                        cur_e["fixed_paid"] = str(q_cent(Decimal(cur_e["fixed_paid"]) + part_fixed))
+                        cur_e["depreciation_in_fixed"] = str(q_cent(Decimal(cur_e["depreciation_in_fixed"]) + part_dep))
+                    else:
+                        schedule_by_pay[k] = {
+                            "period_ym": pym,
+                            "cadence": cadence,
+                            "payment_date": pdt.isoformat(),
+                            "active_days": odays,
+                            "days_in_month": step_days,
+                            "fixed_paid": str(part_fixed),
+                            "depreciation_in_fixed": str(part_dep),
+                        }
+            return [schedule_by_pay[k] for k in sorted(schedule_by_pay.keys())]
+
+        if cadence == "semi_monthly":
+            sm_out: list[dict[str, Any]] = []
+            for r in erows:
+                pym = canonical_period_ym(str(r["period_ym"]))
+                y_s, m_s = pym.split("-")
+                y_i, m_i = int(y_s), int(m_s)
+                dim = int(r["days_in_month"])
+                m_fixed = q_cent(r["fixed_paid"])
+                m_dep = q_cent(r["depreciation_in_fixed"])
+                act_days = int(r["active_days"])
+                half1_f = q_cent(m_fixed / Decimal("2"))
+                half2_f = q_cent(m_fixed - half1_f)
+                half1_d = q_cent(m_dep / Decimal("2"))
+                half2_d = q_cent(m_dep - half1_d)
+                sm_out.append(
+                    {
+                        "period_ym": pym,
+                        "cadence": "semi_monthly",
+                        "payment_date": date(y_i, m_i, 15).isoformat(),
+                        "active_days": act_days // 2,
+                        "days_in_month": 15,
+                        "fixed_paid": str(half1_f),
+                        "depreciation_in_fixed": str(half1_d),
+                    }
+                )
+                sm_out.append(
+                    {
+                        "period_ym": pym,
+                        "cadence": "semi_monthly",
+                        "payment_date": date(y_i, m_i, dim).isoformat(),
+                        "active_days": act_days - (act_days // 2),
+                        "days_in_month": dim - 15,
+                        "fixed_paid": str(half2_f),
+                        "depreciation_in_fixed": str(half2_d),
+                    }
+                )
+            return sm_out
+
+        # Default monthly
+        m_out: list[dict[str, Any]] = []
+        for r in erows:
+            pym = canonical_period_ym(str(r["period_ym"]))
+            y_s, m_s = pym.split("-")
+            dim = int(r["days_in_month"])
+            m_out.append(
+                {
+                    "period_ym": pym,
+                    "cadence": "monthly",
+                    "payment_date": date(int(y_s), int(m_s), dim).isoformat(),
+                    "active_days": int(r["active_days"]),
+                    "days_in_month": dim,
+                    "fixed_paid": str(r["fixed_paid"]),
+                    "depreciation_in_fixed": str(r["depreciation_in_fixed"]),
+                }
+            )
+        return m_out
+
     def annual_w2_summary(self, tax_year: int) -> list[dict[str, Any]]:
         """Compute annual Form W-2 Box 12 Code L and Box 1/3/5 taxable totals per employee."""
         with self._connect() as conn:
@@ -1308,6 +1705,13 @@ class FavrLedger:
                 """,
                 (f"{tax_year:04d}-%",),
             ).fetchall()
+            prog_rows = conn.execute("SELECT program_id, config_json FROM programs").fetchall()
+
+        progs_map: dict[str, FavrProgramConfig] = {
+            str(pr["program_id"]): FavrProgramConfig.model_validate_json(pr["config_json"])
+            for pr in prog_rows
+        }
+        emps_map: dict[str, Employee] = {e.employee_id: e for e in self.list_employees()}
 
         grouped: dict[str, list[Any]] = {}
         for r in rows:
@@ -1330,16 +1734,12 @@ class FavrLedger:
             # 2026 IRS Form W-2 / W-3 Code L instructions: report nontaxable portion in Box 12 Code L
             # ONLY when reimbursement exceeded the substantiated / accountable-plan limit (taxable > 0).
             box_12l_reportable = tax_free if taxable_total > Decimal("0.00") else Decimal("0.00")
-            dep_schedule = [
-                {
-                    "period_ym": r["period_ym"],
-                    "active_days": int(r["active_days"]),
-                    "days_in_month": int(r["days_in_month"]),
-                    "fixed_paid": str(r["fixed_paid"]),
-                    "depreciation_in_fixed": str(r["depreciation_in_fixed"]),
-                }
-                for r in erows
-            ]
+            emp_obj = emps_map.get(eid)
+            prog_obj = progs_map.get(emp_obj.program_id if emp_obj else "MAIN") or (
+                next(iter(progs_map.values()), None)
+            )
+            cadence = prog_obj.payment_cadence if prog_obj is not None else "monthly"
+            dep_schedule = self._build_cadence_installments(tax_year, erows, cadence, emp_obj)
 
             out.append(
                 {

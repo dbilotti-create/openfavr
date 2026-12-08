@@ -52,6 +52,7 @@ def parse_mileage_csv(
     csv_path_or_text: Path | str,
     default_employee_id: str = "EMP001",
     allow_file_path: bool = True,
+    received_date: date | None = None,
 ) -> list[MileageTrip]:
     """Parse mileage trip CSV supporting OpenFAVR, MileIQ, Stride, and Everlance column aliases."""
     if isinstance(csv_path_or_text, Path):
@@ -79,18 +80,25 @@ def parse_mileage_csv(
 
     col_map = {field: _resolve_col(headers_lower, field) for field in COLUMN_ALIASES}
     trips: list[MileageTrip] = []
+    default_sub_iso = (received_date or date.today()).isoformat()
     auto_key_counts: Counter[str] = Counter()
     for _idx, row in enumerate(reader, start=1):
         emp_id = (row.get(col_map["employee_id"] or "") or default_employee_id).strip()
         raw_trip_date = (row.get(col_map["trip_date"] or "") or "").strip()
-        raw_sub_date = (row.get(col_map["submitted_date"] or "") or raw_trip_date).strip()
+        raw_sub_date = (row.get(col_map["submitted_date"] or "") or default_sub_iso).strip()
         origin = (row.get(col_map["origin"] or "") or "").strip()
         destination = (row.get(col_map["destination"] or "") or "").strip()
         purpose = (row.get(col_map["business_purpose"] or "") or "").strip()
         raw_miles = (row.get(col_map["miles"] or "") or "0").strip()
-        classification = ((row.get(col_map["classification"] or "") or "business").strip().lower())
-        if classification not in ("business", "personal", "commute"):
+        raw_class = (row.get(col_map["classification"] or "") or "business").strip().lower()
+        if raw_class in ("business", "biz", "work"):
             classification = "business"
+        elif raw_class in ("commute", "commuting"):
+            classification = "commute"
+        elif raw_class in ("personal", "non-business", "nonbusiness"):
+            classification = "personal"
+        else:
+            classification = "unknown"
 
         explicit_id = (row.get(col_map["trip_id"] or "") or "").strip()
         if explicit_id:
@@ -146,7 +154,7 @@ def audit_mileage_logs(
         trip_errors: list[TripAuditIssue] = []
 
         emp = emp_map.get(trip.employee_id)
-        if emp_map and emp is None:
+        if emp is None:
             trip_errors.append(
                 TripAuditIssue(
                     trip_id=trip.trip_id,
@@ -199,7 +207,18 @@ def audit_mileage_logs(
                 )
             )
 
-        if trip.classification != "business":
+        if trip.classification == "unknown":
+            trip_errors.append(
+                TripAuditIssue(
+                    trip_id=trip.trip_id,
+                    employee_id=trip.employee_id,
+                    severity="ERROR",
+                    rule_id="IRC-274D-UNKNOWN-CLASSIFICATION",
+                    citation="IRC §274(d) & Treas. Reg. §1.274-5T",
+                    message="Trip uses unrecognized classification; explicit 'business' category required.",
+                )
+            )
+        elif trip.classification != "business":
             trip_errors.append(
                 TripAuditIssue(
                     trip_id=trip.trip_id,

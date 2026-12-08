@@ -91,13 +91,18 @@ def test_production_secrets_and_compose_hardening(monkeypatch: pytest.MonkeyPatc
     with pytest.raises(RuntimeError, match="OPENFAVR_DOWNLOAD_SECRET"):
         DownloadSigner.from_env()
 
-    monkeypatch.setenv("OPENFAVR_DOWNLOAD_SECRET", "super-secret-prod-key")
+    monkeypatch.setenv("OPENFAVR_DOWNLOAD_SECRET", "short")
+    with pytest.raises(RuntimeError, match="32 characters"):
+        DownloadSigner.from_env()
+
+    monkeypatch.setenv("OPENFAVR_DOWNLOAD_SECRET", "super-secret-prod-key-0123456789abcdef")
     signer = DownloadSigner.from_env()
     tok = signer.sign("document", "doc-1")
     assert signer.verify(tok) == ("document", "doc-1")
 
     compose_text = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     assert "${OPENFAVR_DOWNLOAD_SECRET:?Set OPENFAVR_DOWNLOAD_SECRET in .env}" in compose_text
+    assert "${OPENFAVR_PII_KEY:?Set OPENFAVR_PII_KEY in .env}" in compose_text
     assert "127.0.0.1:8025:8025" in compose_text
     assert "127.0.0.1:1025:1025" in compose_text
 

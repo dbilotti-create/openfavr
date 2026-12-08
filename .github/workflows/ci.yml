@@ -39,13 +39,13 @@ jobs:
           pytest -v -s
       - name: Validate Docker & Production Compose Configuration
         run: |
-          OPENFAVR_DOWNLOAD_SECRET=ci-dummy docker compose config --quiet
-          OPENFAVR_PII_KEY=ci-dummy OPENFAVR_DOWNLOAD_SECRET=ci-dummy POSTGRES_PASSWORD=ci-dummy docker compose -f docker-compose.prod.yml config --quiet
+          OPENFAVR_PII_KEY=ci-dummy-pii-key-32bytes-placeholder OPENFAVR_DOWNLOAD_SECRET=ci-dummy-download-secret-32chars!! docker compose config --quiet
+          OPENFAVR_PII_KEY=ci-dummy-pii-key-32bytes-placeholder OPENFAVR_DOWNLOAD_SECRET=ci-dummy-download-secret-32chars!! POSTGRES_PASSWORD=ci-dummy docker compose -f docker-compose.prod.yml config --quiet
           docker run --rm -e OPENFAVR_DOMAIN=favr.example.com -e OPENFAVR_ADMIN_EMAIL=ops@example.com -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.8-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Launch Multi-Container Docker Compose Stack & Smoke Test
         run: |
           export OPENFAVR_PII_KEY="$(python -c 'from openfavr.crypto import PiiVault; print(PiiVault.generate_key())')"
-          export OPENFAVR_DOWNLOAD_SECRET="ci-download-secret-verify"
+          export OPENFAVR_DOWNLOAD_SECRET="ci-download-secret-verify-32-chars-minimum"
           docker compose up --build -d
           trap 'docker compose down -v' EXIT
           sleep 6

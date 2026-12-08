@@ -72,7 +72,27 @@ def _render_lines_to_pdf(
         for seg, fontsize in chunk:
             page.insert_text((44, y), seg, fontsize=fontsize)
             y += 14.5
-    doc.save(str(out))
+    doc.set_metadata(
+        {
+            "title": title,
+            "author": "OpenFAVR",
+            "subject": subtitle,
+            "creator": "OpenFAVR",
+            "producer": "OpenFAVR",
+            "creationDate": "D:20260101000000Z",
+            "modDate": "D:20260101000000Z",
+        }
+    )
+    pdf_bytes = doc.tobytes(garbage=3, deflate=True, clean=True, no_new_id=True)
+    # Normalize PDF trailer /ID array to fixed bytes so identical logical inputs yield identical SHA-256
+    import re as _re
+
+    pdf_bytes = _re.sub(
+        rb"/ID\s*\[\s*<[0-9A-Fa-f]+>\s*<[0-9A-Fa-f]+>\s*\]",
+        b"/ID [<00000000000000000000000000000000> <00000000000000000000000000000000>]",
+        pdf_bytes,
+    )
+    out.write_bytes(pdf_bytes)
     doc.close()
     return out
 
@@ -124,9 +144,14 @@ def render_section_607_pdf(
         lines.append("")
         lines.append("=== Periodic Fixed-Payment Depreciation Breakdown (§6.07(2)(b)) ===")
         for item in schedule:
+            dt_tag = (
+                f" | {item['cadence']} paid {item['payment_date']}"
+                if item.get("payment_date") and item.get("cadence")
+                else (f" | paid {item['payment_date']}" if item.get("payment_date") else "")
+            )
             lines.append(
                 f"  {item['period_ym']}: active_days={item['active_days']}/{item['days_in_month']} | "
-                f"fixed_paid=${item['fixed_paid']} | depreciation_in_fixed=${item['depreciation_in_fixed']}"
+                f"fixed_paid=${item['fixed_paid']} | depreciation_in_fixed=${item['depreciation_in_fixed']}{dt_tag}"
             )
     lines.extend(
         [

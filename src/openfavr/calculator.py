@@ -54,6 +54,36 @@ def compute_coverage_proration(employee: Employee, tax_year: int) -> tuple[int, 
     return covered_days, days_in_year, proration_factor
 
 
+def evaluate_standard_auto_ceiling(
+    program: FavrProgramConfig,
+    std_auto: StandardAutomobile,
+    annual_sales_tax: Decimal,
+    store: SnapshotStore,
+) -> tuple[Decimal, Decimal, Decimal]:
+    """Return (chosen_basis, local_invoice_plus_tax, statutory_upper_bound) per Rev. Proc. 2019-46 §6.02(6)."""
+    retention = Decimal(max(1, program.retention_years))
+    max_irs_cost = store.get_max_standard_auto_cost(program.tax_year)
+    if std_auto.invoice_price is not None:
+        invoice = q_cent(std_auto.invoice_price)
+        local_total = q_cent(invoice + (q_cent(annual_sales_tax) * retention))
+        local_95_cap = q_cent(local_total * Decimal("0.95"))
+        statutory_bound = min(max_irs_cost, local_95_cap)
+        chosen_basis = (
+            q_cent(program.standard_auto_cost_override)
+            if program.standard_auto_cost_override is not None
+            else invoice
+        )
+    else:
+        chosen_basis = (
+            q_cent(program.standard_auto_cost_override)
+            if program.standard_auto_cost_override is not None
+            else q_cent(std_auto.msrp)
+        )
+        local_total = q_cent(chosen_basis + (q_cent(annual_sales_tax) * retention))
+        statutory_bound = max_irs_cost
+    return chosen_basis, local_total, statutory_bound
+
+
 def calculate_driver_rate(
     program: FavrProgramConfig,
     employee: Employee,
@@ -61,21 +91,36 @@ def calculate_driver_rate(
 ) -> DriverRate:
     """Calculate localized fixed (residence) and variable (territory) FAVR rates."""
     std_auto = resolve_standard_auto(program, store)
-    std_cost = q_cent(std_auto.invoice_price if std_auto.invoice_price is not None else std_auto.msrp)
+    retention_int = max(1, program.retention_years)
+    retention = Decimal(retention_int)
+    raw_basis = (
+        q_cent(program.standard_auto_cost_override)
+        if program.standard_auto_cost_override is not None
+        else q_cent(std_auto.invoice_price if std_auto.invoice_price is not None else std_auto.msrp)
+    )
+    annual_sales_tax_raw, annual_reg_prop, dmv_citation = store.get_dmv_and_tax(
+        employee.residence.state,
+        raw_basis,
+        retention_int,
+        zip_code=employee.residence.zip_code,
+    )
+    _, _, statutory_ceiling = evaluate_standard_auto_ceiling(
+        program, std_auto, q_cent(annual_sales_tax_raw), store
+    )
+    std_cost = min(raw_basis, statutory_ceiling)
     residual_pct, residual_source = resolve_residual_pct(program, store)
-    retention = Decimal(max(1, program.retention_years))
 
     # Fixed costs anchored to employee's residence base locality
     annual_depreciation = q_cent((std_cost * (Decimal("1.00") - residual_pct)) / retention)
     annual_sales_tax, annual_reg_prop, dmv_citation = store.get_dmv_and_tax(
         employee.residence.state,
         std_cost,
-        max(1, program.retention_years),
+        retention_int,
         zip_code=employee.residence.zip_code,
     )
     annual_sales_tax = q_cent(annual_sales_tax)
     annual_reg_prop = q_cent(annual_reg_prop)
-    local_std_auto_cost = q_cent(std_cost + (annual_sales_tax * retention))
+    local_std_auto_cost = q_cent(raw_basis + (q_cent(annual_sales_tax_raw) * retention))
 
     annual_insurance_raw, ins_granularity, ins_uncertainty, ins_citations = (
         store.get_insurance_estimate_with_citations(
@@ -133,6 +178,7 @@ def calculate_driver_rate(
     breakdown = RateBreakdown(
         standard_auto_cost=std_cost,
         local_standard_auto_cost=local_std_auto_cost,
+        local_standard_auto_ceiling=statutory_ceiling,
         residual_pct=residual_pct,
         residual_source=residual_source,
         annual_depreciation=annual_depreciation,

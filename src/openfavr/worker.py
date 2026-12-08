@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import imaplib
+import json
 import os
 import time
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -168,7 +169,7 @@ def run_worker_cycle(
             svc, ref_date, imap_client_factory=imap_client_factory
         )
 
-    return {
+    result = {
         "status": "ok",
         "as_of_date": ref_date.isoformat(),
         "program_id": program_id,
@@ -183,6 +184,24 @@ def run_worker_cycle(
         "ingested_details": ingested_emails,
         "failed_details": failed_emails,
     }
+    hb_target = os.environ.get("OPENFAVR_WORKER_HEARTBEAT", "").strip()
+    hb_path = Path(hb_target) if hb_target else (Path(str(db_path)).parent / ".worker_heartbeat.json" if "://" not in str(db_path) else Path("build/.worker_heartbeat.json"))
+    hb_path.parent.mkdir(parents=True, exist_ok=True)
+    hb_tmp = hb_path.with_suffix(".tmp")
+    hb_tmp.write_text(
+        json.dumps(
+            {
+                "status": "ok",
+                "epoch": time.time(),
+                "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+                "as_of_date": ref_date.isoformat(),
+                "pid": os.getpid(),
+            }
+        ),
+        encoding="utf-8",
+    )
+    os.replace(hb_tmp, hb_path)
+    return result
 
 
 def run_worker_loop(

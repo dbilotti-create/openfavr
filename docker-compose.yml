@@ -11,7 +11,7 @@ services:
       OPENFAVR_SNAPSHOT_DIR: /app/data/snapshots/2026-q4-r2
       OPENFAVR_PORTAL_DB: /data/state/openfavr_portal.sqlite
       OPENFAVR_EXPORT_DIR: /data/state/exports
-      OPENFAVR_PII_KEY: ${OPENFAVR_PII_KEY:-}
+      OPENFAVR_PII_KEY: ${OPENFAVR_PII_KEY:?Set OPENFAVR_PII_KEY in .env}
       OPENFAVR_PII_KEY_ID: ${OPENFAVR_PII_KEY_ID:-k1}
       OPENFAVR_DOWNLOAD_SECRET: ${OPENFAVR_DOWNLOAD_SECRET:?Set OPENFAVR_DOWNLOAD_SECRET in .env}
       OPENFAVR_RATEBOOK_DB: ${OPENFAVR_RATEBOOK_DB:-}
@@ -55,7 +55,7 @@ services:
       OPENFAVR_SNAPSHOT_DIR: /app/data/snapshots/2026-q4-r2
       OPENFAVR_PORTAL_DB: /data/state/openfavr_portal.sqlite
       OPENFAVR_EXPORT_DIR: /data/state/exports
-      OPENFAVR_PII_KEY: ${OPENFAVR_PII_KEY:-}
+      OPENFAVR_PII_KEY: ${OPENFAVR_PII_KEY:?Set OPENFAVR_PII_KEY in .env}
       OPENFAVR_SMTP_HOST: ${OPENFAVR_SMTP_HOST:-mailpit}
       OPENFAVR_SMTP_PORT: ${OPENFAVR_SMTP_PORT:-1025}
       OPENFAVR_SMTP_USE_TLS: ${OPENFAVR_SMTP_USE_TLS:-false}
@@ -69,6 +69,18 @@ services:
     depends_on:
       - openfavr
       - mailpit
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import json, os, pathlib, time; p=pathlib.Path(os.environ.get('OPENFAVR_WORKER_HEARTBEAT','/data/state/.worker_heartbeat.json')); d=json.loads(p.read_text()); assert d.get('status')=='ok' and (time.time()-float(d.get('epoch',0)))<7500",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     restart: unless-stopped
 
   mailpit:

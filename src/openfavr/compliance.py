@@ -299,18 +299,35 @@ def evaluate_program_compliance(
     std_cost = q_cent(std_auto.invoice_price if std_auto.invoice_price is not None else std_auto.msrp)
     max_std_cost = store.get_max_standard_auto_cost(program.tax_year)
 
-    # Plan-level checks (including local invoice + local sales tax ceiling per §6.02(6))
+    # Plan-level checks (including §6.02(6) lower of federal limit and 95% of local invoice + sales tax)
+    from .calculator import evaluate_standard_auto_ceiling
+
     retention = max(1, program.retention_years)
-    local_ceiling_cost = std_cost
+    chosen_basis = (
+        q_cent(program.standard_auto_cost_override)
+        if program.standard_auto_cost_override is not None
+        else std_cost
+    )
+    local_ceiling_cost = chosen_basis
+    min_statutory_bound = max_std_cost
     for emp in employees:
         ann_tax, _, _ = store.get_dmv_and_tax(
             emp.residence.state, std_cost, retention, zip_code=emp.residence.zip_code
         )
-        local_total = q_cent(std_cost + (q_cent(ann_tax) * Decimal(retention)))
+        c_basis, local_total, stat_bound = evaluate_standard_auto_ceiling(
+            program, std_auto, q_cent(ann_tax), store
+        )
+        chosen_basis = c_basis
         if local_total > local_ceiling_cost:
             local_ceiling_cost = local_total
-    effective_ceiling_test_cost = local_ceiling_cost if std_auto.invoice_price is not None else std_cost
-    if effective_ceiling_test_cost > max_std_cost or std_cost > max_std_cost:
+        if stat_bound < min_statutory_bound:
+            min_statutory_bound = stat_bound
+    effective_ceiling_test_cost = local_ceiling_cost if std_auto.invoice_price is not None else chosen_basis
+    if (
+        chosen_basis > min_statutory_bound
+        or effective_ceiling_test_cost > max_std_cost
+        or std_cost > max_std_cost
+    ):
         citation = store.get_tax_year_params(program.tax_year)["max_standard_auto_citation"]
         violations.append(
             ComplianceViolation(
@@ -319,8 +336,8 @@ def evaluate_program_compliance(
                 scope="plan",
                 citation=f"Rev. Proc. 2019-46 §6.02(6) & {citation}",
                 message=(
-                    f"Standard automobile cost ${effective_ceiling_test_cost} exceeds {program.tax_year} IRS ceiling "
-                    f"of ${max_std_cost}."
+                    f"Standard automobile cost ${chosen_basis} (local invoice+tax ${effective_ceiling_test_cost}) "
+                    f"exceeds §6.02(6) statutory limit ${min_statutory_bound}."
                 ),
             )
         )

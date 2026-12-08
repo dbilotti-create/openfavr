@@ -46,7 +46,7 @@ BASE_DIR = Path(__file__).resolve().parent
 DEMO_DIR = resolve_demo_dir()
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
-app = FastAPI(title="OpenFAVR", version="0.3.0")
+app = FastAPI(title="OpenFAVR", version="0.3.1")
 
 
 class _AuthRateLimiter:
@@ -182,8 +182,22 @@ def _get_store(ratebook_db: str | None = None, apply_bls_insurance_cpi: bool = T
     return SnapshotStore(_resolve_snapshot_dir(), ratebook_db=qdb, apply_bls_insurance_cpi=apply_bls_insurance_cpi)
 
 
+def _validate_production_security() -> None:
+    if not is_production_mode():
+        return
+    if PiiVault.from_env() is None:
+        raise RuntimeError(
+            "OPENFAVR_PII_KEY must be configured with a valid 256-bit key when OPENFAVR_PRODUCTION=1"
+        )
+    DownloadSigner.from_env()
+
+
 def _get_portal(db_path: str | None = None) -> FavrPortalService:
     _enforce_no_path_override(db_path)
+    try:
+        _validate_production_security()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     env_database_url = os.environ.get("DATABASE_URL", "").strip()
     env_portal = os.environ.get("OPENFAVR_PORTAL_DB", "").strip()
     if db_path:
@@ -295,6 +309,7 @@ class PortalCloseMonthRequest(BaseModel):
     period_ym: str
     export_dir: str | None = None
     auto_heal_strict_state_floor: bool | None = None
+    hold_payment_on_pending_review: bool | None = None
     expected_seal_sha256: str | None = None
     db_path: str | None = None
 
@@ -316,9 +331,10 @@ def api_health() -> dict[str, Any]:
 @app.get("/ready")
 def api_ready() -> dict[str, Any]:
     try:
+        _validate_production_security()
         store = SnapshotStore(_resolve_snapshot_dir(), verify=True, ratebook_db=_resolve_ratebook_db())
     except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"Snapshot readiness check failed: {exc}") from exc
+        raise HTTPException(status_code=503, detail=f"Readiness check failed: {exc}") from exc
     return {
         "ready": True,
         "snapshot_id": store.snapshot_id,
@@ -621,6 +637,7 @@ class ClosePreviewRequest(BaseModel):
     program_ids: list[str] | None = None
     period_ym: str
     auto_heal_strict_state_floor: bool | None = None
+    hold_payment_on_pending_review: bool | None = None
     db_path: str | None = None
 
 
@@ -804,6 +821,7 @@ def api_portal_admin_close_month(
             auto_heal_strict_state_floor=payload.auto_heal_strict_state_floor,
             program_ids=payload.program_ids,
             expected_seal_sha256=payload.expected_seal_sha256,
+            hold_payment_on_pending_review=payload.hold_payment_on_pending_review,
         )
     except AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
@@ -1248,6 +1266,7 @@ def api_portal_admin_close_preview(
             period_ym=payload.period_ym,
             auto_heal_strict_state_floor=payload.auto_heal_strict_state_floor,
             program_ids=payload.program_ids,
+            hold_payment_on_pending_review=payload.hold_payment_on_pending_review,
         )
     except AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc

@@ -338,10 +338,14 @@ def _run_in_dir(root: Path) -> dict[str, Any]:
     prev_prod = os.environ.get("OPENFAVR_PRODUCTION")
     prev_db = os.environ.get("OPENFAVR_PORTAL_DB")
     prev_limit = os.environ.get("OPENFAVR_AUTH_RATE_LIMIT")
+    prev_pii = os.environ.get("OPENFAVR_PII_KEY")
+    prev_dl = os.environ.get("OPENFAVR_DOWNLOAD_SECRET")
     try:
         os.environ["OPENFAVR_PRODUCTION"] = "1"
         os.environ["OPENFAVR_PORTAL_DB"] = str(portal_db)
         os.environ["OPENFAVR_AUTH_RATE_LIMIT"] = "2"
+        os.environ["OPENFAVR_PII_KEY"] = PiiVault.generate_key()
+        os.environ["OPENFAVR_DOWNLOAD_SECRET"] = "judge11-prod-download-signing-secret-32chars"
         auth_rate_limiter.reset()
 
         ml_prod_res = api_portal_magic_link(MagicLinkRequest(email="cfo@enterprise.com"), email_sender=smtp_sender)
@@ -373,6 +377,14 @@ def _run_in_dir(root: Path) -> dict[str, Any]:
             os.environ.pop("OPENFAVR_AUTH_RATE_LIMIT", None)
         else:
             os.environ["OPENFAVR_AUTH_RATE_LIMIT"] = prev_limit
+        if prev_pii is None:
+            os.environ.pop("OPENFAVR_PII_KEY", None)
+        else:
+            os.environ["OPENFAVR_PII_KEY"] = prev_pii
+        if prev_dl is None:
+            os.environ.pop("OPENFAVR_DOWNLOAD_SECRET", None)
+        else:
+            os.environ["OPENFAVR_DOWNLOAD_SECRET"] = prev_dl
 
     revoked_ok = svc.auth.revoke_session(adm_tok)
     revoked_blocked_401 = _expect_auth_code(lambda: svc.auth.resolve_session(adm_tok), 401)

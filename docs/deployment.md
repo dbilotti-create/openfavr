@@ -8,9 +8,9 @@ The default [docker-compose.yml](../docker-compose.yml) launches three container
 
 Steps:
 1. Copy `.env.example` to `.env`.
-2. Generate `OPENFAVR_PII_KEY` via `openfavr deploy generate-pii-key`.
+2. Generate `OPENFAVR_PII_KEY` (`openfavr deploy generate-pii-key`) and `OPENFAVR_DOWNLOAD_SECRET` (`python -c "import secrets; print(secrets.token_urlsafe(32))"`).
 3. Run `docker compose up --build -d`.
-4. Open `http://localhost:8000/setup` in your browser to create the initial CFO Admin account (zero CLI needed).
+4. Open `http://localhost:8000/setup` in your browser to create the initial CFO Admin account (`openfavr serve` or `openfavr web` for wheel/local launches).
 
 ## 2. Production TLS Deployment (`docker-compose.prod.yml`)
 1. Copy `.env.prod.example` to `.env`, set `OPENFAVR_DOMAIN`, `OPENFAVR_ADMIN_EMAIL`, `OPENFAVR_PII_KEY` (`openfavr deploy generate-pii-key`), `OPENFAVR_DOWNLOAD_SECRET`, `OPENFAVR_SMTP_*` (`OPENFAVR_SMTP_USE_TLS=true`), and optional `OPENFAVR_S3_*`.

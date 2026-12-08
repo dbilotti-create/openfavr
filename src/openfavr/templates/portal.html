@@ -81,7 +81,8 @@
             <option value="owned">Owned / Purchased</option>
             <option value="leased">Leased</option>
           </select>
-          <label for="dCost">Purchase Price / Gross Cap Cost As New ($)</label><input id="dCost" placeholder="32000.00" />
+          <label for="dCost">Actual Purchase / Gross Cap Cost ($)</label><input id="dCost" placeholder="32000.00" />
+          <label for="dCostAsNew">Original Cost as New ($ — used cars, optional)</label><input id="dCostAsNew" placeholder="Leave blank if new vehicle" />
           <label for="dOdo">Odometer Reading</label><input id="dOdo" placeholder="14200" />
           <label for="dPdfFile">Insurance Declarations Page PDF</label><input type="file" id="dPdfFile" accept=".pdf" />
           <label style="display:flex;align-items:flex-start;gap:8px;margin-top:10px;color:var(--text);">
@@ -129,7 +130,22 @@
           <div>
             <label for="actEmpId">Zero-Login Driver Link / Email-In Alias (Employee ID)</label>
             <input id="actEmpId" value="EMP001" />
-            <button id="btnIssueAction">Issue Zero-Login Action Link &amp; Email-In Alias</button>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div>
+                <label for="actType">Link / Alias Scope</label>
+                <select id="actType">
+                  <option value="mileage_upload">One-Time Mileage Upload Link</option>
+                  <option value="section_606_upload">One-Time §6.06 Onboarding Link</option>
+                  <option value="email_in_mileage">Recurring Email-In Mileage Alias</option>
+                  <option value="email_in_dec_page">Recurring Email-In Dec Page Alias</option>
+                </select>
+              </div>
+              <div>
+                <label for="actEmail">Recipient Email (optional, sends email)</label>
+                <input id="actEmail" placeholder="driver@company.com" />
+              </div>
+            </div>
+            <button id="btnIssueAction">Issue Driver Action Link</button>
             <label for="clockAsOfDate">Compliance Clock As-Of Date</label>
             <input id="clockAsOfDate" type="date" />
             <button id="btnSweepClocks" class="secondary">Run 30/60-Day Compliance Clock Sweep</button>
@@ -247,9 +263,16 @@
       }).then(r => r.json());
       document.getElementById("adminOut").textContent = JSON.stringify(res, null, 2);
     });
+    function localIsoDate() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
     const clockDateEl = document.getElementById("clockAsOfDate");
     if (clockDateEl && !clockDateEl.value) {
-      clockDateEl.value = new Date().toISOString().slice(0, 10);
+      clockDateEl.value = localIsoDate();
     }
     document.getElementById("btnSweepClocks").addEventListener("click", async () => {
       const dt = (clockDateEl && clockDateEl.value) ? clockDateEl.value.trim() : "";
@@ -258,12 +281,14 @@
       document.getElementById("adminOut").textContent = JSON.stringify(res, null, 2);
     });
     document.getElementById("btnIssueAction").addEventListener("click", async () => {
+      const emailVal = document.getElementById("actEmail").value.trim();
       const res = await fetch("/api/portal/admin/action-link", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           employee_id: document.getElementById("actEmpId").value.trim(),
-          action_type: "email_in_mileage",
+          action_type: document.getElementById("actType").value,
+          driver_email: emailVal || null,
           program_id: "MAIN",
           base_url: window.location.origin,
         }),
@@ -293,7 +318,25 @@
     });
     document.getElementById("btnListExports").addEventListener("click", async () => {
       const res = await fetch("/api/portal/exports").then(r => r.json());
-      document.getElementById("auditOut").textContent = JSON.stringify(res, null, 2);
+      const out = document.getElementById("auditOut");
+      out.textContent = "";
+      const arts = res.artifacts || [];
+      if (!arts.length) {
+        out.textContent = "No export artifacts generated yet.";
+        return;
+      }
+      const ul = document.createElement("ul");
+      ul.style.margin = "4px 0 0 18px";
+      for (const a of arts) {
+        const li = document.createElement("li");
+        const link = document.createElement("a");
+        link.style.color = "#38bdf8";
+        link.href = `/api/portal/exports/${encodeURIComponent(a.artifact_id)}`;
+        link.textContent = `${a.period_ym} — ${a.filename} (${a.artifact_type})`;
+        li.appendChild(link);
+        ul.appendChild(li);
+      }
+      out.appendChild(ul);
     });
     document.getElementById("btnAuditBundle").addEventListener("click", async () => {
       const yr = document.getElementById("auditYear").value.trim();
@@ -320,7 +363,7 @@
       document.getElementById("milesOut").textContent = JSON.stringify(res, null, 2);
     });
     document.getElementById("btnLogTrip").addEventListener("click", async () => {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = localIsoDate();
       const res = await fetch("/api/portal/driver/trip", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -359,7 +402,7 @@
           model_year: Number(document.getElementById("dYear").value.trim() || "0"),
           ownership_type: document.getElementById("dOwnership").value,
           purchase_or_cap_cost: document.getElementById("dCost").value.trim(),
-          cost_as_new: document.getElementById("dCost").value.trim() || null,
+          cost_as_new: document.getElementById("dCostAsNew").value.trim() || null,
           odometer_reading: Number(document.getElementById("dOdo").value.trim() || "0"),
           dec_page_pdf_b64: b64,
           no_prohibited_depreciation_attested: document.getElementById("dAttest").checked,

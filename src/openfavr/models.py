@@ -66,6 +66,7 @@ class FavrProgramConfig(BaseModel):
     tax_year: int = 2026
     standard_vehicle_id: str
     custom_standard_auto: StandardAutomobile | None = None
+    standard_auto_cost_override: Decimal | None = None
     retention_years: int = 4
     custom_residual_pct: Decimal | None = None
     projected_annual_business_miles: int = 15000
@@ -131,7 +132,7 @@ class MileageTrip(BaseModel):
     destination: str
     business_purpose: str
     miles: Decimal
-    classification: Literal["business", "personal", "commute"] = "business"
+    classification: Literal["business", "personal", "commute", "unknown"] = "business"
 
 
 class RateBreakdown(BaseModel):
@@ -139,6 +140,7 @@ class RateBreakdown(BaseModel):
 
     standard_auto_cost: Decimal
     local_standard_auto_cost: Decimal | None = None
+    local_standard_auto_ceiling: Decimal | None = None
     residual_pct: Decimal
     residual_source: str
     annual_depreciation: Decimal

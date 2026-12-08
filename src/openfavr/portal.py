@@ -155,10 +155,44 @@ class FavrPortalService:
         )
 
         std_cost = q_cent(std_auto.invoice_price if std_auto.invoice_price is not None else std_auto.msrp)
-        first_yr_std = q_cent(first_year_standard_auto_cost) if first_year_standard_auto_cost is not None else std_cost
+        prior_vin_decls = sorted(
+            [
+                d
+                for d in self.ledger.list_declarations(employee_id=employee_id)
+                if vin_clean and (d.vin or "").strip().upper() == vin_clean
+            ],
+            key=lambda d: (d.coverage_start_date, d.submitted_date),
+        )
+        earliest_vin_decl = prior_vin_decls[0] if prior_vin_decls else None
+        resolved_first_year = (
+            first_allowance_year
+            if first_allowance_year is not None
+            else (
+                (earliest_vin_decl.first_allowance_year or earliest_vin_decl.coverage_start_date.year)
+                if earliest_vin_decl is not None
+                else program.tax_year
+            )
+        )
+        first_yr_std = (
+            q_cent(first_year_standard_auto_cost)
+            if first_year_standard_auto_cost is not None
+            else (
+                q_cent(earliest_vin_decl.first_year_standard_auto_cost)
+                if (earliest_vin_decl is not None and earliest_vin_decl.first_year_standard_auto_cost is not None)
+                else std_cost
+            )
+        )
         min_cost = q_cent(first_yr_std * Decimal("0.90"))
         cost_q = q_cent(purchase_or_cap_cost)
-        cost_new_q = q_cent(cost_as_new) if cost_as_new is not None else None
+        cost_new_q = (
+            q_cent(cost_as_new)
+            if cost_as_new is not None
+            else (
+                q_cent(earliest_vin_decl.cost_as_new)
+                if (earliest_vin_decl is not None and earliest_vin_decl.cost_as_new is not None)
+                else None
+            )
+        )
         effective_emp_cost = cost_new_q if cost_new_q is not None else cost_q
         cost_ok = effective_emp_cost >= min_cost
         age_ok = (program.tax_year - model_year) <= program.retention_years
@@ -211,7 +245,7 @@ class FavrPortalService:
             purchase_or_cap_cost=cost_q,
             ownership_type=own_clean,  # type: ignore[arg-type]
             cost_as_new=cost_new_q,
-            first_allowance_year=first_allowance_year or program.tax_year,
+            first_allowance_year=resolved_first_year,
             first_year_standard_auto_cost=first_yr_std,
             insurance_limits_verified=limits_verified,
             insurance_limits_str=dec_ext.limits_str or program.required_insurance_limits,
@@ -359,7 +393,12 @@ class FavrPortalService:
         as_of_date: date | None = None,
     ) -> dict[str, Any]:
         program = self.ledger.get_program(program_id)
-        trips = parse_mileage_csv(csv_text, default_employee_id=employee_id, allow_file_path=False)
+        trips = parse_mileage_csv(
+            csv_text,
+            default_employee_id=employee_id,
+            allow_file_path=False,
+            received_date=as_of_date or date.today(),
+        )
         for t in trips:
             if t.employee_id != employee_id:
                 raise AuthError(
@@ -481,18 +520,30 @@ class FavrPortalService:
         program_id: str,
         program_ids: list[str] | None,
         auto_heal_override: bool | None,
-    ) -> tuple[list[str], str, bool]:
+        hold_override: bool | None = None,
+    ) -> tuple[list[str], str, bool, bool]:
         all_pids = self.ledger.list_program_ids()
-        if program_ids:
+        all_pid_set = set(all_pids)
+        active_emp_pids = sorted({e.program_id for e in self.ledger.list_employees() if e.program_id in all_pid_set})
+        if program_ids is not None:
             pids = [p.strip() for p in program_ids if p.strip()]
             if not pids:
                 raise ValueError("program_ids must contain at least one program_id")
+            if len(set(pids)) != len(pids):
+                raise ValueError(f"Duplicate program_id supplied in program_ids={pids}")
+            for pid in pids:
+                if pid not in all_pid_set:
+                    raise KeyError(f"Unknown program_id: {pid}")
+            if active_emp_pids and set(pids) != set(active_emp_pids):
+                raise ValueError(
+                    f"Partial close rejected: employer has active profiles {active_emp_pids}; "
+                    f"received {pids}. Close all active profiles together so no drivers are omitted."
+                )
         elif program_id.strip().upper() == "ALL":
             if not all_pids:
                 raise KeyError("No programs configured in ledger")
             pids = all_pids
         else:
-            active_emp_pids = sorted({e.program_id for e in self.ledger.list_employees() if e.program_id in set(all_pids)})
             if len(active_emp_pids) > 1 and set(active_emp_pids) != {program_id}:
                 raise ValueError(
                     f"Employer has multiple active profiles ({active_emp_pids}); close all profiles together "
@@ -501,12 +552,26 @@ class FavrPortalService:
             pids = [program_id]
 
         policy_key = "ALL" if len(pids) > 1 else pids[0]
-        if auto_heal_override is not None:
-            self.ledger.set_close_policy(policy_key, bool(auto_heal_override))
-            auto_heal = bool(auto_heal_override)
+        if auto_heal_override is not None or hold_override is not None:
+            auto_heal = (
+                bool(auto_heal_override)
+                if auto_heal_override is not None
+                else self.ledger.get_close_policy(policy_key, default=True)
+            )
+            hold_pending = (
+                bool(hold_override)
+                if hold_override is not None
+                else self.ledger.get_close_hold_policy(policy_key, default=False)
+            )
+            self.ledger.set_close_policy(
+                policy_key,
+                auto_heal,
+                hold_payment_on_pending_review=hold_pending,
+            )
         else:
             auto_heal = self.ledger.get_close_policy(policy_key, default=True)
-        return pids, policy_key, auto_heal
+            hold_pending = self.ledger.get_close_hold_policy(policy_key, default=False)
+        return pids, policy_key, auto_heal, hold_pending
 
     def _generate_and_register_period_exports(
         self,
@@ -516,7 +581,7 @@ class FavrPortalService:
     ) -> tuple[list[str], dict[str, Any]]:
         out.mkdir(parents=True, exist_ok=True)
         items = self.ledger.get_period_line_items(period_ym)
-        prog = self.ledger.get_program(program_id_for_doc)
+        prog = self.ledger.get_closed_period_program(period_ym, program_id_for_doc)
 
         def _atomic_write(target: Path, builder: Any) -> Path:
             tmp_p = target.parent / f".tmp.{os.getpid()}.{target.name}"
@@ -547,11 +612,27 @@ class FavrPortalService:
             if tmp_gl.exists():
                 tmp_gl.unlink(missing_ok=True)
 
+        plan_md = "\n".join(
+            [
+                f"# {prog.program_name}",
+                f"Accountable Plan Period: {period_ym} (Tax Year {prog.tax_year})",
+                f"IRS Authority: Rev. Proc. 2019-46 Section 6 Accountable FAVR Plan",
+                f"Standard Automobile ID: {prog.standard_vehicle_id}",
+                f"Retention Period: {prog.retention_years} years",
+                f"Projected Annual Business Miles: {prog.projected_annual_business_miles:,}",
+                f"Projected Total Annual Miles: {prog.projected_total_annual_miles:,}",
+                f"Payment Cadence: {prog.payment_cadence}",
+                f"Required Insurance Limits: {prog.required_insurance_limits}",
+                f"High-Mileage Threshold / Rate: {prog.high_mileage_threshold or 'N/A'} mi @ ${prog.optional_high_mileage_rate}/mi",
+                "Rev. Proc. 2019-46 §6 Accountable Plan Covenant: Drivers must substantiate business miles within 60 days under IRC §274(d), maintain qualifying 90% cost-as-new vehicles within retention limits, carry required liability limits, and report any excess above IRS substantiation caps as taxable W-2 wages.",
+                "",
+            ]
+        )
         plan_pdf = _atomic_write(
             plan_target,
             lambda p: render_plan_document_pdf(
                 prog,
-                f"# {prog.program_name}\nIRS Rev. Proc. 2019-46 Section 6 Accountable Plan\nPeriod {period_ym}\n",
+                plan_md,
                 p,
             ),
         )
@@ -597,7 +678,7 @@ class FavrPortalService:
         closes = {c["period_ym"]: c for c in self.ledger.list_period_closes()}
         if period_ym not in closes:
             raise KeyError(f"Period {period_ym} is not closed yet")
-        pids, _, _ = self._resolve_close_programs_and_policy(program_id, program_ids, None)
+        pids, _, _, _ = self._resolve_close_programs_and_policy(program_id, program_ids, None)
         out = self._resolve_export_dir(export_dir)
         artifact_ids, exports = self._generate_and_register_period_exports(pids[0], period_ym, out)
         self.auth.append_audit_event(
@@ -619,11 +700,15 @@ class FavrPortalService:
         auto_heal_strict_state_floor: bool | None = None,
         program_ids: list[str] | None = None,
         expected_seal_sha256: str | None = None,
+        hold_payment_on_pending_review: bool | None = None,
     ) -> dict[str, Any]:
         principal = self.auth.require_role(token, {"admin", "payroll"})
         period_ym = canonical_period_ym(period_ym)
-        pids, _, auto_heal = self._resolve_close_programs_and_policy(
-            program_id, program_ids, auto_heal_strict_state_floor
+        pids, _, auto_heal, hold_pending = self._resolve_close_programs_and_policy(
+            program_id,
+            program_ids,
+            auto_heal_strict_state_floor,
+            hold_override=hold_payment_on_pending_review,
         )
         store = store_override or self._store(program_id=pids[0])
         out = self._resolve_export_dir(export_dir)
@@ -666,6 +751,7 @@ class FavrPortalService:
                 store=store,
                 auto_heal_strict_state_floor=auto_heal,
                 dry_run=True,
+                hold_payment_on_pending_review=hold_pending,
             )
             if preview["seal_sha256"] != expected_seal_sha256:
                 raise ValueError(
@@ -678,6 +764,7 @@ class FavrPortalService:
             period_ym=period_ym,
             store=store,
             auto_heal_strict_state_floor=auto_heal,
+            hold_payment_on_pending_review=hold_pending,
         )
         artifact_ids, exports = self._generate_and_register_period_exports(pids[0], period_ym, out)
 
@@ -689,6 +776,7 @@ class FavrPortalService:
             {
                 "program_ids": pids,
                 "auto_heal_strict_state_floor": auto_heal,
+                "hold_payment_on_pending_review": hold_pending,
                 "seal_sha256": close_res["seal_sha256"],
                 "gl_balanced": exports["gl_journal"]["balanced"],
             },
@@ -877,9 +965,12 @@ class FavrPortalService:
         )
         if res["total_submitted"] == 0:
             raise ValueError("Mileage CSV contained zero trip rows")
-        if expected_action == "mileage_upload":
+        token_consumed = False
+        valid_cnt = int(res.get("valid_trip_count", res.get("valid_count", 0)))
+        if expected_action == "mileage_upload" and valid_cnt > 0:
             self.auth.consume_action_token(action_token)
-        return res
+            token_consumed = True
+        return {**res, "valid_count": valid_cnt, "token_consumed": token_consumed}
 
     def ingest_inbound_email(
         self,
@@ -1359,13 +1450,17 @@ class FavrPortalService:
         period_ym: str,
         auto_heal_strict_state_floor: bool | None = None,
         program_ids: list[str] | None = None,
+        hold_payment_on_pending_review: bool | None = None,
     ) -> dict[str, Any]:
         """Dry-run Steps 1-3 of the Guided Monthly Close Wizard without sealing the month."""
         self.auth.require_role(token, {"admin", "payroll"})
         period_ym = canonical_period_ym(period_ym)
         store = self._store()
-        pids, _, auto_heal = self._resolve_close_programs_and_policy(
-            program_id, program_ids, auto_heal_strict_state_floor
+        pids, _, auto_heal, hold_pending = self._resolve_close_programs_and_policy(
+            program_id,
+            program_ids,
+            auto_heal_strict_state_floor,
+            hold_override=hold_payment_on_pending_review,
         )
         yr_s, mo_s = period_ym.split("-")
         import calendar
@@ -1380,12 +1475,14 @@ class FavrPortalService:
             store=store,
             auto_heal_strict_state_floor=auto_heal,
             dry_run=True,
+            hold_payment_on_pending_review=hold_pending,
         )
         return {
             "period_ym": period_ym,
             "program_id": program_id,
             "program_ids": pids,
             "auto_heal_strict_state_floor": auto_heal,
+            "hold_payment_on_pending_review": hold_pending,
             "step1_clocks": {
                 "critical_count": clocks.critical_count,
                 "warning_count": clocks.warning_count,

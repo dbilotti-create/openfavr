@@ -145,6 +145,17 @@ def serve_cmd(host: str, port: int) -> None:
     uvicorn.run(app, host=host, port=port)
 
 
+@main.command("web")
+@click.option("--host", default="127.0.0.1", show_default=True)
+@click.option("--port", default=8000, show_default=True, type=int)
+def web_cmd(host: str, port: int) -> None:
+    """Alias for `openfavr serve` launching the local OpenFAVR Web UI."""
+    import uvicorn
+    from .web import app
+
+    uvicorn.run(app, host=host, port=port)
+
+
 @main.group("ratebook")
 def ratebook_group() -> None:
     """OpenRatebook: SERFF PDF & State DOI ZIP-level auto insurance tools."""
@@ -366,12 +377,15 @@ def ratebook_init_state(state: str, out_dir: str | None) -> None:
 @ratebook_group.command("build-multistate")
 @click.option("--raw-root", default="data/raw_filings", show_default=True, type=click.Path(exists=True))
 @click.option("--db", default="build/openratebook_multistate.sqlite", show_default=True)
-def ratebook_build_multistate(raw_root: str, db: str) -> None:
+@click.option("--allow-partial", is_flag=True, default=False, help="Exit 0 even if some state compilations fail")
+def ratebook_build_multistate(raw_root: str, db: str, allow_partial: bool) -> None:
     """Compile all per-state SERFF PDF folders under raw-root into one multi-state SQLite database."""
     from .openratebook.acquisition import build_multistate_ratebook
 
     res = build_multistate_ratebook(raw_root, db)
     click.echo(json.dumps(res, indent=2))
+    if (res.get("errors_by_state") or res.get("errors")) and not allow_partial:
+        raise SystemExit(1)
 
 
 @ratebook_group.command("status")
@@ -701,12 +715,15 @@ def deploy_backup_cmd(db: str, out: str) -> None:
 @deploy_group.command("restore")
 @click.option("--backup-dir", required=True, type=click.Path(exists=True), help="Backup directory")
 @click.option("--target-db", required=True, help="Destination restored SQLite DB path")
-def deploy_restore_cmd(backup_dir: str, target_db: str) -> None:
-    """Verify SHA-256 checksums, decrypt if needed, and restore SQLite DB."""
+@click.option("--export-dir", default=None, help="Optional destination directory for restored export artifacts")
+def deploy_restore_cmd(backup_dir: str, target_db: str, export_dir: str | None) -> None:
+    """Verify SHA-256 checksums, decrypt if needed, and restore SQLite DB + export artifacts."""
     from .backup import restore_verified_backup
     from .crypto import PiiVault
 
-    res = restore_verified_backup(backup_dir, target_db, pii_vault=PiiVault.from_env())
+    res = restore_verified_backup(
+        backup_dir, target_db, pii_vault=PiiVault.from_env(), restore_export_dir=export_dir
+    )
     click.echo(json.dumps(res, indent=2))
 
 

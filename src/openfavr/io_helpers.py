@@ -22,7 +22,27 @@ def load_program_config(path: Path | str) -> FavrProgramConfig:
     return FavrProgramConfig(**raw)
 
 
-def _parse_roster_rows(reader: Iterable[dict[str, str]]) -> list[Employee]:
+REQUIRED_ROSTER_COLUMNS = (
+    "employee_id",
+    "name",
+    "residence_city",
+    "residence_state",
+    "hire_date",
+)
+
+
+def _parse_roster_rows(reader: csv.DictReader | Iterable[dict[str, str]]) -> list[Employee]:
+    if hasattr(reader, "fieldnames"):
+        fields = [str(f or "").strip() for f in (reader.fieldnames or [])]
+        missing = [col for col in REQUIRED_ROSTER_COLUMNS if col not in fields]
+        if missing:
+            raise ValueError(
+                f"Roster CSV is missing required columns {missing}. "
+                f"Required columns: {', '.join(REQUIRED_ROSTER_COLUMNS)} "
+                "(optional: residence_zip, territory_city, territory_state, territory_zip, "
+                "termination_date, is_control_employee, is_management, projected_annual_business_miles, "
+                "projected_total_annual_miles, department, cost_center, program_id)."
+            )
     employees: list[Employee] = []
     for row in reader:
         term = (row.get("termination_date") or "").strip()

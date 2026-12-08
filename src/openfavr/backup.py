@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -59,6 +60,54 @@ def create_verified_backup(
     plain_bytes = staging_db.read_bytes()
     plain_sha256 = hashlib.sha256(plain_bytes).hexdigest()
 
+    # Capture registered export_artifacts files so fresh-volume restores preserve every download SHA-256 (#7)
+    artifact_bundle: dict[str, dict[str, Any]] = {}
+    artifact_hashes: dict[str, str] = {}
+    st_conn = sqlite3.connect(str(staging_db))
+    st_conn.row_factory = sqlite3.Row
+    try:
+        has_arts = st_conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='export_artifacts'"
+        ).fetchone()
+        if has_arts is not None:
+            for arow in st_conn.execute(
+                "SELECT artifact_id, period_ym, artifact_type, filename, file_path, media_type, sha256 FROM export_artifacts ORDER BY artifact_id"
+            ).fetchall():
+                fpath = Path(str(arow["file_path"]))
+                if fpath.exists() and fpath.is_file():
+                    raw_art = fpath.read_bytes()
+                    actual_art_sha = hashlib.sha256(raw_art).hexdigest()
+                    if actual_art_sha != str(arow["sha256"]):
+                        raise RuntimeError(
+                            f"Export artifact {arow['artifact_id']} checksum mismatch before backup"
+                        )
+                    aid = str(arow["artifact_id"])
+                    artifact_hashes[aid] = actual_art_sha
+                    artifact_bundle[aid] = {
+                        "artifact_id": aid,
+                        "period_ym": str(arow["period_ym"]),
+                        "artifact_type": str(arow["artifact_type"]),
+                        "filename": str(arow["filename"]),
+                        "media_type": str(arow["media_type"]),
+                        "sha256": actual_art_sha,
+                        "content_b64": base64.b64encode(raw_art).decode("ascii"),
+                    }
+    finally:
+        st_conn.close()
+
+    artifacts_archive_name: str | None = None
+    artifacts_archive_sha: str | None = None
+    if artifact_bundle:
+        raw_bundle = json.dumps(artifact_bundle, sort_keys=True).encode("utf-8")
+        if pii_vault is not None:
+            artifacts_archive_name = "openfavr_artifacts.json.enc"
+            art_bytes = pii_vault.encrypt_blob(raw_bundle, aad="openfavr-artifacts-v1")
+        else:
+            artifacts_archive_name = "openfavr_artifacts.json"
+            art_bytes = raw_bundle
+        (out / artifacts_archive_name).write_bytes(art_bytes)
+        artifacts_archive_sha = hashlib.sha256(art_bytes).hexdigest()
+
     if pii_vault is not None:
         archive_path = out / "openfavr_backup.sqlite.enc"
         archive_bytes = pii_vault.encrypt_blob(plain_bytes, aad="openfavr-backup-v1")
@@ -71,7 +120,7 @@ def create_verified_backup(
         encrypted = False
 
     manifest = {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "archive_filename": archive_path.name,
         "archive_sha256": hashlib.sha256(archive_bytes).hexdigest(),
@@ -80,6 +129,10 @@ def create_verified_backup(
         "key_id": pii_vault.key_id if pii_vault is not None else None,
         "audit_chain_intact": chain_ok,
         "audit_event_count": event_count,
+        "artifacts_archive": artifacts_archive_name,
+        "artifacts_archive_sha256": artifacts_archive_sha,
+        "artifact_count": len(artifact_bundle),
+        "artifact_hashes": artifact_hashes,
     }
     manifest_path = out / "backup_manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -95,8 +148,9 @@ def restore_verified_backup(
     backup_dir: Path | str,
     target_db_path: Path | str,
     pii_vault: PiiVault | None = None,
+    restore_export_dir: Path | str | None = None,
 ) -> dict[str, Any]:
-    """Verify archive SHA-256, decrypt to staging DB, verify chain & integrity BEFORE atomic swap."""
+    """Verify archive SHA-256, decrypt to staging DB + artifacts, verify chain & hashes BEFORE atomic swap."""
     bdir = Path(backup_dir)
     manifest = json.loads((bdir / "backup_manifest.json").read_text(encoding="utf-8"))
     archive_path = bdir / manifest["archive_filename"]
@@ -119,10 +173,31 @@ def restore_verified_backup(
     if actual_plain_sha != manifest["plaintext_sqlite_sha256"]:
         raise RuntimeError("Restored SQLite SHA-256 mismatch")
 
+    artifact_bundle: dict[str, dict[str, Any]] = {}
+    art_name = manifest.get("artifacts_archive")
+    if art_name:
+        art_arch_bytes = (bdir / str(art_name)).read_bytes()
+        expected_art_arch_sha = manifest.get("artifacts_archive_sha256")
+        if expected_art_arch_sha and hashlib.sha256(art_arch_bytes).hexdigest() != expected_art_arch_sha:
+            raise RuntimeError("Backup artifacts archive SHA-256 mismatch; destination untouched")
+        if manifest["encrypted"]:
+            if pii_vault is None:
+                raise RuntimeError("Backup artifacts archive is encrypted; PiiVault key required")
+            raw_art_json = pii_vault.decrypt_blob(art_arch_bytes, aad="openfavr-artifacts-v1")
+        else:
+            raw_art_json = art_arch_bytes
+        artifact_bundle = json.loads(raw_art_json.decode("utf-8"))
+
     dst = Path(target_db_path)
     dst.parent.mkdir(parents=True, exist_ok=True)
     staged = dst.parent / f".{dst.name}.restore_staging_{secrets.token_hex(4)}.sqlite"
     staged.write_bytes(plain_bytes)
+    restored_artifacts = 0
+    exp_dir = (
+        Path(restore_export_dir)
+        if restore_export_dir is not None and str(restore_export_dir).strip()
+        else Path(os.environ.get("OPENFAVR_EXPORT_DIR", "").strip() or (dst.parent / "exports"))
+    )
     try:
         _check_sqlite_integrity(staged)
         chain_ok, event_count = AuthStore(staged).verify_audit_chain()
@@ -135,6 +210,28 @@ def restore_verified_backup(
             raise RuntimeError(
                 f"Staged backup audit_event_count={event_count} does not match manifest={expected_cnt}; destination untouched"
             )
+        if artifact_bundle:
+            exp_dir.mkdir(parents=True, exist_ok=True)
+            r_conn = sqlite3.connect(str(staged))
+            try:
+                expected_hashes = manifest.get("artifact_hashes") or {}
+                for aid, entry in artifact_bundle.items():
+                    file_bytes = base64.b64decode(entry["content_b64"])
+                    file_sha = hashlib.sha256(file_bytes).hexdigest()
+                    if expected_hashes.get(aid) and file_sha != expected_hashes[aid]:
+                        raise RuntimeError(f"Restored artifact {aid} checksum mismatch")
+                    if file_sha != entry["sha256"]:
+                        raise RuntimeError(f"Restored artifact {aid} embedded checksum mismatch")
+                    out_file = (exp_dir / Path(entry["filename"]).name).resolve()
+                    out_file.write_bytes(file_bytes)
+                    r_conn.execute(
+                        "UPDATE export_artifacts SET file_path = ? WHERE artifact_id = ?",
+                        (str(out_file), aid),
+                    )
+                    restored_artifacts += 1
+                r_conn.commit()
+            finally:
+                r_conn.close()
         os.replace(staged, dst)
     finally:
         if staged.exists():
@@ -146,6 +243,8 @@ def restore_verified_backup(
         "plaintext_sqlite_sha256": actual_plain_sha,
         "audit_chain_intact": chain_ok,
         "audit_event_count": event_count,
+        "restored_artifacts": restored_artifacts,
+        "export_dir": str(exp_dir.resolve()),
     }
 
 

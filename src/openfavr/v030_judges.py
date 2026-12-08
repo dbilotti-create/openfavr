@@ -155,7 +155,7 @@ def run_judge_20_dual_engine_postgres_parity(
                 "w2_box_1_3_5_taxable",
                 "w2_box_12_code_l_nontaxable",
                 "annual_nontaxable_reimbursement",
-                "annual_employer_fica",
+                "employer_fica_tax",
             ):
                 drift_dollars += abs(Decimal(str(sw[col])) - Decimal(str(pw[col])))
 

@@ -269,54 +269,122 @@ TEST3,EMP002,2026-06-10,2026-06-12,LA HQ,Pasadena,business,18.0,business</textar
         }),
       }).then(r => r.json());
 
-      document.getElementById("kpiPlan").innerHTML = res.compliance.plan_compliant
-        ? `<span class="badge ok">COMPLIANT</span>`
-        : `<span class="badge err">DISQUALIFIED</span>`;
+      const kpiPlan = document.getElementById("kpiPlan");
+      kpiPlan.textContent = "";
+      const planBadge = document.createElement("span");
+      planBadge.className = res.compliance.plan_compliant ? "badge ok" : "badge err";
+      planBadge.textContent = res.compliance.plan_compliant ? "COMPLIANT" : "DISQUALIFIED";
+      kpiPlan.appendChild(planBadge);
       document.getElementById("kpiDrivers").textContent =
         `${res.compliance.qualifying_covered_count} / ${res.compliance.initial_covered_count}`;
       document.getElementById("kpiSavingsFlat").textContent = fmtMoney(res.comparison.savings_vs_flat_allowance);
       document.getElementById("kpiReserve").textContent = fmtMoney(res.indemnification.total_recommended_true_up_reserve);
 
       const dtb = document.getElementById("driverTableBody");
-      dtb.innerHTML = "";
+      dtb.textContent = "";
       for (const emp of demoState.employees) {
         const r = res.rates[emp.employee_id];
         const b = r.breakdown;
         const m = res.mileage_summary[emp.employee_id];
         const ok = res.compliance.employee_status[emp.employee_id];
-        const granBadge = b.insurance_granularity === "state_doi_territory_adjusted"
-          ? `<span class="badge ok">DOI Metro (±${(Number(b.insurance_uncertainty_pct)*100).toFixed(0)}%)</span>`
-          : `<span class="badge warn">NAIC State (±${(Number(b.insurance_uncertainty_pct)*100).toFixed(0)}%)</span>`;
-        dtb.innerHTML += `<tr>
-          <td><strong>${emp.name}</strong><div class="muted mono">${emp.employee_id}</div></td>
-          <td>${emp.residence.city}, ${emp.residence.state}</td>
-          <td>${fmtMoney(b.monthly_fixed_payment)}</td>
-          <td>$${Number(b.variable_rate_per_mile).toFixed(4)}</td>
-          <td>${granBadge}</td>
-          <td>${Number(m.substantiated_business_miles).toLocaleString()} mi (${m.rejected_trip_count} rej)</td>
-          <td>${ok ? '<span class="badge ok">TAX-FREE</span>' : '<span class="badge err">RECLASSIFIED</span>'}</td>
-        </tr>`;
+        const tr = document.createElement("tr");
+
+        const tdName = document.createElement("td");
+        const stName = document.createElement("strong");
+        stName.textContent = emp.name;
+        const divId = document.createElement("div");
+        divId.className = "muted mono";
+        divId.textContent = emp.employee_id;
+        tdName.appendChild(stName);
+        tdName.appendChild(divId);
+        tr.appendChild(tdName);
+
+        for (const txt of [
+          `${emp.residence.city}, ${emp.residence.state}`,
+          fmtMoney(b.monthly_fixed_payment),
+          `$${Number(b.variable_rate_per_mile).toFixed(4)}`,
+        ]) {
+          const td = document.createElement("td");
+          td.textContent = txt;
+          tr.appendChild(td);
+        }
+
+        const tdGran = document.createElement("td");
+        const granSp = document.createElement("span");
+        const isDoi = b.insurance_granularity === "state_doi_territory_adjusted";
+        granSp.className = isDoi ? "badge ok" : "badge warn";
+        granSp.textContent = `${isDoi ? "DOI Metro" : "NAIC State"} (±${(Number(b.insurance_uncertainty_pct)*100).toFixed(0)}%)`;
+        tdGran.appendChild(granSp);
+        tr.appendChild(tdGran);
+
+        const tdMiles = document.createElement("td");
+        tdMiles.textContent = `${Number(m.substantiated_business_miles).toLocaleString()} mi (${m.rejected_trip_count} rej)`;
+        tr.appendChild(tdMiles);
+
+        const tdStatus = document.createElement("td");
+        const stSp = document.createElement("span");
+        stSp.className = ok ? "badge ok" : "badge err";
+        stSp.textContent = ok ? "TAX-FREE" : "RECLASSIFIED";
+        tdStatus.appendChild(stSp);
+        tr.appendChild(tdStatus);
+        dtb.appendChild(tr);
       }
 
       const ctb = document.getElementById("compareTableBody");
-      ctb.innerHTML = "";
+      ctb.textContent = "";
       for (const alt of res.comparison.alternatives) {
-        ctb.innerHTML += `<tr>
-          <td><strong>${alt.name}</strong><div class="muted">${alt.notes}</div></td>
-          <td>${fmtMoney(alt.total_employer_cost)}</td>
-          <td>${fmtMoney(Number(alt.annual_employer_fica) + Number(alt.annual_saas_fee))}</td>
-          <td>${fmtMoney(alt.annual_true_up_reserve)}</td>
-        </tr>`;
+        const tr = document.createElement("tr");
+        const tdAlt = document.createElement("td");
+        const stAlt = document.createElement("strong");
+        stAlt.textContent = alt.name;
+        const divNotes = document.createElement("div");
+        divNotes.className = "muted";
+        divNotes.textContent = alt.notes;
+        tdAlt.appendChild(stAlt);
+        tdAlt.appendChild(divNotes);
+        tr.appendChild(tdAlt);
+        for (const v of [
+          fmtMoney(alt.total_employer_cost),
+          fmtMoney(Number(alt.annual_employer_fica) + Number(alt.annual_saas_fee)),
+          fmtMoney(alt.annual_true_up_reserve),
+        ]) {
+          const td = document.createElement("td");
+          td.textContent = v;
+          tr.appendChild(td);
+        }
+        ctb.appendChild(tr);
       }
 
       const vbox = document.getElementById("violationsBox");
-      const strictSummary = res.indemnification.employees.map(e =>
-        `<li><strong>${e.employee_name} (${e.state})</strong> — ${e.statute}: P95 shortfall ${fmtMoney(e.mc_p95_shortfall)}, Recommended reserve ${fmtMoney(e.recommended_true_up_reserve)}, Worst-case PAGA+interest exposure ${fmtMoney(e.worst_case_legal_exposure)}</li>`
-      ).join("");
-      const viols = res.compliance.violations.length
-        ? res.compliance.violations.map(v => `<li>[${v.severity}] ${v.citation}: ${v.message}</li>`).join("")
-        : "<li>No Rev. Proc. 2019-46 plan violations detected.</li>";
-      vbox.innerHTML = `<ul>${viols}</ul><h3>Strict-State §2802 / Wage-Act Stress Results</h3><ul>${strictSummary}</ul>`;
+      vbox.textContent = "";
+      const ulViol = document.createElement("ul");
+      if (res.compliance.violations.length) {
+        for (const v of res.compliance.violations) {
+          const li = document.createElement("li");
+          li.textContent = `[${v.severity}] ${v.citation}: ${v.message}`;
+          ulViol.appendChild(li);
+        }
+      } else {
+        const li = document.createElement("li");
+        li.textContent = "No Rev. Proc. 2019-46 plan violations detected.";
+        ulViol.appendChild(li);
+      }
+      const h3Strict = document.createElement("h3");
+      h3Strict.textContent = "Strict-State §2802 / Wage-Act Stress Results";
+      const ulStrict = document.createElement("ul");
+      for (const e of res.indemnification.employees) {
+        const li = document.createElement("li");
+        const st = document.createElement("strong");
+        st.textContent = `${e.employee_name} (${e.state})`;
+        li.appendChild(st);
+        li.appendChild(document.createTextNode(
+          ` — ${e.statute}: P95 shortfall ${fmtMoney(e.mc_p95_shortfall)}, Recommended reserve ${fmtMoney(e.recommended_true_up_reserve)}, Worst-case PAGA+interest exposure ${fmtMoney(e.worst_case_legal_exposure)}`
+        ));
+        ulStrict.appendChild(li);
+      }
+      vbox.appendChild(ulViol);
+      vbox.appendChild(h3Strict);
+      vbox.appendChild(ulStrict);
     }
 
     document.getElementById("fuelShock").addEventListener("input", e => {
@@ -336,8 +404,18 @@ TEST3,EMP002,2026-06-10,2026-06-12,LA HQ,Pasadena,business,18.0,business</textar
       }).then(r => r.json());
       document.getElementById("logAuditSummary").textContent =
         `Valid: ${res.valid_trip_count} | Rejected: ${res.rejected_trip_count}`;
-      document.getElementById("logIssuesList").innerHTML =
-        "<ul>" + res.issues.map(i => `<li><strong>${i.trip_id}</strong> (${i.rule_id}): ${i.message}</li>`).join("") + "</ul>";
+      const issuesEl = document.getElementById("logIssuesList");
+      issuesEl.textContent = "";
+      const ul = document.createElement("ul");
+      for (const i of res.issues) {
+        const li = document.createElement("li");
+        const st = document.createElement("strong");
+        st.textContent = i.trip_id;
+        li.appendChild(st);
+        li.appendChild(document.createTextNode(` (${i.rule_id}): ${i.message}`));
+        ul.appendChild(li);
+      }
+      issuesEl.appendChild(ul);
     });
 
     document.getElementById("btnExport").addEventListener("click", async () => {

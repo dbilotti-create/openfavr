@@ -23,7 +23,7 @@ jobs:
           pytest -v -s
       - name: Validate Docker & Production Compose Configuration
         run: |
-          docker compose config --quiet
+          OPENFAVR_DOWNLOAD_SECRET=ci-dummy docker compose config --quiet
           OPENFAVR_PII_KEY=ci-dummy OPENFAVR_DOWNLOAD_SECRET=ci-dummy POSTGRES_PASSWORD=ci-dummy docker compose -f docker-compose.prod.yml config --quiet
       - name: Launch Multi-Container Docker Compose Stack & Smoke Test
         run: |

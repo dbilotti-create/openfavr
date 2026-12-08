@@ -44,11 +44,13 @@ def _parse_money(raw: str, default: Decimal = Decimal("0.00")) -> Decimal:
     return Decimal(cleaned) if cleaned else default
 
 
-def _load_csv_text(csv_source: str | Path) -> str:
+def _load_csv_text(csv_source: str | Path, allow_file_path: bool = True) -> str:
     if isinstance(csv_source, Path):
+        if not allow_file_path:
+            raise ValueError("File paths are disabled for untrusted X-Ray text inputs")
         return csv_source.read_text(encoding="utf-8-sig")
     txt = str(csv_source)
-    if "\n" not in txt and len(txt) < 260 and Path(txt).exists():
+    if allow_file_path and "\n" not in txt and len(txt) < 260 and Path(txt).exists():
         return Path(txt).read_text(encoding="utf-8-sig")
     return txt
 
@@ -58,9 +60,10 @@ def parse_xray_fleet_csv(
     mode: XrayMode,
     default_flat_monthly: Decimal = Decimal("600.00"),
     default_saas_monthly: Decimal = Decimal("45.00"),
+    allow_file_path: bool = True,
 ) -> tuple[list[Employee], dict[str, dict[str, Any]]]:
     """Parse an existing flat-allowance payroll CSV or commercial FAVR vendor rate sheet."""
-    csv_text = _load_csv_text(csv_source)
+    csv_text = _load_csv_text(csv_source, allow_file_path=allow_file_path)
     reader = csv.DictReader(io.StringIO(csv_text))
     employees: list[Employee] = []
     baseline_by_emp: dict[str, dict[str, Any]] = {}
@@ -146,6 +149,7 @@ def run_shadow_xray(
     vendor_name: str | None = None,
     default_flat_monthly: Decimal = Decimal("600.00"),
     default_saas_monthly: Decimal = Decimal("45.00"),
+    allow_file_path: bool = True,
 ) -> dict[str, Any]:
     """Replay an existing allowance or vendor program side-by-side against Glass-Box OpenFAVR."""
     employees, baseline_by_emp = parse_xray_fleet_csv(
@@ -153,6 +157,7 @@ def run_shadow_xray(
         mode=mode,
         default_flat_monthly=default_flat_monthly,
         default_saas_monthly=default_saas_monthly,
+        allow_file_path=allow_file_path,
     )
     if not employees:
         raise ValueError("X-Ray CSV produced zero employee rows")
@@ -212,7 +217,10 @@ def run_shadow_xray(
         )
 
     if mileage_logs_csv is not None:
-        trips = parse_mileage_csv(_load_csv_text(mileage_logs_csv))
+        trips = parse_mileage_csv(
+            _load_csv_text(mileage_logs_csv, allow_file_path=allow_file_path),
+            allow_file_path=False,
+        )
         m_audit = audit_mileage_logs(trips, employees, [], prog)
         for iss in m_audit.issues:
             irs_bombs.append(

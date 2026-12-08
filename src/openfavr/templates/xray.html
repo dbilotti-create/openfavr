@@ -153,15 +153,30 @@ EMP06,Sean Brooks,Miami,FL,33131,2026-01-01,17000,700.00</textarea>
         ? JSON.stringify(data.irs_bombs, null, 2)
         : "Zero structural disqualifiers flagged.";
       const body = document.getElementById("xrayBody");
-      body.innerHTML = "";
+      body.textContent = "";
       for (const r of data.driver_rows) {
         const tr = document.createElement("tr");
-        tr.innerHTML = `<td>${r.employee_id} — ${r.name}</td><td>${r.city}, ${r.state} ${r.zip_code}</td>
-          <td>${fmtMoney(r.current_annual_reimbursement)}</td>
-          <td>${fmtMoney(r.openfavr_annual_payout)}</td>
-          <td>${fmtMoney(r.employer_cost_delta)}</td>
-          <td>${fmtSignedMoney(r.employee_take_home_delta)}</td>
-          <td><span class="mono">${r.insurance_granularity}</span></td>`;
+        const cells = [
+          [`${r.employee_id} — ${r.name}`, null],
+          [`${r.city}, ${r.state} ${r.zip_code}`, null],
+          [fmtMoney(r.current_annual_reimbursement), null],
+          [fmtMoney(r.openfavr_annual_payout), null],
+          [fmtMoney(r.employer_cost_delta), null],
+          [fmtSignedMoney(r.employee_take_home_delta), null],
+          [r.insurance_granularity, "mono"],
+        ];
+        for (const [val, cls] of cells) {
+          const td = document.createElement("td");
+          if (cls) {
+            const sp = document.createElement("span");
+            sp.className = cls;
+            sp.textContent = String(val ?? "");
+            td.appendChild(sp);
+          } else {
+            td.textContent = String(val ?? "");
+          }
+          tr.appendChild(td);
+        }
         body.appendChild(tr);
       }
     });

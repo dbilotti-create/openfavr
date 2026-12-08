@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 import time
 from decimal import Decimal
 from pathlib import Path
@@ -63,10 +64,19 @@ def build_audit_pack(
         program, employees, rates, reconciliations, indemnification, store
     )
 
+    out_root = out.resolve()
     files_written: list[Path] = []
 
+    def _safe_emp_token(employee_id: str) -> str:
+        cleaned = re.sub(r"[^A-Za-z0-9_.-]+", "_", employee_id.strip()).strip(".")
+        if not cleaned or ".." in cleaned:
+            raise ValueError(f"Unsafe employee_id for artifact filename: {employee_id!r}")
+        return cleaned
+
     def write_text(rel: str, content: str) -> Path:
-        target = out / rel
+        target = (out_root / rel).resolve()
+        if not target.is_relative_to(out_root):
+            raise ValueError(f"Artifact path escapes output directory: {rel!r}")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
         files_written.append(target)
@@ -189,12 +199,13 @@ def build_audit_pack(
         decl_by_emp[d.employee_id] = d
 
     for emp in employees:
+        safe_eid = _safe_emp_token(emp.employee_id)
         write_text(
-            f"declarations/section_606_{emp.employee_id}.md",
+            f"declarations/section_606_{safe_eid}.md",
             generate_section_606_form(program, emp, std_auto.msrp, decl_by_emp.get(emp.employee_id)),
         )
         write_text(
-            f"declarations/section_607_{emp.employee_id}.md",
+            f"declarations/section_607_{safe_eid}.md",
             generate_section_607_depreciation_statement(
                 program, emp, rates[emp.employee_id], rec_map[emp.employee_id]
             ),

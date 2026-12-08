@@ -47,16 +47,29 @@ def _resolve_col(headers_lower: dict[str, str], field: str) -> str | None:
     return None
 
 
-def parse_mileage_csv(csv_path_or_text: Path | str, default_employee_id: str = "EMP001") -> list[MileageTrip]:
+def parse_mileage_csv(
+    csv_path_or_text: Path | str,
+    default_employee_id: str = "EMP001",
+    allow_file_path: bool = True,
+) -> list[MileageTrip]:
     """Parse mileage trip CSV supporting OpenFAVR, MileIQ, Stride, and Everlance column aliases."""
-    if isinstance(csv_path_or_text, Path) or (
-        isinstance(csv_path_or_text, str)
+    if isinstance(csv_path_or_text, Path):
+        if not allow_file_path:
+            raise ValueError("File paths are not allowed for raw CSV text inputs")
+        text = csv_path_or_text.read_text(encoding="utf-8")
+    elif (
+        allow_file_path
+        and isinstance(csv_path_or_text, str)
         and "\n" not in csv_path_or_text
+        and len(csv_path_or_text) < 260
         and Path(csv_path_or_text).exists()
     ):
         text = Path(csv_path_or_text).read_text(encoding="utf-8")
     else:
         text = str(csv_path_or_text)
+
+    if not allow_file_path and isinstance(csv_path_or_text, str) and "\n" not in csv_path_or_text and "," not in csv_path_or_text:
+        return []
 
     reader = csv.DictReader(io.StringIO(text.strip()))
     if not reader.fieldnames:

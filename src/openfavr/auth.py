@@ -15,10 +15,18 @@ from typing import Any, Iterator, Literal
 
 from pydantic import BaseModel
 
+from .db import open_sqlite_connection
+
 
 Role = Literal["admin", "payroll", "driver", "auditor"]
 VALID_ROLES: set[str] = {"admin", "payroll", "driver", "auditor"}
-VALID_ACTION_TYPES: set[str] = {"section_606_upload", "mileage_upload", "shortfall_claim", "email_in_mileage"}
+VALID_ACTION_TYPES: set[str] = {
+    "section_606_upload",
+    "mileage_upload",
+    "shortfall_claim",
+    "email_in_mileage",
+    "email_in_dec_page",
+}
 
 
 class AuthError(PermissionError):
@@ -88,14 +96,27 @@ class AuthStore:
         self._init_schema()
 
     @contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
-        conn = sqlite3.connect(str(self.db_path))
-        conn.row_factory = sqlite3.Row
+    def _connect(self, immediate: bool = False) -> Iterator[sqlite3.Connection]:
+        conn = open_sqlite_connection(
+            self.db_path,
+            isolation_level=None if immediate else "",
+        )
         try:
+            if immediate:
+                conn.execute("BEGIN IMMEDIATE")
             yield conn
-            conn.commit()
+            if immediate:
+                conn.execute("COMMIT")
+            else:
+                conn.commit()
         except Exception:
-            conn.rollback()
+            try:
+                if immediate:
+                    conn.execute("ROLLBACK")
+                else:
+                    conn.rollback()
+            except sqlite3.Error:
+                pass
             raise
         finally:
             conn.close()
@@ -145,6 +166,14 @@ class AuthStore:
                     payload_sha256 TEXT NOT NULL,
                     prev_hash TEXT NOT NULL,
                     entry_hash TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS processed_imap_uids (
+                    mailbox_key TEXT NOT NULL,
+                    uid TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    detail TEXT NOT NULL,
+                    processed_at_utc TEXT NOT NULL,
+                    PRIMARY KEY (mailbox_key, uid)
                 );
                 """
             )
@@ -198,7 +227,7 @@ class AuthStore:
         payload: dict[str, Any],
     ) -> str:
         """Append a cryptographically chained event to audit_events."""
-        with self._connect() as conn:
+        with self._connect(immediate=True) as conn:
             return self._append_audit_with_conn(
                 conn, actor_user_id, actor_role, action, target_id, payload
             )
@@ -251,7 +280,7 @@ class AuthStore:
         norm_email = email.strip().lower()
         pw_hash = _hash_password(password) if password else None
         now_iso = _utc_now().isoformat()
-        with self._connect() as conn:
+        with self._connect(immediate=True) as conn:
             conn.execute(
                 """
                 INSERT OR REPLACE INTO users (
@@ -276,7 +305,7 @@ class AuthStore:
         raw_token = secrets.token_urlsafe(32)
         token_hash = _hash_token(raw_token)
         expires = (_utc_now() + timedelta(minutes=ttl_minutes)).isoformat()
-        with self._connect() as conn:
+        with self._connect(immediate=True) as conn:
             row = conn.execute(
                 "SELECT user_id, role FROM users WHERE email = ? AND active = 1",
                 (norm_email,),
@@ -301,7 +330,7 @@ class AuthStore:
         """Exchange a single-use magic-link token for a bearer session token."""
         token_hash = _hash_token(raw_token.strip())
         now = _utc_now()
-        with self._connect() as conn:
+        with self._connect(immediate=True) as conn:
             ml = conn.execute(
                 "SELECT token_hash, user_id, expires_at_utc, used FROM magic_links WHERE token_hash = ?",
                 (token_hash,),
@@ -353,7 +382,7 @@ class AuthStore:
         """Authenticate an email + password and issue a bearer session token."""
         norm_email = email.strip().lower()
         now = _utc_now()
-        with self._connect() as conn:
+        with self._connect(immediate=True) as conn:
             user = conn.execute(
                 "SELECT user_id, email, role, employee_id, password_hash, active FROM users WHERE email = ?",
                 (norm_email,),
@@ -395,7 +424,7 @@ class AuthStore:
         if cleaned.lower().startswith("bearer "):
             cleaned = cleaned[7:].strip()
         session_hash = _hash_token(cleaned)
-        with self._connect() as conn:
+        with self._connect(immediate=True) as conn:
             row = conn.execute(
                 """
                 SELECT s.user_id, u.role
@@ -434,7 +463,7 @@ class AuthStore:
         raw_token = secrets.token_urlsafe(32)
         token_hash = _hash_token(raw_token)
         expires = (_utc_now() + timedelta(hours=ttl_hours)).isoformat()
-        with self._connect() as conn:
+        with self._connect(immediate=True) as conn:
             conn.execute(
                 """
                 INSERT INTO driver_action_tokens (
@@ -465,7 +494,7 @@ class AuthStore:
             raise AuthError("Missing driver action token", status_code=401)
         token_hash = _hash_token(cleaned)
         now = _utc_now()
-        with self._connect() as conn:
+        with self._connect(immediate=True) as conn:
             row = conn.execute(
                 "SELECT * FROM driver_action_tokens WHERE token_hash = ?",
                 (token_hash,),
@@ -494,6 +523,50 @@ class AuthStore:
             "action_type": row["action_type"],
             "single_use": bool(int(row["single_use"])),
         }
+
+    def consume_action_token(self, raw_token: str) -> bool:
+        """Atomically mark a single-use capability token as used after persisted success."""
+        cleaned = raw_token.strip()
+        if not cleaned:
+            return False
+        token_hash = _hash_token(cleaned)
+        with self._connect(immediate=True) as conn:
+            row = conn.execute(
+                "SELECT single_use, used FROM driver_action_tokens WHERE token_hash = ?",
+                (token_hash,),
+            ).fetchone()
+            if row is None:
+                return False
+            if int(row["single_use"]) == 0:
+                return False
+            cur = conn.execute(
+                "UPDATE driver_action_tokens SET used = 1 WHERE token_hash = ? AND used = 0",
+                (token_hash,),
+            )
+            if cur.rowcount != 1:
+                raise AuthError("Driver action token has already been used", status_code=401)
+            return True
+
+    def is_imap_uid_processed(self, mailbox_key: str, uid: str) -> bool:
+        """Return True if an IMAP mailbox UID has already been committed as ingested."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT status FROM processed_imap_uids WHERE mailbox_key = ? AND uid = ?",
+                (mailbox_key, uid),
+            ).fetchone()
+        return row is not None and row["status"] == "ingested"
+
+    def record_imap_uid(self, mailbox_key: str, uid: str, status: str, detail: str = "") -> None:
+        """Record per-UID IMAP ingestion outcome for restart-safe recovery."""
+        with self._connect(immediate=True) as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO processed_imap_uids (
+                    mailbox_key, uid, status, detail, processed_at_utc
+                ) VALUES (?, ?, ?, ?, ?)
+                """,
+                (mailbox_key, uid, status, detail, _utc_now().isoformat()),
+            )
 
     def resolve_session(self, raw_token: str | None) -> AuthPrincipal:
         """Resolve an active bearer token to an AuthPrincipal or raise 401."""
@@ -592,7 +665,7 @@ class AuthStore:
 
     def deactivate_user(self, user_id: str, actor_user_id: str = "system") -> bool:
         """Deactivate a user account, revoke all open sessions, and record an audit event."""
-        with self._connect() as conn:
+        with self._connect(immediate=True) as conn:
             cur = conn.execute("UPDATE users SET active = 0 WHERE user_id = ? AND active = 1", (user_id,))
             if cur.rowcount == 0:
                 return False

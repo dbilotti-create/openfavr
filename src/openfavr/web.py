@@ -29,6 +29,7 @@ from .io_helpers import load_declarations_json, load_program_config, load_roster
 from .mileage_validator import audit_mileage_logs, parse_mileage_csv
 from .models import Employee, FavrProgramConfig, MileageTrip, VehicleDeclaration
 from .notify import SmtpEmailSender
+from .paths import resolve_demo_dir, resolve_snapshot_dir
 from .pdf_renderer import render_board_switching_brief_pdf
 from .playbooks import list_playbook_checklists, list_playbooks
 from .portal import FavrPortalService
@@ -38,7 +39,7 @@ from .xray import run_shadow_xray
 
 
 BASE_DIR = Path(__file__).resolve().parent
-DEMO_DIR = Path(__file__).resolve().parents[2] / "examples" / "demo_fleet"
+DEMO_DIR = resolve_demo_dir()
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 app = FastAPI(title="OpenFAVR", version="0.1.0")
@@ -152,8 +153,7 @@ DEFAULT_PORTAL_DB = Path(__file__).resolve().parents[2] / "build" / "openfavr_po
 
 
 def _resolve_snapshot_dir() -> Path:
-    env_dir = os.environ.get("OPENFAVR_SNAPSHOT_DIR", "").strip()
-    return Path(env_dir) if env_dir else DEFAULT_SNAPSHOT_DIR
+    return resolve_snapshot_dir()
 
 
 def _resolve_ratebook_db(ratebook_db: str | None = None) -> str | None:
@@ -388,7 +388,7 @@ def api_evaluate(payload: EvaluateRequest) -> dict[str, Any]:
 @app.post("/api/validate-logs")
 def api_validate_logs(payload: ValidateLogsRequest) -> dict[str, Any]:
     try:
-        trips = parse_mileage_csv(payload.csv_text)
+        trips = parse_mileage_csv(payload.csv_text, allow_file_path=False)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"CSV parse error: {exc}") from exc
 
@@ -897,6 +897,7 @@ def _run_xray_from_request(payload: XrayAnalyzeRequest) -> dict[str, Any]:
         vendor_name=payload.vendor_name,
         default_flat_monthly=payload.default_flat_monthly,
         default_saas_monthly=payload.default_saas_monthly,
+        allow_file_path=False,
     )
     return {k: v for k, v in report.items() if not k.startswith("_")}
 

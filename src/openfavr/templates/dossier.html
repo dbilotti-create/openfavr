@@ -67,9 +67,16 @@
         const frame = document.getElementById("pdfFrame");
         frame.src = d.documents[0].preview_url;
         frame.style.display = "block";
-        document.getElementById("docLinks").innerHTML = d.documents.map(doc =>
-          `<a style="color:#38bdf8;margin-right:14px;" href="${doc.download_url}">Download ${doc.doc_id} (SHA-256 ${doc.sha256.slice(0,12)})</a>`
-        ).join("");
+        const linksEl = document.getElementById("docLinks");
+        linksEl.textContent = "";
+        for (const doc of d.documents) {
+          const a = document.createElement("a");
+          a.style.color = "#38bdf8";
+          a.style.marginRight = "14px";
+          a.href = doc.download_url;
+          a.textContent = `Download ${doc.doc_id} (SHA-256 ${String(doc.sha256 || "").slice(0, 12)})`;
+          linksEl.appendChild(a);
+        }
       } else {
         document.getElementById("docLinks").textContent = "No insurance declarations PDF uploaded yet.";
       }

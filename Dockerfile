@@ -4,6 +4,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     OPENFAVR_PRODUCTION=1 \
     OPENFAVR_SNAPSHOT_DIR=/app/data/snapshots/2026-q4 \
+    OPENFAVR_DEMO_DIR=/app/examples/demo_fleet \
+    OPENFAVR_PLAYBOOKS_DIR=/app/playbooks \
     OPENFAVR_PORTAL_DB=/data/state/openfavr_portal.sqlite
 
 WORKDIR /app

@@ -12,7 +12,7 @@ services:
       OPENFAVR_PORTAL_DB: /data/state/openfavr_portal.sqlite
       OPENFAVR_PII_KEY: ${OPENFAVR_PII_KEY:-}
       OPENFAVR_PII_KEY_ID: ${OPENFAVR_PII_KEY_ID:-k1}
-      OPENFAVR_DOWNLOAD_SECRET: ${OPENFAVR_DOWNLOAD_SECRET:-dev-download-secret-change-in-prod}
+      OPENFAVR_DOWNLOAD_SECRET: ${OPENFAVR_DOWNLOAD_SECRET:?Set OPENFAVR_DOWNLOAD_SECRET in .env}
       OPENFAVR_RATEBOOK_DB: ${OPENFAVR_RATEBOOK_DB:-}
       OPENFAVR_BASE_URL: ${OPENFAVR_BASE_URL:-http://localhost:8000}
       OPENFAVR_SMTP_HOST: ${OPENFAVR_SMTP_HOST:-mailpit}
@@ -72,8 +72,8 @@ services:
   mailpit:
     image: axllent/mailpit:latest
     ports:
-      - "8025:8025"
-      - "1025:1025"
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
     restart: unless-stopped
 
 volumes:

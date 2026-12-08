@@ -13,6 +13,7 @@ import httpx
 import yaml
 
 from .models import StandardAutomobile
+from .paths import resolve_snapshot_dir
 from .zip_geo import UsZipGeoIndex, load_local_sales_tax_csv
 
 
@@ -20,7 +21,7 @@ class SnapshotIntegrityError(RuntimeError):
     """Raised when a snapshot file is missing or fails SHA-256 verification."""
 
 
-DEFAULT_SNAPSHOT_DIR = Path(__file__).resolve().parents[2] / "data" / "snapshots" / "2026-q4"
+DEFAULT_SNAPSHOT_DIR = resolve_snapshot_dir()
 
 SNAPSHOT_DATA_FILES = [
     "irs_parameters.yaml",

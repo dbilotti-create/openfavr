@@ -11,16 +11,18 @@ from typing import Any, Callable
 
 from .clocks import dispatch_alerts, evaluate_compliance_clocks
 from .crypto import PiiVault
-from .data_loader import DEFAULT_SNAPSHOT_DIR, SnapshotStore
+from .data_loader import SnapshotStore
 from .notify import SlackWebhookSender, SmtpEmailSender
+from .paths import resolve_snapshot_dir
 from .portal import FavrPortalService
 
 
 ImapFetcher = Callable[[], list[bytes]]
+ImapClientFactory = Callable[[str, int], Any]
 
 
-def fetch_unseen_imap_emails() -> list[bytes]:
-    """Poll an IMAP mailbox for unseen driver .eml attachments when OPENFAVR_IMAP_HOST is set."""
+def fetch_unseen_imap_emails(imap_client_factory: ImapClientFactory | None = None) -> list[bytes]:
+    """Peek unseen IMAP driver .eml messages without marking Seen prematurely."""
     host = os.environ.get("OPENFAVR_IMAP_HOST", "").strip()
     user = os.environ.get("OPENFAVR_IMAP_USER", "").strip()
     password = os.environ.get("OPENFAVR_IMAP_PASSWORD", "")
@@ -30,18 +32,17 @@ def fetch_unseen_imap_emails() -> list[bytes]:
     folder = os.environ.get("OPENFAVR_IMAP_FOLDER", "INBOX").strip() or "INBOX"
 
     raw_messages: list[bytes] = []
-    client = imaplib.IMAP4_SSL(host, port)
+    client = (imap_client_factory or imaplib.IMAP4_SSL)(host, port)
     try:
         client.login(user, password)
         client.select(folder)
-        status, data = client.search(None, "UNSEEN")
+        status, data = client.uid("search", None, "UNSEEN")
         if status != "OK" or not data or not data[0]:
             return []
-        for msg_num in data[0].split():
-            st_f, msg_data = client.fetch(msg_num, "(RFC822)")
+        for uid_b in data[0].split():
+            st_f, msg_data = client.uid("fetch", uid_b, "(BODY.PEEK[])")
             if st_f == "OK" and msg_data and isinstance(msg_data[0], tuple):
                 raw_messages.append(msg_data[0][1])
-                client.store(msg_num, "+FLAGS", "\\Seen")
     finally:
         try:
             client.logout()
@@ -50,25 +51,78 @@ def fetch_unseen_imap_emails() -> list[bytes]:
     return raw_messages
 
 
+def process_imap_mailbox(
+    svc: FavrPortalService,
+    ref_date: date,
+    *,
+    imap_client_factory: ImapClientFactory | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Poll IMAP via UID + BODY.PEEK[], commit each message independently, and mark Seen only on success."""
+    host = os.environ.get("OPENFAVR_IMAP_HOST", "").strip()
+    user = os.environ.get("OPENFAVR_IMAP_USER", "").strip()
+    password = os.environ.get("OPENFAVR_IMAP_PASSWORD", "")
+    if not (host and user and password):
+        return [], []
+    port = int(os.environ.get("OPENFAVR_IMAP_PORT", "993").strip() or "993")
+    folder = os.environ.get("OPENFAVR_IMAP_FOLDER", "INBOX").strip() or "INBOX"
+    mailbox_key = f"{host}:{port}/{folder}/{user}"
+
+    ingested: list[dict[str, Any]] = []
+    failed: list[dict[str, Any]] = []
+    client = (imap_client_factory or imaplib.IMAP4_SSL)(host, port)
+    try:
+        client.login(user, password)
+        client.select(folder)
+        status, data = client.uid("search", None, "UNSEEN")
+        if status != "OK" or not data or not data[0]:
+            return [], []
+        for uid_b in data[0].split():
+            uid = uid_b.decode("ascii", errors="ignore") if isinstance(uid_b, bytes) else str(uid_b)
+            if svc.auth.is_imap_uid_processed(mailbox_key, uid):
+                client.uid("store", uid_b, "+FLAGS", "(\\Seen)")
+                continue
+            st_f, msg_data = client.uid("fetch", uid_b, "(BODY.PEEK[])")
+            if st_f != "OK" or not msg_data or not isinstance(msg_data[0], tuple):
+                failed.append({"uid": uid, "error": "Failed to fetch BODY.PEEK[] payload"})
+                continue
+            raw_eml = msg_data[0][1]
+            try:
+                res = svc.ingest_inbound_email(raw_eml, as_of_date=ref_date)
+                svc.auth.record_imap_uid(mailbox_key, uid, "ingested", res.get("employee_id", ""))
+                client.uid("store", uid_b, "+FLAGS", "(\\Seen)")
+                ingested.append({"uid": uid, **res})
+            except Exception as exc:
+                svc.auth.record_imap_uid(mailbox_key, uid, "failed", str(exc))
+                failed.append({"uid": uid, "error": str(exc)})
+    finally:
+        try:
+            client.logout()
+        except Exception:
+            pass
+    return ingested, failed
+
+
 def run_worker_cycle(
     db_path: Path | str = "build/openfavr_portal.sqlite",
     program_id: str = "MAIN",
     as_of_date: date | None = None,
-    snapshot_dir: Path | str = DEFAULT_SNAPSHOT_DIR,
+    snapshot_dir: Path | str | None = None,
     ratebook_db: Path | str | None = None,
     pii_vault: PiiVault | None = None,
     email_sender: Any | None = None,
     admin_emails: list[str] | None = None,
     slack_sender: Any | None = None,
     imap_fetcher: ImapFetcher | None = None,
+    imap_client_factory: ImapClientFactory | None = None,
 ) -> dict[str, Any]:
     """Execute one deterministic background worker cycle (clocks, snapshot age, IMAP email-in)."""
     ref_date = as_of_date or date.today()
+    snap_dir = resolve_snapshot_dir(snapshot_dir)
     vault = pii_vault if pii_vault is not None else PiiVault.from_env()
     svc = FavrPortalService(
         db_path,
         ratebook_db=ratebook_db,
-        snapshot_dir=snapshot_dir,
+        snapshot_dir=snap_dir,
         pii_vault=vault,
     )
     if svc.auth.needs_setup():
@@ -79,7 +133,7 @@ def run_worker_cycle(
     except KeyError:
         return {"status": "waiting_for_program", "as_of_date": ref_date.isoformat(), "program_id": program_id}
 
-    store = SnapshotStore(snapshot_dir, ratebook_db=ratebook_db, verify=True)
+    store = SnapshotStore(snap_dir, ratebook_db=ratebook_db, verify=True)
     fuel_week = date.fromisoformat(str(store.eia_fuel["week_ending"]))
     fuel_age_days = (ref_date - fuel_week).days
 
@@ -101,10 +155,18 @@ def run_worker_cycle(
             slack_sender=sl_sender,
         )
 
-    fetcher = imap_fetcher or fetch_unseen_imap_emails
     ingested_emails: list[dict[str, Any]] = []
-    for raw_eml in fetcher():
-        ingested_emails.append(svc.ingest_inbound_email(raw_eml, as_of_date=ref_date))
+    failed_emails: list[dict[str, Any]] = []
+    if imap_fetcher is not None:
+        for idx, raw_eml in enumerate(imap_fetcher(), start=1):
+            try:
+                ingested_emails.append(svc.ingest_inbound_email(raw_eml, as_of_date=ref_date))
+            except Exception as exc:
+                failed_emails.append({"index": idx, "error": str(exc)})
+    else:
+        ingested_emails, failed_emails = process_imap_mailbox(
+            svc, ref_date, imap_client_factory=imap_client_factory
+        )
 
     return {
         "status": "ok",
@@ -117,7 +179,9 @@ def run_worker_cycle(
         "alerts_warning": clocks.warning_count,
         "deliveries_count": len(dispatched.get("deliveries", [])),
         "emails_ingested": len(ingested_emails),
+        "emails_failed": len(failed_emails),
         "ingested_details": ingested_emails,
+        "failed_details": failed_emails,
     }
 
 

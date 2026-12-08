@@ -45,11 +45,15 @@ def adapt_sql_for_postgres(sql: str) -> str:
     return "".join(out)
 
 
-def open_sqlite_connection(db_path: Path | str, enable_wal: bool | None = None) -> sqlite3.Connection:
+def open_sqlite_connection(
+    db_path: Path | str,
+    enable_wal: bool | None = None,
+    isolation_level: str | None = "",
+) -> sqlite3.Connection:
     """Open a SQLite connection with busy timeout, foreign keys, and optional WAL mode."""
-    conn = sqlite3.connect(str(db_path))
+    conn = sqlite3.connect(str(db_path), timeout=15.0, isolation_level=isolation_level)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA busy_timeout=5000")
+    conn.execute("PRAGMA busy_timeout=10000")
     conn.execute("PRAGMA foreign_keys=ON")
     use_wal = (
         enable_wal

@@ -19,6 +19,7 @@ from .mileage_validator import audit_mileage_logs, parse_mileage_csv
 from .openratebook.judges import run_openratebook_judges
 from .openratebook.serff_compiler import compile_filing_from_pdf, parse_cdi_survey_csv
 from .openratebook.store import OpenRatebookStore
+from .paths import resolve_demo_dir, resolve_snapshot_dir
 from .state_indemnification import simulate_state_indemnification
 
 
@@ -31,7 +32,7 @@ def main() -> None:
 @click.option("--out", default="demo_fleet", show_default=True, help="Destination directory for sample fleet files.")
 def init_demo(out: str) -> None:
     """Copy the 10-driver multi-state demo fleet into a directory."""
-    src_dir = Path(__file__).resolve().parents[2] / "examples" / "demo_fleet"
+    src_dir = resolve_demo_dir()
     dst = Path(out)
     dst.mkdir(parents=True, exist_ok=True)
     for item in src_dir.iterdir():
@@ -804,11 +805,12 @@ def worker_cmd(db: str, program_id: str, once: bool, interval: int, admin_email:
     from .worker import run_worker_cycle, run_worker_loop
 
     admins = list(admin_email) if admin_email else None
+    snap_dir = resolve_snapshot_dir()
     if once:
-        res = run_worker_cycle(db_path=db, program_id=program_id, admin_emails=admins)
+        res = run_worker_cycle(db_path=db, program_id=program_id, snapshot_dir=snap_dir, admin_emails=admins)
         click.echo(json.dumps(res, indent=2))
         return
-    run_worker_loop(interval_seconds=interval, db_path=db, program_id=program_id, admin_emails=admins)
+    run_worker_loop(interval_seconds=interval, db_path=db, program_id=program_id, snapshot_dir=snap_dir, admin_emails=admins)
 
 
 if __name__ == "__main__":

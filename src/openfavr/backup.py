@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import secrets
 import sqlite3
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -11,7 +13,18 @@ from typing import Any
 
 from .auth import AuthStore
 from .crypto import PiiVault
+from .db import open_sqlite_connection
 from .ledger import FavrLedger
+
+
+def _check_sqlite_integrity(db_path: Path) -> None:
+    conn = sqlite3.connect(str(db_path))
+    try:
+        row = conn.execute("PRAGMA integrity_check").fetchone()
+    finally:
+        conn.close()
+    if row is None or str(row[0]).lower() != "ok":
+        raise RuntimeError(f"SQLite PRAGMA integrity_check failed for {db_path}: {row}")
 
 
 def create_verified_backup(
@@ -24,18 +37,23 @@ def create_verified_backup(
     if not src.exists():
         raise FileNotFoundError(f"Source database does not exist: {src}")
 
-    chain_ok, event_count = AuthStore(src).verify_audit_chain()
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
 
     staging_db = out / "openfavr_backup_plain.sqlite"
-    src_conn = sqlite3.connect(str(src))
+    src_conn = open_sqlite_connection(src)
     dst_conn = sqlite3.connect(str(staging_db))
     try:
         src_conn.backup(dst_conn)
     finally:
         dst_conn.close()
         src_conn.close()
+
+    _check_sqlite_integrity(staging_db)
+    chain_ok, event_count = AuthStore(staging_db).verify_audit_chain()
+    if not chain_ok:
+        staging_db.unlink(missing_ok=True)
+        raise RuntimeError(f"Cannot seal backup: audit chain verification failed at event {event_count}")
 
     plain_bytes = staging_db.read_bytes()
     plain_sha256 = hashlib.sha256(plain_bytes).hexdigest()
@@ -77,7 +95,7 @@ def restore_verified_backup(
     target_db_path: Path | str,
     pii_vault: PiiVault | None = None,
 ) -> dict[str, Any]:
-    """Verify SHA-256 checksum, optionally decrypt, restore SQLite DB, and re-verify audit chain."""
+    """Verify archive SHA-256, decrypt to staging DB, verify chain & integrity BEFORE atomic swap."""
     bdir = Path(backup_dir)
     manifest = json.loads((bdir / "backup_manifest.json").read_text(encoding="utf-8"))
     archive_path = bdir / manifest["archive_filename"]
@@ -102,9 +120,25 @@ def restore_verified_backup(
 
     dst = Path(target_db_path)
     dst.parent.mkdir(parents=True, exist_ok=True)
-    dst.write_bytes(plain_bytes)
+    staged = dst.parent / f".{dst.name}.restore_staging_{secrets.token_hex(4)}.sqlite"
+    staged.write_bytes(plain_bytes)
+    try:
+        _check_sqlite_integrity(staged)
+        chain_ok, event_count = AuthStore(staged).verify_audit_chain()
+        if not chain_ok:
+            raise RuntimeError(
+                f"Staged backup failed audit hash-chain verification at event seq_id={event_count}; destination untouched"
+            )
+        expected_cnt = manifest.get("audit_event_count")
+        if expected_cnt is not None and int(event_count) != int(expected_cnt):
+            raise RuntimeError(
+                f"Staged backup audit_event_count={event_count} does not match manifest={expected_cnt}; destination untouched"
+            )
+        os.replace(staged, dst)
+    finally:
+        if staged.exists():
+            staged.unlink(missing_ok=True)
 
-    chain_ok, event_count = AuthStore(dst).verify_audit_chain()
     return {
         "target_db_path": str(dst.resolve()),
         "encrypted": bool(manifest["encrypted"]),

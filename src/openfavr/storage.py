@@ -34,6 +34,9 @@ class DownloadSigner:
     @classmethod
     def from_env(cls, env_var: str = "OPENFAVR_DOWNLOAD_SECRET") -> DownloadSigner:
         raw = os.environ.get(env_var, "").strip()
+        is_prod = os.environ.get("OPENFAVR_PRODUCTION", "").strip().lower() in {"1", "true", "yes"}
+        if not raw and is_prod:
+            raise RuntimeError(f"{env_var} must be configured when OPENFAVR_PRODUCTION=1")
         return cls(raw or _PROCESS_FALLBACK_SECRET)
 
     def sign(self, resource_kind: str, resource_id: str, ttl_seconds: int = 300, now_unix: int | None = None) -> str:

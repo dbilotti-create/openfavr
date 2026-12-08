@@ -147,16 +147,38 @@
   </div>
 
   <script>
+    function addCell(tr, text, className) {
+      const td = document.createElement("td");
+      if (className) {
+        const sp = document.createElement("span");
+        sp.className = className;
+        sp.textContent = String(text ?? "");
+        td.appendChild(sp);
+      } else {
+        td.textContent = String(text ?? "");
+      }
+      tr.appendChild(td);
+      return td;
+    }
     async function loadDrivers() {
       const data = await fetch("/api/portal/drivers").then(r => r.json());
       const body = document.getElementById("driversBody");
-      body.innerHTML = "";
+      body.textContent = "";
       for (const d of (data.drivers || [])) {
         const tr = document.createElement("tr");
-        tr.innerHTML = `<td>${d.employee_id} — ${d.name}</td><td>${d.residence.city}, ${d.residence.state} ${d.residence.zip_code}</td>
-          <td>$${d.monthly_fixed_payment}</td><td>$${d.variable_rate_per_mile}</td>
-          <td><span class="mono">${d.insurance_granularity}</span></td><td>${d.ytd_miles}</td>
-          <td><a style="color:#38bdf8;" href="/portal/drivers/${encodeURIComponent(d.employee_id)}">Open Dossier →</a></td>`;
+        addCell(tr, `${d.employee_id} — ${d.name}`);
+        addCell(tr, `${d.residence.city}, ${d.residence.state} ${d.residence.zip_code}`);
+        addCell(tr, `$${d.monthly_fixed_payment}`);
+        addCell(tr, `$${d.variable_rate_per_mile}`);
+        addCell(tr, d.insurance_granularity, "mono");
+        addCell(tr, d.ytd_miles);
+        const linkTd = document.createElement("td");
+        const a = document.createElement("a");
+        a.style.color = "#38bdf8";
+        a.href = `/portal/drivers/${encodeURIComponent(d.employee_id)}`;
+        a.textContent = "Open Dossier →";
+        linkTd.appendChild(a);
+        tr.appendChild(linkTd);
         body.appendChild(tr);
       }
     }

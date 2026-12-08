@@ -33,6 +33,37 @@ Repository = "https://github.com/dbilotti-create/openfavr"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+openfavr = ["templates/*.html"]
+
+[tool.setuptools.data-files]
+"share/openfavr/data/snapshots/2026-q4" = [
+    "data/snapshots/2026-q4/aaa_benchmarks_2025.json",
+    "data/snapshots/2026-q4/bls_maintenance.json",
+    "data/snapshots/2026-q4/cbsa_catalog_2024.json",
+    "data/snapshots/2026-q4/county_sales_tax_overrides.json",
+    "data/snapshots/2026-q4/eia_fuel_2026_11_30.json",
+    "data/snapshots/2026-q4/epa_vehicles.json",
+    "data/snapshots/2026-q4/irs_parameters.yaml",
+    "data/snapshots/2026-q4/manifest.json",
+    "data/snapshots/2026-q4/naic_insurance.json",
+    "data/snapshots/2026-q4/state_dmv_tax.yaml",
+    "data/snapshots/2026-q4/us_zip_cbsa_2024.csv.gz",
+]
+"share/openfavr/examples/demo_fleet" = [
+    "examples/demo_fleet/declarations.json",
+    "examples/demo_fleet/mileage_logs.csv",
+    "examples/demo_fleet/program.yaml",
+    "examples/demo_fleet/roster.csv",
+]
+"share/openfavr/playbooks" = [
+    "playbooks/ca_strict_2802_fleet.yaml",
+    "playbooks/ev_transition_fleet.yaml",
+    "playbooks/field_service_pickup.yaml",
+    "playbooks/irs_audit_response_checklist.md",
+    "playbooks/national_field_sales_suv.yaml",
+]
+
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]

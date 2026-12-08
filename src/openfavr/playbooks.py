@@ -10,13 +10,11 @@ import yaml
 from .calculator import resolve_standard_auto
 from .data_loader import SnapshotStore
 from .models import FavrProgramConfig
+from .paths import resolve_playbooks_dir as _resolve_playbooks_dir
 
 
 def resolve_playbooks_dir() -> Path:
-    repo_dir = Path(__file__).resolve().parents[2] / "playbooks"
-    if repo_dir.exists():
-        return repo_dir
-    return Path.cwd() / "playbooks"
+    return _resolve_playbooks_dir()
 
 
 def list_playbooks(playbooks_dir: Path | str | None = None) -> list[dict[str, Any]]:

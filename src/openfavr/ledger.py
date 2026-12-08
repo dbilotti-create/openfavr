@@ -16,6 +16,7 @@ from .calculator import calculate_driver_rate, compute_coverage_proration, resol
 from .compliance import EMPLOYER_FICA_RATE
 from .crypto import PiiDecryptionError, PiiVault
 from .data_loader import SnapshotStore
+from .db import open_sqlite_connection
 from .mileage_validator import audit_mileage_logs
 from .models import (
     Employee,
@@ -53,14 +54,27 @@ class FavrLedger:
         return stored
 
     @contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
-        conn = sqlite3.connect(str(self.db_path))
-        conn.row_factory = sqlite3.Row
+    def _connect(self, immediate: bool = False) -> Iterator[sqlite3.Connection]:
+        conn = open_sqlite_connection(
+            self.db_path,
+            isolation_level=None if immediate else "",
+        )
         try:
+            if immediate:
+                conn.execute("BEGIN IMMEDIATE")
             yield conn
-            conn.commit()
+            if immediate:
+                conn.execute("COMMIT")
+            else:
+                conn.commit()
         except Exception:
-            conn.rollback()
+            try:
+                if immediate:
+                    conn.execute("ROLLBACK")
+                else:
+                    conn.rollback()
+            except sqlite3.Error:
+                pass
             raise
         finally:
             conn.close()

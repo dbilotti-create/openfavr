@@ -26,6 +26,7 @@ from .ledger import FavrLedger
 from .io_helpers import load_roster_csv, load_roster_csv_text
 from .mileage_validator import audit_mileage_logs, parse_mileage_csv
 from .models import Employee, FavrProgramConfig, MileageTrip, VehicleDeclaration, q_cent
+from .paths import resolve_demo_dir, resolve_snapshot_dir
 from .pdf_renderer import render_plan_document_pdf
 from .storage import DownloadSigner
 from .vision_ocr import VisionOcrExtractor
@@ -38,7 +39,7 @@ class FavrPortalService:
         self,
         db_path: Path | str,
         ratebook_db: Path | str | None = None,
-        snapshot_dir: Path | str = DEFAULT_SNAPSHOT_DIR,
+        snapshot_dir: Path | str | None = None,
         pii_vault: PiiVault | None = None,
     ) -> None:
         self.db_path = Path(db_path)
@@ -46,7 +47,7 @@ class FavrPortalService:
         self.ledger = FavrLedger(self.db_path, pii_vault=pii_vault)
         self.auth = AuthStore(self.db_path)
         self.ratebook_db = ratebook_db
-        self.snapshot_dir = snapshot_dir
+        self.snapshot_dir = resolve_snapshot_dir(snapshot_dir)
 
     def _store(self, apply_bls_cpi: bool = True) -> SnapshotStore:
         return SnapshotStore(
@@ -251,7 +252,7 @@ class FavrPortalService:
         as_of_date: date | None = None,
     ) -> dict[str, Any]:
         program = self.ledger.get_program(program_id)
-        trips = parse_mileage_csv(csv_text, default_employee_id=employee_id)
+        trips = parse_mileage_csv(csv_text, default_employee_id=employee_id, allow_file_path=False)
         for t in trips:
             if t.employee_id != employee_id:
                 raise AuthError(
@@ -544,9 +545,9 @@ class FavrPortalService:
         ctx = self.auth.validate_action_token(
             action_token,
             expected_action="section_606_upload",
-            consume=True,
+            consume=False,
         )
-        return self._execute_section_606_onboarding(
+        res = self._execute_section_606_onboarding(
             actor_user_id=f"action:{ctx['employee_id']}",
             actor_role="driver",
             program_id=ctx["program_id"],
@@ -564,6 +565,8 @@ class FavrPortalService:
             coverage_start_date=coverage_start_date,
             declaration_type=declaration_type,
         )
+        self.auth.consume_action_token(action_token)
+        return res
 
     def submit_mileage_via_action_token(
         self,
@@ -576,9 +579,9 @@ class FavrPortalService:
         ctx = self.auth.validate_action_token(
             action_token,
             expected_action=expected_action,
-            consume=(expected_action == "mileage_upload"),
+            consume=False,
         )
-        return self._execute_mileage_upload(
+        res = self._execute_mileage_upload(
             actor_user_id=f"action:{ctx['employee_id']}",
             actor_role="driver",
             program_id=ctx["program_id"],
@@ -586,6 +589,11 @@ class FavrPortalService:
             csv_text=csv_text,
             as_of_date=as_of_date,
         )
+        if res["total_submitted"] == 0:
+            raise ValueError("Mileage CSV contained zero trip rows")
+        if expected_action == "mileage_upload":
+            self.auth.consume_action_token(action_token)
+        return res
 
     def ingest_inbound_email(
         self,
@@ -600,8 +608,7 @@ class FavrPortalService:
         eid = ctx["employee_id"]
         program = self.ledger.get_program(ctx["program_id"])
 
-        csv_results: list[dict[str, Any]] = []
-        pdf_results: list[dict[str, Any]] = []
+        # Pre-check attachment scopes before persisting any artifact
         for att in parsed.attachments:
             low_name = att.filename.lower()
             if low_name.endswith(".csv") or "csv" in att.content_type:
@@ -610,6 +617,18 @@ class FavrPortalService:
                         f"Token scoped to '{ctx['action_type']}' cannot ingest mileage CSV",
                         status_code=403,
                     )
+            elif low_name.endswith(".pdf") or "pdf" in att.content_type:
+                if ctx["action_type"] not in {"section_606_upload", "email_in_dec_page"}:
+                    raise AuthError(
+                        f"Token scoped to '{ctx['action_type']}' cannot ingest insurance Dec Page PDF",
+                        status_code=403,
+                    )
+
+        csv_results: list[dict[str, Any]] = []
+        pdf_results: list[dict[str, Any]] = []
+        for att in parsed.attachments:
+            low_name = att.filename.lower()
+            if low_name.endswith(".csv") or "csv" in att.content_type:
                 res = self._execute_mileage_upload(
                     actor_user_id=f"email:{eid}",
                     actor_role="driver",
@@ -645,6 +664,9 @@ class FavrPortalService:
                     audit_payload,
                 )
                 pdf_results.append({"filename": att.filename, "document_id": doc_id, "meets_limits": ext.meets_program_limits})
+
+        if ctx.get("single_use") and (csv_results or pdf_results):
+            self.auth.consume_action_token(parsed.action_token)
 
         return {
             "employee_id": eid,
@@ -839,7 +861,7 @@ class FavrPortalService:
         if roster_csv_text and roster_csv_text.strip():
             employees = load_roster_csv_text(roster_csv_text)
         elif load_demo_fleet:
-            demo_roster = Path(__file__).resolve().parents[2] / "examples" / "demo_fleet" / "roster.csv"
+            demo_roster = resolve_demo_dir() / "roster.csv"
             if demo_roster.exists():
                 employees = load_roster_csv(demo_roster)
 

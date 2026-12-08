@@ -7,7 +7,6 @@ import hmac
 import json
 import os
 import secrets
-import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -15,7 +14,7 @@ from typing import Any, Iterator, Literal
 
 from pydantic import BaseModel
 
-from .db import open_sqlite_connection
+from .db import UnifiedConnection, is_postgres_dsn, open_db_connection
 
 
 Role = Literal["admin", "payroll", "driver", "auditor"]
@@ -88,41 +87,22 @@ def _compute_entry_hash(
 
 
 class AuthStore:
-    """SQLite-backed RBAC, single-use magic-link auth, and tamper-evident audit chain."""
+    """Dual-engine (SQLite WAL / PostgreSQL) RBAC, single-use auth, and tamper-evident audit chain."""
 
     def __init__(self, db_path: Path | str) -> None:
-        self.db_path = Path(db_path)
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._is_postgres = is_postgres_dsn(db_path)
+        self.db_path: Path | str = str(db_path) if self._is_postgres else Path(db_path)
+        if not self._is_postgres:
+            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         self._init_schema()
 
     @contextmanager
-    def _connect(self, immediate: bool = False) -> Iterator[sqlite3.Connection]:
-        conn = open_sqlite_connection(
-            self.db_path,
-            isolation_level=None if immediate else "",
-        )
-        try:
-            if immediate:
-                conn.execute("BEGIN IMMEDIATE")
+    def _connect(self, immediate: bool = False) -> Iterator[UnifiedConnection]:
+        with open_db_connection(self.db_path, immediate=immediate) as conn:
             yield conn
-            if immediate:
-                conn.execute("COMMIT")
-            else:
-                conn.commit()
-        except Exception:
-            try:
-                if immediate:
-                    conn.execute("ROLLBACK")
-                else:
-                    conn.rollback()
-            except sqlite3.Error:
-                pass
-            raise
-        finally:
-            conn.close()
 
     def _init_schema(self) -> None:
-        with self._connect() as conn:
+        with self._connect(immediate=self._is_postgres) as conn:
             conn.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS users (
@@ -180,7 +160,7 @@ class AuthStore:
 
     def _append_audit_with_conn(
         self,
-        conn: sqlite3.Connection,
+        conn: UnifiedConnection,
         actor_user_id: str,
         actor_role: str,
         action: str,
@@ -283,9 +263,16 @@ class AuthStore:
         with self._connect(immediate=True) as conn:
             conn.execute(
                 """
-                INSERT OR REPLACE INTO users (
+                INSERT INTO users (
                     user_id, email, role, employee_id, password_hash, active, created_at_utc
                 ) VALUES (?, ?, ?, ?, ?, 1, ?)
+                ON CONFLICT (user_id) DO UPDATE SET
+                    email = EXCLUDED.email,
+                    role = EXCLUDED.role,
+                    employee_id = EXCLUDED.employee_id,
+                    password_hash = EXCLUDED.password_hash,
+                    active = EXCLUDED.active,
+                    created_at_utc = EXCLUDED.created_at_utc
                 """,
                 (user_id, norm_email, role, employee_id, pw_hash, now_iso),
             )
@@ -301,7 +288,7 @@ class AuthStore:
 
     def _bootstrap_admin_and_session(
         self,
-        conn: sqlite3.Connection,
+        conn: UnifiedConnection,
         *,
         user_id: str,
         email: str,
@@ -614,9 +601,13 @@ class AuthStore:
         with self._connect(immediate=True) as conn:
             conn.execute(
                 """
-                INSERT OR REPLACE INTO processed_imap_uids (
+                INSERT INTO processed_imap_uids (
                     mailbox_key, uid, status, detail, processed_at_utc
                 ) VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (mailbox_key, uid) DO UPDATE SET
+                    status = EXCLUDED.status,
+                    detail = EXCLUDED.detail,
+                    processed_at_utc = EXCLUDED.processed_at_utc
                 """,
                 (mailbox_key, uid, status, detail, _utc_now().isoformat()),
             )

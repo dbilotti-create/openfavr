@@ -9,6 +9,20 @@ on:
 jobs:
   test-and-verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: openfavr
+          POSTGRES_PASSWORD: openfavr
+          POSTGRES_DB: openfavr_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U openfavr -d openfavr_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -17,8 +31,10 @@ jobs:
       - name: Install OpenFAVR and test runner
         run: |
           python -m pip install --upgrade pip
-          pip install -e . pytest "setuptools>=68" wheel
+          pip install -e ".[dev]" "setuptools>=68" wheel
       - name: Run All Outside Judges and Pytest Suite
+        env:
+          OPENFAVR_TEST_POSTGRES_URL: postgresql://openfavr:openfavr@127.0.0.1:5432/openfavr_ci
         run: |
           pytest -v -s
       - name: Validate Docker & Production Compose Configuration

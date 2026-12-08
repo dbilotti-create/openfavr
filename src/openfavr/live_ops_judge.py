@@ -78,6 +78,19 @@ def run_live_ops_replay_judge(work_dir: Path | str | None = None) -> dict[str, A
 def _run_live_ops_in_dir(root: Path) -> dict[str, Any]:
     db_path = root / "live_ops.sqlite"
     ledger = FavrLedger(db_path)
+    return replay_50_drivers_on_ledger(ledger, root=root, generate_artifacts=True)
+
+
+def replay_50_drivers_on_ledger(
+    ledger: FavrLedger,
+    root: Path | None = None,
+    *,
+    generate_artifacts: bool = False,
+) -> dict[str, Any]:
+    """Run the 50-driver, 12-state, 12-month payroll replay against any FavrLedger backend."""
+    if root is None and generate_artifacts:
+        with tempfile.TemporaryDirectory(prefix="openfavr_liveops_exp_") as tmp:
+            return replay_50_drivers_on_ledger(ledger, root=Path(tmp), generate_artifacts=True)
 
     base_store = SnapshotStore(DEFAULT_SNAPSHOT_DIR, apply_bls_insurance_cpi=True)
     q3_store = _make_q3_fuel_spike_store(base_store)
@@ -308,36 +321,52 @@ def _run_live_ops_in_dir(root: Path) -> dict[str, Any]:
     )
 
     # Export Gusto, ADP, Rippling, balanced GL Journal, W-2 CSV, and 52 PDFs
-    exp_dir = root / "exports"
-    m9_items = ledger.get_period_line_items("2026-09")
-    gusto_path = export_gusto_csv(m9_items, exp_dir / "gusto_2026-09.csv")
-    adp_path = export_adp_csv(m9_items, exp_dir / "adp_2026-09.csv")
-    rippling_path = export_rippling_csv(m9_items, exp_dir / "rippling_2026-09.csv")
-    gl_res = export_gl_journal_csv(m9_items, "2026-09", exp_dir / "gl_2026-09.csv")
-    w2_path = export_w2_box12l_csv(w2_rows, 2026, exp_dir / "w2_box12l_2026.csv")
-
-    plan_pdf = render_plan_document_pdf(
-        prog,
-        f"# {prog.program_name}\nIRS Rev. Proc. 2019-46 Section 6 Accountable Plan\nTax Year {prog.tax_year}\n",
-        exp_dir / "plan_document.pdf",
-    )
-    binder_pdf = render_cpa_signoff_binder_pdf(
-        prog, w2_rows, q941s, base_store.manifest_sha256, exp_dir / "cpa_signoff_binder.pdf"
-    )
-    sec607_pdfs = [
-        render_section_607_pdf(prog, w, exp_dir / "607" / f"section_607_{w['employee_id']}.pdf")
-        for w in w2_rows
-    ]
-
-    # Verify PDFs via PyMuPDF
-    pdfs_to_check = [plan_pdf, binder_pdf] + sec607_pdfs
+    gl_balanced = True
+    gl_total_debits = "0.00"
+    exports_ok = True
     pdfs_readable = 0
-    for pdf_p in pdfs_to_check:
-        doc = pymupdf.open(str(pdf_p))
-        txt = "".join(page.get_text("text") for page in doc)
-        doc.close()
-        if txt.strip():
-            pdfs_readable += 1
+    if generate_artifacts:
+        assert root is not None
+        exp_dir = root / "exports"
+        m9_items = ledger.get_period_line_items("2026-09")
+        gusto_path = export_gusto_csv(m9_items, exp_dir / "gusto_2026-09.csv")
+        adp_path = export_adp_csv(m9_items, exp_dir / "adp_2026-09.csv")
+        rippling_path = export_rippling_csv(m9_items, exp_dir / "rippling_2026-09.csv")
+        gl_res = export_gl_journal_csv(m9_items, "2026-09", exp_dir / "gl_2026-09.csv")
+        w2_path = export_w2_box12l_csv(w2_rows, 2026, exp_dir / "w2_box12l_2026.csv")
+
+        plan_pdf = render_plan_document_pdf(
+            prog,
+            f"# {prog.program_name}\nIRS Rev. Proc. 2019-46 Section 6 Accountable Plan\nTax Year {prog.tax_year}\n",
+            exp_dir / "plan_document.pdf",
+        )
+        binder_pdf = render_cpa_signoff_binder_pdf(
+            prog, w2_rows, q941s, base_store.manifest_sha256, exp_dir / "cpa_signoff_binder.pdf"
+        )
+        sec607_pdfs = [
+            render_section_607_pdf(prog, w, exp_dir / "607" / f"section_607_{w['employee_id']}.pdf")
+            for w in w2_rows
+        ]
+
+        # Verify PDFs via PyMuPDF
+        pdfs_to_check = [plan_pdf, binder_pdf] + sec607_pdfs
+        for pdf_p in pdfs_to_check:
+            doc = pymupdf.open(str(pdf_p))
+            txt = "".join(page.get_text("text") for page in doc)
+            doc.close()
+            if txt.strip():
+                pdfs_readable += 1
+
+        gl_balanced = bool(gl_res["balanced"])
+        gl_total_debits = str(gl_res["total_debits"])
+        exports_ok = (
+            gl_balanced
+            and gusto_path.exists()
+            and adp_path.exists()
+            and rippling_path.exists()
+            and w2_path.exists()
+            and pdfs_readable == 52
+        )
 
     all_passed = (
         len(all_items) == 600
@@ -345,12 +374,7 @@ def _run_live_ops_in_dir(root: Path) -> dict[str, Any]:
         and immutability_enforced
         and tieout_drift == Decimal("0.00")
         and lifecycle_ok
-        and gl_res["balanced"]
-        and gusto_path.exists()
-        and adp_path.exists()
-        and rippling_path.exists()
-        and w2_path.exists()
-        and pdfs_readable == 52
+        and exports_ok
     )
 
     return {
@@ -363,8 +387,8 @@ def _run_live_ops_in_dir(root: Path) -> dict[str, Any]:
         "annual_total_paid": str(sum_w2_paid),
         "annual_w2_box12l_nontaxable": str(sum_w2_12l),
         "annual_w2_taxable_wages": str(sum_w2_tx),
-        "gl_balanced": gl_res["balanced"],
-        "gl_total_debits": gl_res["total_debits"],
+        "gl_balanced": gl_balanced,
+        "gl_total_debits": gl_total_debits,
         "pdfs_verified": pdfs_readable,
         "all_passed": all_passed,
     }

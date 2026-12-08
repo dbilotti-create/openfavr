@@ -313,7 +313,8 @@ def _run_in_dir(root: Path) -> dict[str, Any]:
 
     j15e_ok = (
         {"openfavr", "openfavr-worker", "mailpit"}.issubset(set(compose_dev.get("services", {}).keys()))
-        and version_txt == "0.1.0"
+        and len(version_txt.split(".")) == 3
+        and all(part.isdigit() for part in version_txt.split("."))
         and "services" in render_cfg
         and docs_ok
         and routes_ok

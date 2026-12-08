@@ -15,6 +15,7 @@ from .calculator import calculate_driver_rate, resolve_standard_auto
 from .clocks import dispatch_alerts, evaluate_compliance_clocks
 from .crypto import PiiVault
 from .data_loader import DEFAULT_SNAPSHOT_DIR, SnapshotStore
+from .db import is_postgres_dsn
 from .dec_page_parser import parse_insurance_dec_page_pdf, validate_vin_check_digit
 from .driver_inbox import parse_inbound_driver_email
 from .exporters import (
@@ -30,6 +31,7 @@ from .models import Employee, FavrProgramConfig, MileageTrip, VehicleDeclaration
 from .paths import resolve_demo_dir, resolve_snapshot_dir
 from .pdf_renderer import render_plan_document_pdf
 from .storage import DownloadSigner
+from .vin_decoder import NhtsaVpicClient, cross_check_declaration_against_vpic
 from .vision_ocr import VisionOcrExtractor
 
 
@@ -43,7 +45,7 @@ class FavrPortalService:
         snapshot_dir: Path | str | None = None,
         pii_vault: PiiVault | None = None,
     ) -> None:
-        self.db_path = Path(db_path)
+        self.db_path: Path | str = str(db_path) if is_postgres_dsn(db_path) else Path(db_path)
         self.pii_vault = pii_vault
         self.ledger = FavrLedger(self.db_path, pii_vault=pii_vault)
         self.auth = AuthStore(self.db_path)
@@ -123,6 +125,8 @@ class FavrPortalService:
         cost_as_new: Decimal | None = None,
         first_allowance_year: int | None = None,
         first_year_standard_auto_cost: Decimal | None = None,
+        verify_vin_vpic: bool = False,
+        vpic_client: NhtsaVpicClient | None = None,
     ) -> dict[str, Any]:
         make_clean = make.strip()
         model_clean = model.strip()
@@ -158,6 +162,19 @@ class FavrPortalService:
         effective_emp_cost = cost_new_q if cost_new_q is not None else cost_q
         cost_ok = effective_emp_cost >= min_cost
         age_ok = (program.tax_year - model_year) <= program.retention_years
+        vpic_verification: dict[str, Any] | None = None
+        if verify_vin_vpic:
+            client = vpic_client or NhtsaVpicClient(self.db_path)
+            decoded = client.decode_vin(vin_clean, store=store)
+            vpic_verification = cross_check_declaration_against_vpic(
+                decoded,
+                declared_make=make_clean,
+                declared_model=model_clean,
+                declared_year=model_year,
+                standard_auto_cost=first_yr_std,
+                declared_cost_as_new=effective_emp_cost,
+            )
+        vpic_ok = bool(vpic_verification["verified"]) if vpic_verification is not None else True
         att_flag = bool(no_prohibited_depreciation_attested)
         att_text = self._canonical_attestation_text(own_clean, att_flag)
         limits_verified = bool(dec_ext.meets_program_limits and not dec_ext.needs_human_review)
@@ -250,6 +267,7 @@ class FavrPortalService:
                 "ownership_type": own_clean,
                 "no_prohibited_depreciation_attested": att_flag,
                 "limits_verified": limits_verified,
+                "vpic_verified": vpic_ok,
             },
         )
 
@@ -271,10 +289,11 @@ class FavrPortalService:
             "cost_meets_90pct": cost_ok,
             "vehicle_age_compliant": age_ok,
             "limits_verified": limits_verified,
+            "vpic_verification": vpic_verification,
             "dec_page": dec_ext.model_dump(mode="json"),
             "esign_sha256": esign_sha256,
             "compliant_on_submission": (
-                vin_ok and cost_ok and age_ok and limits_verified and att_flag
+                vin_ok and cost_ok and age_ok and limits_verified and att_flag and vpic_ok
             ),
         }
 
@@ -300,6 +319,8 @@ class FavrPortalService:
         cost_as_new: Decimal | None = None,
         first_allowance_year: int | None = None,
         first_year_standard_auto_cost: Decimal | None = None,
+        verify_vin_vpic: bool = False,
+        vpic_client: NhtsaVpicClient | None = None,
     ) -> dict[str, Any]:
         principal = self.auth.require_role(token, {"driver", "admin"}, target_employee_id=employee_id)
         return self._execute_section_606_onboarding(
@@ -324,6 +345,8 @@ class FavrPortalService:
             cost_as_new=cost_as_new,
             first_allowance_year=first_allowance_year,
             first_year_standard_auto_cost=first_year_standard_auto_cost,
+            verify_vin_vpic=verify_vin_vpic,
+            vpic_client=vpic_client,
         )
 
     def _execute_mileage_upload(
@@ -449,7 +472,9 @@ class FavrPortalService:
         env_dir = os.environ.get("OPENFAVR_EXPORT_DIR", "").strip()
         if env_dir:
             return Path(env_dir)
-        return self.db_path.parent / "exports"
+        if is_postgres_dsn(self.db_path):
+            return Path("build/exports")
+        return Path(self.db_path).parent / "exports"
 
     def _resolve_close_programs_and_policy(
         self,
@@ -792,6 +817,8 @@ class FavrPortalService:
         cost_as_new: Decimal | None = None,
         first_allowance_year: int | None = None,
         first_year_standard_auto_cost: Decimal | None = None,
+        verify_vin_vpic: bool = False,
+        vpic_client: NhtsaVpicClient | None = None,
     ) -> dict[str, Any]:
         """Accept a driver §6.06 onboarding submission via a single-use action link."""
         ctx = self.auth.validate_action_token(
@@ -821,6 +848,8 @@ class FavrPortalService:
             cost_as_new=cost_as_new,
             first_allowance_year=first_allowance_year,
             first_year_standard_auto_cost=first_year_standard_auto_cost,
+            verify_vin_vpic=verify_vin_vpic,
+            vpic_client=vpic_client,
         )
         self.auth.consume_action_token(action_token)
         return res

@@ -58,11 +58,11 @@ Reframing OpenFAVR from *"vehicle reimbursement software"* to *"producing irrefu
 
 Every milestone ships with an automated Outside Judge grading the work without self-attestation:
 
-- **Judge 20 (`v0.3.0`) — Dual-Engine Postgres & Schema Migration Parity:** Runs full 12-month 50-driver Judge 8 replay concurrently on SQLite WAL and live PostgreSQL; passes only if W-2 tie-out drift = `$0.00` and Alembic upgrade/downgrade/restore pass cleanly.
-- **Judge 21 (`v0.3.0`) — NHTSA vPIC & HRIS Webhook Sync Idempotency:** Cross-checks 25+ real VIN decodes (hybrid/EV/ICE trims) against `epa_vehicles.json` and verifies duplicate/out-of-order HRIS hire/termination/swap webhooks produce `$0.00` payroll drift.
-- **Judge 22 (`v0.4.0`) — Top-10 State Real SERFF Benchmarks:** Compiles public SERFF carrier filings across target Tier-1 states and evaluates held-out nested LOOCV against independent State DOI surveys; passes only at `median APE <= 5.0%` and `Pearson r >= 0.85`.
-- **Judge 23 (`v0.4.0`) — 100k-History Multi-Year Statutory Fuzzer:** Fuzzes multi-year swaps, basis rollovers, 1-day headcount gaps, and pre-December separations across 100,000 synthetic trajectories; passes only with `0` oracle mismatches.
-- **Judge 24 (`v1.0.0`) — Zero-DB Offline Verifier & Adversarial Tamper Lab:** Independently checks RFC 3161 TSA Merkle proofs and sealed export bundles (`openfavr verify-bundle`), asserting 100% pass on valid bundles and 100% detection on bit-flipped PDFs/CSVs/audit rows.
+- **Judge 20 (`v0.3.0` — Shipped):** Dual-Engine Postgres & Schema Migration Parity (`0001`–`0002` Alembic roundtrip + 12-month 50-driver Judge 8 replay on SQLite WAL vs. live `postgres:16`, `$0.00` W-2 drift).
+- **Judge 21 (`v0.3.0` — Shipped):** NHTSA vPIC & HRIS Webhook Sync Idempotency (`>= 25` live golden VIN decodes cross-checked vs `epa_vehicles.json` + out-of-order/3x-duplicate HRIS webhooks yielding `$0.00` payroll drift).
+- **Judge 22 (`v0.4.0`):** Top-10 State Real SERFF Benchmarks — compiles public SERFF carrier filings across target Tier-1 states and evaluates held-out nested LOOCV against independent State DOI surveys; passes only at `median APE <= 5.0%` and `Pearson r >= 0.85`.
+- **Judge 23 (`v0.3.0` — Shipped):** 100k-History Multi-Year Statutory Fuzzer — Hypothesis property tests + 100,000 randomized 36-month trajectories (`2025 → 2026 → 2027` mid-retention swaps, basis rollovers, 1-day headcount gaps, pre-December separations) verified against clean-room oracle with `0` mismatches.
+- **Judge 24 (`v1.0.0`):** Zero-DB Offline Verifier & Adversarial Tamper Lab — independently checks RFC 3161 TSA Merkle proofs and sealed export bundles (`openfavr verify-bundle`), asserting 100% pass on valid bundles and 100% detection on bit-flipped PDFs/CSVs/audit rows.
 
 ---
 
@@ -70,11 +70,11 @@ Every milestone ships with an automated Outside Judge grading the work without s
 
 | Dependency / Access | Status Today | What It Unlocks Next |
 |---|---|---|
-| Python 3.12, `pymupdf`, `scipy`, `cryptography`, `hypothesis`-ready harness | **Available** | Core engine, LOOCV calibration, PDF/XLSX rendering, statutory fuzzing |
+| Python 3.12, `pymupdf`, `scipy`, `cryptography`, `hypothesis`, `sqlalchemy`, `alembic`, `psycopg[binary]` | **Available** | Core engine, LOOCV calibration, dual-engine Postgres, PDF/XLSX rendering, 100k Hypothesis fuzzing |
 | US Census 2024 ZCTA/CBSA index + `2026-q4-r2` 10-file snapshot | **Available** | Full 50-state+DC ZIP/county/CBSA resolution and DMV/tax lookups |
 | Docker Compose + Mailpit + Caddyfile CI pipeline | **Available** | Automated stack, email-in/invite, and encrypted restore CI gates |
-| **Live PostgreSQL service container** in CI (`postgres:16`) | **Missing (Next Setup)** | Judge 20 dual-engine ACID parity & Alembic CI verification |
-| **NHTSA vPIC public API & fixture cache** (`vpic.nhtsa.dot.gov`) | **Missing (Public/Free)** | Zero-key VIN auto-decode confirming §6.05(5) vehicle year/make/model/fuel |
+| **Live PostgreSQL service container** in CI (`postgres:16`) | **Available (`v0.3.0`)** | Judge 20 dual-engine ACID parity & Alembic CI verification |
+| **NHTSA vPIC public API & 25-VIN fixture cache** (`vpic.nhtsa.dot.gov`) | **Available (`v0.3.0`)** | Zero-key VIN auto-decode confirming §6.05(5) vehicle year/make/model/fuel |
 | **Real carrier SERFF manuals** for `TX`, `FL`, `NY`, `IL`, etc. (`data/raw_filings/<ST>`) | **Missing (Public SFA Pull)** | Judge 22 Tier-1 `serff_zip_filed` precision across Top-10 states (`<= 5%` APE) |
 | **Sandbox HRIS / Payroll API credentials** (Gusto/Rippling/ADP) | **Missing (External)** | Live API push & post-paycheck automated reconciliation |
 | **External RFC 3161 TSA endpoint** (e.g., FreeTSA / DigiCert) | **Missing (External)** | Independently verifiable third-party Merkle timestamp proofs (Judge 24) |

@@ -262,7 +262,8 @@ def run_m3_m4_judge(repo_root: Path | str | None = None) -> dict[str, Any]:
         and "Week 1" in cfo_playbook
         and "Week 4" in cfo_playbook
         and "data/raw_filings/" in gitignore
-        and version_str == "0.1.0"
+        and len(version_str.split(".")) == 3
+        and all(part.isdigit() for part in version_str.split("."))
         and "/api/xray/workbook.xlsx" in openapi_paths
         and "/api/playbooks" in openapi_paths
     )

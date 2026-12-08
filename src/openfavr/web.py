@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import os
 import tempfile
 import time
@@ -24,6 +25,7 @@ from .comparator import compare_programs
 from .compliance import evaluate_program_compliance, reconcile_annual_payroll
 from .crypto import PiiVault
 from .data_loader import DEFAULT_SNAPSHOT_DIR, SnapshotStore
+from .db import is_postgres_dsn
 from .excel_workbook import build_cfo_xray_workbook_bytes
 from .io_helpers import load_declarations_json, load_program_config, load_roster_csv
 from .mileage_validator import audit_mileage_logs, parse_mileage_csv
@@ -35,6 +37,8 @@ from .playbooks import list_playbook_checklists, list_playbooks
 from .portal import FavrPortalService
 from .state_indemnification import simulate_state_indemnification
 from .storage import DownloadSigner
+from .vin_decoder import NhtsaVpicClient
+from .hris_webhooks import HrisWebhookEvent, ingest_hris_webhook, verify_hris_webhook_signature
 from .xray import run_shadow_xray
 
 
@@ -42,7 +46,7 @@ BASE_DIR = Path(__file__).resolve().parent
 DEMO_DIR = resolve_demo_dir()
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
-app = FastAPI(title="OpenFAVR", version="0.1.0")
+app = FastAPI(title="OpenFAVR", version="0.3.0")
 
 
 class _AuthRateLimiter:
@@ -180,8 +184,16 @@ def _get_store(ratebook_db: str | None = None, apply_bls_insurance_cpi: bool = T
 
 def _get_portal(db_path: str | None = None) -> FavrPortalService:
     _enforce_no_path_override(db_path)
+    env_database_url = os.environ.get("DATABASE_URL", "").strip()
     env_portal = os.environ.get("OPENFAVR_PORTAL_DB", "").strip()
-    target = Path(db_path) if db_path else (Path(env_portal) if env_portal else DEFAULT_PORTAL_DB)
+    if db_path:
+        target: Path | str = db_path if is_postgres_dsn(db_path) else Path(db_path)
+    elif is_postgres_dsn(env_database_url):
+        target = env_database_url
+    elif env_portal:
+        target = env_portal if is_postgres_dsn(env_portal) else Path(env_portal)
+    else:
+        target = DEFAULT_PORTAL_DB
     qdb = _resolve_ratebook_db()
     return FavrPortalService(
         target,
@@ -1277,3 +1289,68 @@ def api_signed_download(
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     raise HTTPException(status_code=400, detail=f"Unsupported signed resource kind: {kind}")
+
+
+def _resolve_db_target(db_path: str | None = None) -> Path | str:
+    _enforce_no_path_override(db_path)
+    env_database_url = os.environ.get("DATABASE_URL", "").strip()
+    env_portal = os.environ.get("OPENFAVR_PORTAL_DB", "").strip()
+    if db_path:
+        return db_path if is_postgres_dsn(db_path) else Path(db_path)
+    if is_postgres_dsn(env_database_url):
+        return env_database_url
+    if env_portal:
+        return env_portal if is_postgres_dsn(env_portal) else Path(env_portal)
+    return DEFAULT_PORTAL_DB
+
+
+@app.get("/api/vin/{vin}")
+def api_vin_decode(vin: str, db_path: str | None = None) -> dict[str, Any]:
+    """Decode a 17-character VIN via NHTSA vPIC cache/API and match EPA catalog MSRP."""
+    target = _resolve_db_target(db_path)
+    store = _get_store()
+    client = NhtsaVpicClient(target)
+    try:
+        res = client.decode_vin(vin, store=store)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"VIN decode failed: {exc}") from exc
+    if not res.vin_valid_check_digit and not res.make:
+        raise HTTPException(status_code=400, detail=f"Invalid VIN check digit or unknown VIN: {vin}")
+    return res.model_dump(mode="json")
+
+
+@app.post("/api/webhooks/hris/{provider}")
+async def api_hris_webhook(
+    provider: str,
+    request: Request,
+    db_path: str | None = None,
+    x_openfavr_signature: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
+    openfavr_session: str | None = Cookie(default=None),
+) -> dict[str, Any]:
+    """Receive idempotent, HMAC-verified HRIS webhooks (hire/termination/rehire/address/swap)."""
+    svc = _get_portal(db_path)
+    raw_body = await request.body()
+    secret = os.environ.get("OPENFAVR_HRIS_WEBHOOK_SECRET", "").strip()
+    if secret:
+        if not verify_hris_webhook_signature(raw_body, x_openfavr_signature, secret):
+            raise HTTPException(status_code=401, detail="Invalid or missing X-OpenFAVR-Signature")
+    else:
+        try:
+            svc.auth.require_role(_resolve_token(authorization, openfavr_session), {"admin"})
+        except AuthError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+    try:
+        payload_dict = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+        if not isinstance(payload_dict, dict):
+            raise ValueError("Webhook payload must be a JSON object")
+        payload_dict["provider"] = provider.strip().lower()
+        event = HrisWebhookEvent.model_validate(payload_dict)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid HRIS webhook payload: {exc}") from exc
+
+    try:
+        return ingest_hris_webhook(svc.ledger, svc.auth, event)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc

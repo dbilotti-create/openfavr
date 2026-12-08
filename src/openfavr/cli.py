@@ -771,6 +771,59 @@ def deploy_judge_m3_m4() -> None:
         raise SystemExit(1)
 
 
+@deploy_group.command("migrate")
+@click.option("--db", default="", help="SQLite DB path or PostgreSQL DSN (defaults to DATABASE_URL or build/openfavr_portal.sqlite)")
+@click.option("--revision", default="head", show_default=True, help="Target Alembic revision (e.g., head or base)")
+def deploy_migrate_cmd(db: str, revision: str) -> None:
+    """Run versioned Alembic schema migrations against SQLite or PostgreSQL."""
+    import os
+    from .db import run_alembic_migrations
+
+    target = db.strip() or os.environ.get("DATABASE_URL", "").strip() or "build/openfavr_portal.sqlite"
+    sa_url = run_alembic_migrations(target, revision=revision)
+    click.echo(json.dumps({"sqlalchemy_url": sa_url, "revision": revision}, indent=2))
+
+
+@deploy_group.command("judge-v030")
+@click.option("--postgres-url", default="", help="Optional PostgreSQL DSN (defaults to OPENFAVR_TEST_POSTGRES_URL)")
+@click.option("--trials", default=100000, show_default=True, type=int, help="Number of 36-month Judge 23 fuzzer trajectories")
+def deploy_judge_v030_cmd(postgres_url: str, trials: int) -> None:
+    """Run OpenFAVR v0.3.0 Outside Judges 20, 21, and 23."""
+    from .multiyear_judge import run_judge_23_multiyear_fuzzer
+    from .v030_judges import run_judge_20_dual_engine_postgres_parity, run_judge_21_vin_and_hris_idempotency
+
+    j20 = run_judge_20_dual_engine_postgres_parity(postgres_url=postgres_url.strip() or None)
+    j21 = run_judge_21_vin_and_hris_idempotency()
+    j23 = run_judge_23_multiyear_fuzzer(trials=trials)
+    out = {
+        "judge_20_dual_engine_postgres_parity": j20,
+        "judge_21_vin_and_hris_idempotency": j21,
+        "judge_23_multiyear_fuzzer": j23,
+        "all_passed": bool(j20["all_passed"] and j21["all_passed"] and j23["all_passed"]),
+    }
+    click.echo(json.dumps(out, indent=2))
+    if not out["all_passed"]:
+        raise SystemExit(1)
+
+
+@main.group("vin")
+def vin_group() -> None:
+    """Zero-key NHTSA vPIC VIN decoding and vehicle catalog lookup."""
+
+
+@vin_group.command("decode")
+@click.argument("vin")
+@click.option("--db", default="build/openfavr_portal.sqlite", show_default=True, help="SQLite DB or PostgreSQL DSN for vin_decode_cache")
+def vin_decode_cmd(vin: str, db: str) -> None:
+    """Decode a 17-character VIN via NHTSA vPIC (or local cache) and match EPA catalog MSRP."""
+    from .vin_decoder import NhtsaVpicClient
+
+    store = SnapshotStore(DEFAULT_SNAPSHOT_DIR)
+    client = NhtsaVpicClient(db)
+    res = client.decode_vin(vin, store=store)
+    click.echo(json.dumps(res.model_dump(mode="json"), indent=2, default=str))
+
+
 @main.group("playbooks")
 def playbooks_group() -> None:
     """List and inspect shareable FAVR fleet policy playbooks."""

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openfavr"
-version = "0.2.0"
+version = "0.3.0"
 description = "Open-source, reproducible IRS Rev. Proc. 2019-46 and state-labor-law FAVR vehicle reimbursement program creator and compliance engine"
 readme = "README.md"
 license = { text = "MIT" }
@@ -21,6 +21,15 @@ dependencies = [
     "scipy>=1.11",
     "cryptography>=42.0",
     "python-multipart>=0.0.9",
+    "sqlalchemy>=2.0",
+    "alembic>=1.13",
+    "psycopg[binary]>=3.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "hypothesis>=6.100",
 ]
 
 [project.scripts]

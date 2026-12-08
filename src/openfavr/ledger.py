@@ -5,7 +5,6 @@ from __future__ import annotations
 import calendar
 import hashlib
 import json
-import sqlite3
 from contextlib import contextmanager
 from datetime import date, timedelta
 from decimal import Decimal
@@ -16,7 +15,7 @@ from .calculator import calculate_driver_rate, compute_coverage_proration, resol
 from .compliance import EMPLOYER_FICA_RATE
 from .crypto import PiiDecryptionError, PiiVault
 from .data_loader import SnapshotStore
-from .db import open_sqlite_connection
+from .db import DatabaseIntegrityError, UnifiedConnection, is_postgres_dsn, open_db_connection
 from .mileage_validator import audit_mileage_logs
 from .models import (
     Employee,
@@ -45,11 +44,13 @@ def canonical_period_ym(period_ym: str) -> str:
 
 
 class FavrLedger:
-    """Append-only SQLite ledger for monthly FAVR payroll closes, Form 941, and W-2 Box 12L."""
+    """Append-only dual-engine ledger for monthly FAVR payroll closes, Form 941, and W-2 Box 12L."""
 
     def __init__(self, db_path: Path | str, pii_vault: PiiVault | None = None) -> None:
-        self.db_path = Path(db_path)
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._is_postgres = is_postgres_dsn(db_path)
+        self.db_path: Path | str = str(db_path) if self._is_postgres else Path(db_path)
+        if not self._is_postgres:
+            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         self.pii_vault = pii_vault
         self._init_schema()
 
@@ -66,33 +67,12 @@ class FavrLedger:
         return stored
 
     @contextmanager
-    def _connect(self, immediate: bool = False) -> Iterator[sqlite3.Connection]:
-        conn = open_sqlite_connection(
-            self.db_path,
-            isolation_level=None if immediate else "",
-        )
-        try:
-            if immediate:
-                conn.execute("BEGIN IMMEDIATE")
+    def _connect(self, immediate: bool = False) -> Iterator[UnifiedConnection]:
+        with open_db_connection(self.db_path, immediate=immediate) as conn:
             yield conn
-            if immediate:
-                conn.execute("COMMIT")
-            else:
-                conn.commit()
-        except Exception:
-            try:
-                if immediate:
-                    conn.execute("ROLLBACK")
-                else:
-                    conn.rollback()
-            except sqlite3.Error:
-                pass
-            raise
-        finally:
-            conn.close()
 
     def _init_schema(self) -> None:
-        with self._connect() as conn:
+        with self._connect(immediate=self._is_postgres) as conn:
             conn.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS programs (
@@ -218,6 +198,30 @@ class FavrLedger:
                     auto_heal_strict_state_floor INTEGER NOT NULL,
                     updated_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS vin_decode_cache (
+                    vin TEXT PRIMARY KEY,
+                    model_year INTEGER,
+                    make TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    trim TEXT NOT NULL DEFAULT '',
+                    body_class TEXT NOT NULL DEFAULT '',
+                    fuel_type TEXT NOT NULL DEFAULT '',
+                    drive_type TEXT NOT NULL DEFAULT '',
+                    error_code TEXT NOT NULL DEFAULT '',
+                    raw_json TEXT NOT NULL,
+                    fetched_at_utc TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS hris_webhook_deliveries (
+                    delivery_id TEXT PRIMARY KEY,
+                    provider TEXT NOT NULL,
+                    event_type TEXT NOT NULL,
+                    employee_id TEXT NOT NULL,
+                    effective_date TEXT NOT NULL,
+                    payload_sha256 TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    received_at_utc TEXT NOT NULL
+                );
                 """
             )
             self._migrate_canonical_periods(conn)
@@ -225,7 +229,7 @@ class FavrLedger:
                 "CREATE UNIQUE INDEX IF NOT EXISTS idx_period_closes_canon_ym ON period_closes(tax_year, period_ym)"
             )
 
-    def _migrate_canonical_periods(self, conn: sqlite3.Connection) -> None:
+    def _migrate_canonical_periods(self, conn: UnifiedConnection) -> None:
         """Detect canonical period_ym collisions and normalize existing YYYY-M keys safely."""
         closes = conn.execute("SELECT period_ym, tax_year FROM period_closes").fetchall()
         seen_canon: dict[str, str] = {}
@@ -273,8 +277,11 @@ class FavrLedger:
         with self._connect(immediate=True) as conn:
             conn.execute(
                 """
-                INSERT OR REPLACE INTO close_policies (program_id, auto_heal_strict_state_floor, updated_at)
+                INSERT INTO close_policies (program_id, auto_heal_strict_state_floor, updated_at)
                 VALUES (?, ?, ?)
+                ON CONFLICT (program_id) DO UPDATE SET
+                    auto_heal_strict_state_floor = EXCLUDED.auto_heal_strict_state_floor,
+                    updated_at = EXCLUDED.updated_at
                 """,
                 (program_id, 1 if auto_heal_strict_state_floor else 0, now_iso),
             )
@@ -297,7 +304,10 @@ class FavrLedger:
     def upsert_program(self, program_id: str, program: FavrProgramConfig) -> None:
         with self._connect() as conn:
             conn.execute(
-                "INSERT OR REPLACE INTO programs (program_id, config_json) VALUES (?, ?)",
+                """
+                INSERT INTO programs (program_id, config_json) VALUES (?, ?)
+                ON CONFLICT (program_id) DO UPDATE SET config_json = EXCLUDED.config_json
+                """,
                 (program_id, program.model_dump_json()),
             )
 
@@ -312,26 +322,35 @@ class FavrLedger:
         sealed = self._seal_text(employee.model_dump_json(), aad=f"employee:{employee.employee_id}")
         with self._connect() as conn:
             conn.execute(
-                "INSERT OR REPLACE INTO employees (employee_id, employee_json) VALUES (?, ?)",
+                """
+                INSERT INTO employees (employee_id, employee_json) VALUES (?, ?)
+                ON CONFLICT (employee_id) DO UPDATE SET employee_json = EXCLUDED.employee_json
+                """,
                 (employee.employee_id, sealed),
             )
 
     def _upsert_program_and_employees_in_conn(
         self,
-        conn: sqlite3.Connection,
+        conn: UnifiedConnection,
         program_id: str,
         program: FavrProgramConfig,
         employees: list[Employee],
     ) -> None:
         """Persist program config and encrypted employee roster inside a caller-managed tx."""
         conn.execute(
-            "INSERT OR REPLACE INTO programs (program_id, config_json) VALUES (?, ?)",
+            """
+            INSERT INTO programs (program_id, config_json) VALUES (?, ?)
+            ON CONFLICT (program_id) DO UPDATE SET config_json = EXCLUDED.config_json
+            """,
             (program_id, program.model_dump_json()),
         )
         for emp in employees:
             sealed = self._seal_text(emp.model_dump_json(), aad=f"employee:{emp.employee_id}")
             conn.execute(
-                "INSERT OR REPLACE INTO employees (employee_id, employee_json) VALUES (?, ?)",
+                """
+                INSERT INTO employees (employee_id, employee_json) VALUES (?, ?)
+                ON CONFLICT (employee_id) DO UPDATE SET employee_json = EXCLUDED.employee_json
+                """,
                 (emp.employee_id, sealed),
             )
 
@@ -346,9 +365,14 @@ class FavrLedger:
         with self._connect() as conn:
             conn.execute(
                 """
-                INSERT OR REPLACE INTO employee_events
+                INSERT INTO employee_events
                 (event_id, employee_id, effective_date, event_type, payload_json)
                 VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (event_id) DO UPDATE SET
+                    employee_id = EXCLUDED.employee_id,
+                    effective_date = EXCLUDED.effective_date,
+                    event_type = EXCLUDED.event_type,
+                    payload_json = EXCLUDED.payload_json
                 """,
                 (event_id, employee_id, effective_date.isoformat(), event_type, json.dumps(payload)),
             )
@@ -358,9 +382,16 @@ class FavrLedger:
         with self._connect() as conn:
             conn.execute(
                 """
-                INSERT OR REPLACE INTO declarations
+                INSERT INTO declarations
                 (decl_id, employee_id, declaration_type, submitted_date, coverage_start_date, policy_expiration_date, declaration_json)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (decl_id) DO UPDATE SET
+                    employee_id = EXCLUDED.employee_id,
+                    declaration_type = EXCLUDED.declaration_type,
+                    submitted_date = EXCLUDED.submitted_date,
+                    coverage_start_date = EXCLUDED.coverage_start_date,
+                    policy_expiration_date = EXCLUDED.policy_expiration_date,
+                    declaration_json = EXCLUDED.declaration_json
                 """,
                 (
                     decl_id,
@@ -395,8 +426,13 @@ class FavrLedger:
                 seen_batch[t.trip_id] = t.employee_id
             conn.executemany(
                 """
-                INSERT OR REPLACE INTO mileage_trips (trip_id, employee_id, trip_date, period_ym, trip_json)
+                INSERT INTO mileage_trips (trip_id, employee_id, trip_date, period_ym, trip_json)
                 VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (trip_id) DO UPDATE SET
+                    employee_id = EXCLUDED.employee_id,
+                    trip_date = EXCLUDED.trip_date,
+                    period_ym = EXCLUDED.period_ym,
+                    trip_json = EXCLUDED.trip_json
                 """,
                 [
                     (
@@ -425,9 +461,17 @@ class FavrLedger:
         with self._connect() as conn:
             conn.execute(
                 """
-                INSERT OR REPLACE INTO shortfall_claims
+                INSERT INTO shortfall_claims
                 (claim_id, employee_id, period_ym, state, documented_actual_cost, approved_true_up, receipt_ref, status)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (claim_id) DO UPDATE SET
+                    employee_id = EXCLUDED.employee_id,
+                    period_ym = EXCLUDED.period_ym,
+                    state = EXCLUDED.state,
+                    documented_actual_cost = EXCLUDED.documented_actual_cost,
+                    approved_true_up = EXCLUDED.approved_true_up,
+                    receipt_ref = EXCLUDED.receipt_ref,
+                    status = EXCLUDED.status
                 """,
                 (
                     claim_id,
@@ -677,6 +721,11 @@ class FavrLedger:
                                 eff_emp.driving_territory = Locality(**terr_loc)
                         elif ev["event_type"] == "termination":
                             eff_emp.termination_date = date.fromisoformat(ev["payload"]["termination_date"])
+                        elif ev["event_type"] == "rehire":
+                            eff_emp.hire_date = date.fromisoformat(
+                                str(ev["payload"].get("hire_date") or ev["effective_date"].isoformat())
+                            )
+                            eff_emp.termination_date = None
 
                     if eff_emp.hire_date > month_end:
                         continue
@@ -1149,8 +1198,32 @@ class FavrLedger:
                             seal_sha256,
                         ),
                     )
-                except sqlite3.IntegrityError as exc:
+                except DatabaseIntegrityError as exc:
                     raise PeriodAlreadyClosedError(f"Period {period_ym} is already closed and sealed.") from exc
+                line_item_rows = [
+                    (
+                        item["period_ym"],
+                        item["employee_id"],
+                        item["employee_name"],
+                        item["state"],
+                        item["active_days"],
+                        item["days_in_month"],
+                        item["substantiated_miles"],
+                        item["fixed_paid"],
+                        item["variable_paid"],
+                        item["high_mileage_paid"],
+                        item["ca_2802_true_up"],
+                        item["irs_standard_cap"],
+                        item["tax_free_reimbursement"],
+                        item["taxable_high_mileage_wages"],
+                        item["taxable_noncompliant_excess"],
+                        item["employer_fica_tax"],
+                        item["depreciation_in_fixed"],
+                        item["compliant"],
+                        item["reasons_json"],
+                    )
+                    for item in line_items
+                ]
                 conn.executemany(
                     """
                     INSERT INTO period_line_items (
@@ -1159,15 +1232,9 @@ class FavrLedger:
                         ca_2802_true_up, irs_standard_cap, tax_free_reimbursement,
                         taxable_high_mileage_wages, taxable_noncompliant_excess,
                         employer_fica_tax, depreciation_in_fixed, compliant, reasons_json
-                    ) VALUES (
-                        :period_ym, :employee_id, :employee_name, :state, :active_days, :days_in_month,
-                        :substantiated_miles, :fixed_paid, :variable_paid, :high_mileage_paid,
-                        :ca_2802_true_up, :irs_standard_cap, :tax_free_reimbursement,
-                        :taxable_high_mileage_wages, :taxable_noncompliant_excess,
-                        :employer_fica_tax, :depreciation_in_fixed, :compliant, :reasons_json
-                    )
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    line_items,
+                    line_item_rows,
                 )
 
         res = {
@@ -1242,7 +1309,7 @@ class FavrLedger:
                 (f"{tax_year:04d}-%",),
             ).fetchall()
 
-        grouped: dict[str, list[sqlite3.Row]] = {}
+        grouped: dict[str, list[Any]] = {}
         for r in rows:
             grouped.setdefault(r["employee_id"], []).append(r)
 
@@ -1419,9 +1486,16 @@ class FavrLedger:
         with self._connect() as conn:
             conn.execute(
                 """
-                INSERT OR REPLACE INTO encrypted_documents
+                INSERT INTO encrypted_documents
                 (doc_id, employee_id, doc_type, sha256, created_at, content_blob, encrypted)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (doc_id) DO UPDATE SET
+                    employee_id = EXCLUDED.employee_id,
+                    doc_type = EXCLUDED.doc_type,
+                    sha256 = EXCLUDED.sha256,
+                    created_at = EXCLUDED.created_at,
+                    content_blob = EXCLUDED.content_blob,
+                    encrypted = EXCLUDED.encrypted
                 """,
                 (doc_id, employee_id, doc_type, digest, ts, stored_blob, enc_flag),
             )
@@ -1523,9 +1597,16 @@ class FavrLedger:
         with self._connect() as conn:
             conn.execute(
                 """
-                INSERT OR REPLACE INTO declaration_reviews
+                INSERT INTO declaration_reviews
                 (decl_id, employee_id, status, confidence, issues_json, reviewer_note, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (decl_id) DO UPDATE SET
+                    employee_id = EXCLUDED.employee_id,
+                    status = EXCLUDED.status,
+                    confidence = EXCLUDED.confidence,
+                    issues_json = EXCLUDED.issues_json,
+                    reviewer_note = EXCLUDED.reviewer_note,
+                    updated_at = EXCLUDED.updated_at
                 """,
                 (decl_id, employee_id, status, float(confidence), json.dumps(issues), reviewer_note, now_iso),
             )
@@ -1573,7 +1654,7 @@ class FavrLedger:
             )
             conn.execute(
                 """
-                INSERT OR REPLACE INTO declaration_reviews
+                INSERT INTO declaration_reviews
                 (decl_id, employee_id, status, confidence, issues_json, reviewer_note, updated_at)
                 VALUES (
                     ?, ?, ?,
@@ -1581,6 +1662,13 @@ class FavrLedger:
                     COALESCE((SELECT issues_json FROM declaration_reviews WHERE decl_id = ?), '[]'),
                     ?, ?
                 )
+                ON CONFLICT (decl_id) DO UPDATE SET
+                    employee_id = EXCLUDED.employee_id,
+                    status = EXCLUDED.status,
+                    confidence = EXCLUDED.confidence,
+                    issues_json = EXCLUDED.issues_json,
+                    reviewer_note = EXCLUDED.reviewer_note,
+                    updated_at = EXCLUDED.updated_at
                 """,
                 (decl_id, decl.employee_id, new_status, decl_id, decl_id, reviewer_note, now_iso),
             )
@@ -1607,9 +1695,18 @@ class FavrLedger:
         with self._connect() as conn:
             conn.execute(
                 """
-                INSERT OR REPLACE INTO export_artifacts
+                INSERT INTO export_artifacts
                 (artifact_id, period_ym, artifact_type, employee_id, filename, file_path, media_type, sha256, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (artifact_id) DO UPDATE SET
+                    period_ym = EXCLUDED.period_ym,
+                    artifact_type = EXCLUDED.artifact_type,
+                    employee_id = EXCLUDED.employee_id,
+                    filename = EXCLUDED.filename,
+                    file_path = EXCLUDED.file_path,
+                    media_type = EXCLUDED.media_type,
+                    sha256 = EXCLUDED.sha256,
+                    created_at = EXCLUDED.created_at
                 """,
                 (artifact_id, period_ym, artifact_type, employee_id, filename, str(p), media_type, digest, now_iso),
             )
@@ -1680,10 +1777,20 @@ class FavrLedger:
                 )
             conn.execute(
                 """
-                INSERT OR REPLACE INTO period_adjustments (
+                INSERT INTO period_adjustments (
                     adj_id, target_open_period_ym, original_closed_period_ym, employee_id,
                     adjustment_type, tax_free_delta, taxable_delta, true_up_delta, reason, created_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (adj_id) DO UPDATE SET
+                    target_open_period_ym = EXCLUDED.target_open_period_ym,
+                    original_closed_period_ym = EXCLUDED.original_closed_period_ym,
+                    employee_id = EXCLUDED.employee_id,
+                    adjustment_type = EXCLUDED.adjustment_type,
+                    tax_free_delta = EXCLUDED.tax_free_delta,
+                    taxable_delta = EXCLUDED.taxable_delta,
+                    true_up_delta = EXCLUDED.true_up_delta,
+                    reason = EXCLUDED.reason,
+                    created_at = EXCLUDED.created_at
                 """,
                 (
                     adj_id,

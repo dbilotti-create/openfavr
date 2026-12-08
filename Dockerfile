@@ -12,8 +12,9 @@ WORKDIR /app
 
 RUN groupadd --system openfavr && useradd --system --gid openfavr --create-home openfavr
 
-COPY pyproject.toml README.md ./
+COPY pyproject.toml README.md alembic.ini ./
 COPY src ./src
+COPY migrations ./migrations
 COPY data/snapshots ./data/snapshots
 COPY examples ./examples
 COPY playbooks ./playbooks

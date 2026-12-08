@@ -70,7 +70,7 @@ def build_snapshot_manifest(
     if fuel_file and fuel_file != "eia_fuel_2026_11_30.json":
         manifest["fuel_file"] = fuel_file
     manifest_path = root / "manifest.json"
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    manifest_path.write_bytes((json.dumps(manifest, indent=2) + "\n").encode("utf-8"))
     return manifest_path
 
 

@@ -25,11 +25,16 @@ jobs:
         run: |
           docker compose config --quiet
           OPENFAVR_PII_KEY=ci-dummy OPENFAVR_DOWNLOAD_SECRET=ci-dummy POSTGRES_PASSWORD=ci-dummy docker compose -f docker-compose.prod.yml config --quiet
-      - name: Build Container and Probe /health & /ready
+      - name: Launch Multi-Container Docker Compose Stack & Smoke Test
         run: |
-          docker build -t openfavr:ci .
-          docker run -d --name openfavr-ci -p 8000:8000 -e OPENFAVR_PRODUCTION=1 openfavr:ci
-          sleep 4
+          OPENFAVR_PII_KEY="$(python -c 'from openfavr.crypto import PiiVault; print(PiiVault.generate_key())')" \
+          OPENFAVR_DOWNLOAD_SECRET="ci-download-secret-verify" \
+          docker compose up --build -d
+          trap 'docker compose down -v' EXIT
+          sleep 6
+          docker compose ps
           curl -fsS http://127.0.0.1:8000/health
           curl -fsS http://127.0.0.1:8000/ready
-          docker rm -f openfavr-ci
+          curl -fsS http://127.0.0.1:8000/api/playbooks >/dev/null
+          curl -fsS http://127.0.0.1:8000/api/zip/94301
+          curl -fsS http://127.0.0.1:8025/api/v1/messages >/dev/null

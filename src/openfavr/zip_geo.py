@@ -424,12 +424,12 @@ def build_us_zip_cbsa_snapshot(
         writer.writerows(gaz_records)
 
     out_cbsa_json = snap / "cbsa_catalog_2024.json"
-    out_cbsa_json.write_text(json.dumps(cbsa_catalog, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    out_cbsa_json.write_bytes((json.dumps(cbsa_catalog, indent=2, sort_keys=True) + "\n").encode("utf-8"))
 
     # Seal updated files into manifest.json
     man_path = snap / "manifest.json"
     manifest = json.loads(man_path.read_text(encoding="utf-8"))
-    for fname in list(manifest["files"].keys()) + ["us_zip_cbsa_2024.csv.gz", "cbsa_catalog_2024.json"]:
+    for fname in list(manifest["files"].keys()) + ["us_zip_cbsa_2024.csv.gz", "cbsa_catalog_2024.json", "county_sales_tax_overrides.json"]:
         fp = snap / fname
         if fp.exists():
             raw_b = fp.read_bytes()
@@ -437,7 +437,7 @@ def build_us_zip_cbsa_snapshot(
                 "sha256": hashlib.sha256(raw_b).hexdigest(),
                 "bytes": len(raw_b),
             }
-    man_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    man_path.write_bytes((json.dumps(manifest, indent=2) + "\n").encode("utf-8"))
 
     return {
         "zcta_count": len(gaz_records),

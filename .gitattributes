@@ -1,0 +1,6 @@
+* text=auto
+data/snapshots/** text eol=lf
+*.gz binary
+*.pdf binary
+*.xlsx binary
+*.sqlite binary

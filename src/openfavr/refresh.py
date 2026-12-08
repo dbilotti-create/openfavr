@@ -198,7 +198,7 @@ def build_quarterly_snapshot(
         if new_fuel_filename != old_fuel_filename and fuel_path.exists():
             fuel_path.unlink()
         active_fuel_filename = new_fuel_filename
-        (target / active_fuel_filename).write_text(json.dumps(fuel_data, indent=2) + "\n", encoding="utf-8")
+        (target / active_fuel_filename).write_bytes((json.dumps(fuel_data, indent=2) + "\n").encode("utf-8"))
 
     # 2. BLS CPI Insurance (CUUR0000SETE) & Maintenance (CUUR0000SETD) update
     bls_series = bls_override
@@ -226,7 +226,7 @@ def build_quarterly_snapshot(
         ins_cpi["latest_value"] = str(latest_val)
         ins_cpi["latest_factor"] = str(latest_factor)
         ins_cpi["factor_2023_to_oct_2026"] = str(latest_factor)
-        naic_path.write_text(json.dumps(naic_data, indent=2) + "\n", encoding="utf-8")
+        naic_path.write_bytes((json.dumps(naic_data, indent=2) + "\n").encode("utf-8"))
 
     if bls_series and len(bls_series.get("CUUR0000SETD", [])) >= 2:
         setd_obs = bls_series["CUUR0000SETD"]
@@ -244,7 +244,7 @@ def build_quarterly_snapshot(
             }
             for vcls, raw_rate in list(maint_data["base_per_mile_by_class"].items()):
                 maint_data["base_per_mile_by_class"][vcls] = str(q_four(Decimal(str(raw_rate)) * maint_factor))
-            maint_path.write_text(json.dumps(maint_data, indent=2) + "\n", encoding="utf-8")
+            maint_path.write_bytes((json.dumps(maint_data, indent=2) + "\n").encode("utf-8"))
 
     # 3. Seal manifest.json and immediately verify
     build_snapshot_manifest(target, snapshot_id=snapshot_id, fuel_file=active_fuel_filename)

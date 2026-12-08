@@ -222,7 +222,7 @@ def build_independent_ca_cdi_reference(
     filings: list[CompiledCarrierFiling],
     vehicle_class: str = "compact_suv",
 ) -> dict[str, Decimal]:
-    """Generate an independent 50-ZIP CDI survey benchmark with realistic ±2% market dispersion."""
+    """Synthetic pipeline regression fixture (NOT empirical DOI survey evidence): 50-ZIP benchmark with +/-2% spread."""
     held_out_zips = sorted(CA_ZIP_REGIONS.keys())[:50]
     survey: dict[str, Decimal] = {}
     for idx, zc in enumerate(held_out_zips):

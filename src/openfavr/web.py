@@ -167,10 +167,10 @@ def _resolve_ratebook_db(ratebook_db: str | None = None) -> str | None:
     return None
 
 
-def _get_store(ratebook_db: str | None = None) -> SnapshotStore:
+def _get_store(ratebook_db: str | None = None, apply_bls_insurance_cpi: bool = True) -> SnapshotStore:
     _enforce_no_path_override(ratebook_db)
     qdb = _resolve_ratebook_db(ratebook_db)
-    return SnapshotStore(_resolve_snapshot_dir(), ratebook_db=qdb)
+    return SnapshotStore(_resolve_snapshot_dir(), ratebook_db=qdb, apply_bls_insurance_cpi=apply_bls_insurance_cpi)
 
 
 def _get_portal(db_path: str | None = None) -> FavrPortalService:
@@ -909,14 +909,14 @@ def xray_page(request: Request) -> HTMLResponse:
 
 
 def _run_xray_from_request(payload: XrayAnalyzeRequest) -> dict[str, Any]:
-    store = _get_store(payload.ratebook_db)
-    mode = "commercial_vendor" if payload.mode == "commercial_vendor" else "flat_allowance"
     prog = FavrProgramConfig(
         program_name="OpenFAVR Transition Program 2026",
         tax_year=2026,
         standard_vehicle_id=payload.standard_vehicle_id,
         retention_years=payload.retention_years,
     )
+    store = _get_store(payload.ratebook_db, apply_bls_insurance_cpi=prog.apply_bls_insurance_cpi)
+    mode = "commercial_vendor" if payload.mode == "commercial_vendor" else "flat_allowance"
     report = run_shadow_xray(
         fleet_csv=payload.csv_text,
         mode=mode,

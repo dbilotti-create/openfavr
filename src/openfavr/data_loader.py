@@ -31,6 +31,9 @@ SNAPSHOT_DATA_FILES = [
     "naic_insurance.json",
     "state_dmv_tax.yaml",
     "aaa_benchmarks_2025.json",
+    "us_zip_cbsa_2024.csv.gz",
+    "cbsa_catalog_2024.json",
+    "county_sales_tax_overrides.json",
 ]
 
 
@@ -139,6 +142,16 @@ class SnapshotStore:
 
     def _verify_manifest(self) -> None:
         expected_files: dict[str, dict[str, Any]] = self.manifest.get("files", {})
+        fuel_filename = str(self.manifest.get("fuel_file", "eia_fuel_2026_11_30.json"))
+        required_files = [
+            (fuel_filename if rel == "eia_fuel_2026_11_30.json" else rel)
+            for rel in SNAPSHOT_DATA_FILES
+        ]
+        for rel in required_files:
+            if rel not in expected_files:
+                raise SnapshotIntegrityError(
+                    f"Required snapshot dataset {rel!r} missing from manifest.json"
+                )
         for rel, meta in expected_files.items():
             target = self.snapshot_dir / rel
             if not target.exists():

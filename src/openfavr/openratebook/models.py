@@ -82,16 +82,23 @@ class CarrierZipQuote(BaseModel):
     um: Decimal
     annual_premium: Decimal
     market_share_weight: Decimal
+    source_type: str = "serff_pdf"
+    effective_date: str = ""
 
 
 class ZipInsuranceLookupResult(BaseModel):
-    """Market-share-weighted ZIP-level insurance estimate with SERFF citations."""
+    """Market-share-weighted ZIP-level insurance estimate with SERFF or DOI survey citations."""
 
     state: str
     zip_code: str
     vehicle_class: str
     annual_premium: Decimal
-    granularity: Literal["serff_zip_filed", "serff_zcta_neighbor_fallback"]
+    granularity: Literal[
+        "serff_zip_filed",
+        "serff_zcta_neighbor_fallback",
+        "doi_survey_zip",
+        "doi_survey_zcta_neighbor_fallback",
+    ]
     uncertainty_pct: Decimal
     carrier_count: int
     serff_tracking_numbers: list[str]

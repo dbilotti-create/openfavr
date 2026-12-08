@@ -1,0 +1,52 @@
+{
+  "source": "AAA Your Driving Costs (15,000 miles/year, 5-year / 75,000-mile ownership study)",
+  "notes": "IRS Rev. Proc. 2019-46 FAVR excludes personal loan finance charges. We track both AAA raw total_per_mile (including finance) and favr_eligible_per_mile (total minus finance) for transparent apples-to-apples benchmarking.",
+  "annual_miles": 15000,
+  "classes": {
+    "small_sedan": {
+      "representative_vehicle_id": "honda_civic_lx_2026",
+      "raw_total_annual": "9259.00",
+      "raw_total_per_mile": "0.6173",
+      "finance_annual": "745.00",
+      "favr_eligible_annual": "8514.00",
+      "favr_eligible_per_mile": "0.5676",
+      "components": {
+        "fuel_per_mile": "0.1319",
+        "maintenance_per_mile": "0.1110",
+        "depreciation_annual": "2745.00",
+        "insurance_annual": "1930.00",
+        "license_reg_tax_annual": "740.00"
+      }
+    },
+    "medium_sedan": {
+      "representative_vehicle_id": "honda_accord_lx_2026",
+      "raw_total_annual": "10555.00",
+      "raw_total_per_mile": "0.7037",
+      "finance_annual": "850.00",
+      "favr_eligible_annual": "9705.00",
+      "favr_eligible_per_mile": "0.6470",
+      "components": {
+        "fuel_per_mile": "0.1170",
+        "maintenance_per_mile": "0.1142",
+        "depreciation_annual": "3664.00",
+        "insurance_annual": "2056.00",
+        "license_reg_tax_annual": "800.00"
+      }
+    },
+    "compact_suv": {
+      "representative_vehicle_id": "toyota_rav4_le_2026",
+      "raw_total_annual": "11670.00",
+      "raw_total_per_mile": "0.7780",
+      "finance_annual": "980.00",
+      "favr_eligible_annual": "10690.00",
+      "favr_eligible_per_mile": "0.7127",
+      "components": {
+        "fuel_per_mile": "0.1176",
+        "maintenance_per_mile": "0.1206",
+        "depreciation_annual": "3998.00",
+        "insurance_annual": "2098.00",
+        "license_reg_tax_annual": "820.00"
+      }
+    }
+  }
+}

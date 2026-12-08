@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import tempfile
 from decimal import Decimal
 from pathlib import Path
 from statistics import median
@@ -122,10 +123,10 @@ def compile_state_serff_directory(
         verified_hashes = verify_state_sources_md(root, required_files=[p.name for p in pdfs])
 
     zip_geo = UsZipGeoIndex.from_snapshot_dir(snapshot_dir)
-    rstore = OpenRatebookStore(db_path)
 
     compiled_filings: list[CompiledCarrierFiling] = []
     worked_summary: dict[str, bool] = {}
+    worked_status: dict[str, str] = {}
     compiled_zips: set[str] = set()
     for pdf in pdfs:
         filing = compile_carrier_serff_pdf(
@@ -135,38 +136,51 @@ def compile_state_serff_directory(
             source_type=source_type,
             zip_geo=zip_geo,
         )
-        ok_ex, _checks = verify_filing_worked_examples(filing)
+        ok_ex, checks = verify_filing_worked_examples(filing, require_examples=False)
         if not ok_ex:
             raise ValueError(f"Worked example verification failed for {pdf.name} ({filing.carrier})")
-        rstore.upsert_compiled_filing(filing)
+        has_examples = bool(filing.worked_examples)
+        worked_summary[filing.serff_tracking_number or filing.filing_id] = has_examples
+        worked_status[filing.serff_tracking_number or filing.filing_id] = (
+            "verified" if has_examples else "unverified_no_examples"
+        )
         compiled_filings.append(filing)
-        worked_summary[filing.serff_tracking_number] = ok_ex
         compiled_zips.update(filing.zip_to_territory.keys())
 
-    neighbors_indexed = 0
+    adjacency: dict[str, list[str]] = {}
     if zip_geo is not None:
-        neighbors_indexed = populate_census_zcta_neighbors(rstore, st, zip_geo, scope_zips=compiled_zips, k=5)
+        for zc in sorted(compiled_zips):
+            nbrs = zip_geo.nearest_zctas(zc, k=5, same_state=True)
+            if nbrs:
+                adjacency[zc] = [n["zip_code"] for n in nbrs]
 
-    spatial_report = validate_spatial_continuity(rstore, st)
+    # Stage full state build in isolated temp DB and validate before touching published db_path (#18)
+    with tempfile.TemporaryDirectory(prefix="openfavr_rb_stage_") as stage_tmp:
+        stage_store = OpenRatebookStore(Path(stage_tmp) / "stage.sqlite")
+        stage_store.replace_state_data(st, compiled_filings, adjacency)
+        spatial_report = validate_spatial_continuity(stage_store, st)
 
-    benchmark_result: dict[str, Any] | None = None
-    if benchmark_csv is not None:
-        adapter = get_state_doi_adapter(st)
-        b_rows = adapter.parser(Path(benchmark_csv))
-        # Aggregate benchmark survey ZIP premiums (compact_suv average)
-        by_zip: dict[str, list[Decimal]] = {}
-        for row in b_rows:
-            if row.get("vehicle_class") == "compact_suv":
-                by_zip.setdefault(row["zip_code"], []).append(Decimal(row["annual_premium"]))
-        survey_map = {
-            zc: q_cent(sum(vals, Decimal("0")) / Decimal(len(vals)))
-            for zc, vals in by_zip.items()
-            if vals
-        }
-        if survey_map:
-            benchmark_result = cross_check_against_doi_survey(
-                rstore, survey_map, state=st, vehicle_class="compact_suv"
-            )
+        benchmark_result: dict[str, Any] | None = None
+        if benchmark_csv is not None:
+            adapter = get_state_doi_adapter(st)
+            b_rows = adapter.parser(Path(benchmark_csv))
+            by_zip: dict[str, list[Decimal]] = {}
+            for row in b_rows:
+                if row.get("vehicle_class") == "compact_suv":
+                    by_zip.setdefault(row["zip_code"], []).append(Decimal(row["annual_premium"]))
+            survey_map = {
+                zc: q_cent(sum(vals, Decimal("0")) / Decimal(len(vals)))
+                for zc, vals in by_zip.items()
+                if vals
+            }
+            if survey_map:
+                benchmark_result = cross_check_against_doi_survey(
+                    stage_store, survey_map, state=st, vehicle_class="compact_suv"
+                )
+
+    rstore = OpenRatebookStore(db_path)
+    rstore.replace_state_data(st, compiled_filings, adjacency)
+    neighbors_indexed = len(adjacency)
 
     return {
         "state": st,
@@ -179,6 +193,7 @@ def compile_state_serff_directory(
         "sources_md_verified": verify_sources_md,
         "verified_sha256_count": len(verified_hashes),
         "worked_examples_passed": all(worked_summary.values()),
+        "worked_examples_status": worked_status,
         "spatial_continuity": spatial_report.model_dump(mode="json"),
         "benchmark_crosscheck": benchmark_result,
     }

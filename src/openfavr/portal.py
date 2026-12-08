@@ -50,11 +50,19 @@ class FavrPortalService:
         self.ratebook_db = ratebook_db
         self.snapshot_dir = resolve_snapshot_dir(snapshot_dir)
 
-    def _store(self, apply_bls_cpi: bool = True) -> SnapshotStore:
+    def _store(self, apply_bls_cpi: bool | None = None, program_id: str | None = None) -> SnapshotStore:
+        use_cpi = apply_bls_cpi
+        if use_cpi is None and program_id is not None:
+            try:
+                use_cpi = self.ledger.get_program(program_id).apply_bls_insurance_cpi
+            except KeyError:
+                use_cpi = True
+        if use_cpi is None:
+            use_cpi = True
         return SnapshotStore(
             self.snapshot_dir,
             ratebook_db=self.ratebook_db,
-            apply_bls_insurance_cpi=apply_bls_cpi,
+            apply_bls_insurance_cpi=use_cpi,
         )
 
     def setup_program_and_roster(
@@ -589,10 +597,10 @@ class FavrPortalService:
     ) -> dict[str, Any]:
         principal = self.auth.require_role(token, {"admin", "payroll"})
         period_ym = canonical_period_ym(period_ym)
-        store = store_override or self._store()
         pids, _, auto_heal = self._resolve_close_programs_and_policy(
             program_id, program_ids, auto_heal_strict_state_floor
         )
+        store = store_override or self._store(program_id=pids[0])
         out = self._resolve_export_dir(export_dir)
         out.mkdir(parents=True, exist_ok=True)
         probe = out / f".openfavr_probe_{os.getpid()}"

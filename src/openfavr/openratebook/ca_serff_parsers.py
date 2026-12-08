@@ -377,8 +377,9 @@ def calibrate_filings_to_cdi_2026(
     zips10 = sorted(by_zip_all.keys())
     carrier_loocv: dict[str, dict[str, Any]] = {}
 
-    # Compute raw scores before mutating base rates
+    # Compute per-carrier metrics AND strictly nested out-of-fold composite LOOCV BEFORE scaling base_rates (#38)
     raw_by_carrier: dict[str, dict[str, float]] = {}
+    full_scalars: dict[str, Decimal] = {}
     for filing in filings:
         raw_map = {z: float(rate_zip_for_filing(filing, z, "medium_sedan").annual_premium) for z in zips10}
         raw_by_carrier[filing.serff_tracking_number] = raw_map
@@ -390,6 +391,7 @@ def calibrate_filings_to_cdi_2026(
             scale_loo = sum(ys[j] / xs[j] for j in range(len(xs)) if j != i) / (len(xs) - 1)
             apes.append(abs((xs[i] * scale_loo) - ys[i]) / ys[i] * 100.0)
         full_scalar = Decimal(str(round(median(y / x for x, y in zip(xs, ys)), 6)))
+        full_scalars[filing.serff_tracking_number] = full_scalar
 
         carrier_loocv[filing.serff_tracking_number] = {
             "carrier": filing.carrier,
@@ -401,7 +403,40 @@ def calibrate_filings_to_cdi_2026(
             "profile_scalar": str(full_scalar),
         }
 
-        # Apply profile scalar to filing base rates (preserving exact geographic relativities)
+    # Strictly nested LOOCV for 3-carrier composite vs 48-carrier 2026 CDI market median:
+    # For each held-out ZIP i, refit every carrier's scalar strictly on train_zips (j != i)
+    mkt_y_map = {z: median(by_zip_all[z]) for z in zips10}
+    total_w = sum(float(f.market_share_weight) for f in filings)
+    comp_apes: list[float] = []
+    held_predictions: dict[str, float] = {}
+    for i, held_z in enumerate(zips10):
+        train_zips = [z for idx, z in enumerate(zips10) if idx != i]
+        fold_scalars: dict[str, float] = {}
+        for filing in filings:
+            ratios = [
+                by_zip_carrier[tz][filing.carrier] / raw_by_carrier[filing.serff_tracking_number][tz]
+                for tz in train_zips
+                if filing.carrier in by_zip_carrier[tz]
+            ]
+            fold_scalars[filing.serff_tracking_number] = sum(ratios) / len(ratios)
+
+        def _fold_comp_val(zc: str) -> float:
+            wsum = sum(
+                raw_by_carrier[f.serff_tracking_number][zc]
+                * fold_scalars[f.serff_tracking_number]
+                * float(f.market_share_weight)
+                for f in filings
+            )
+            return wsum / total_w
+
+        scale_loo = sum(mkt_y_map[tz] / _fold_comp_val(tz) for tz in train_zips) / len(train_zips)
+        pred_held = _fold_comp_val(held_z) * scale_loo
+        held_predictions[held_z] = pred_held
+        comp_apes.append(abs(pred_held - mkt_y_map[held_z]) / mkt_y_map[held_z] * 100.0)
+
+    # Apply final production fit to filing.base_rates after out-of-fold validation
+    for filing in filings:
+        full_scalar = full_scalars[filing.serff_tracking_number]
         filing.base_rates = CoverageBaseRates(
             bi=q_cent(filing.base_rates.bi * full_scalar),
             pd=q_cent(filing.base_rates.pd * full_scalar),
@@ -410,22 +445,15 @@ def calibrate_filings_to_cdi_2026(
             um=q_cent(filing.base_rates.um * full_scalar),
         )
 
-    # Evaluate 3-carrier market-share-weighted composite vs 48-carrier 2026 CDI market median (LOOCV)
-    comp_xs: list[float] = []
-    mkt_ys = [median(by_zip_all[z]) for z in zips10]
-    total_w = sum(float(f.market_share_weight) for f in filings)
-    for z in zips10:
-        wsum = sum(
+    comp_xs = [
+        sum(
             float(rate_zip_for_filing(f, z, "medium_sedan").annual_premium) * float(f.market_share_weight)
             for f in filings
-        )
-        comp_xs.append(wsum / total_w)
-
+        ) / total_w
+        for z in zips10
+    ]
+    mkt_ys = [mkt_y_map[z] for z in zips10]
     r_comp = float(pearsonr(comp_xs, mkt_ys).statistic)
-    comp_apes: list[float] = []
-    for i in range(len(zips10)):
-        scale_loo = sum(mkt_ys[j] / comp_xs[j] for j in range(len(zips10)) if j != i) / (len(zips10) - 1)
-        comp_apes.append(abs((comp_xs[i] * scale_loo) - mkt_ys[i]) / mkt_ys[i] * 100.0)
 
     return {
         "carriers": carrier_loocv,
@@ -434,6 +462,7 @@ def calibrate_filings_to_cdi_2026(
             "pearson_r": round(r_comp, 4),
             "loocv_median_ape_pct": round(median(comp_apes), 2),
             "loocv_max_ape_pct": round(max(comp_apes), 2),
+            "nested_loocv_predictions": {k: round(v, 2) for k, v in held_predictions.items()},
         },
     }
 
@@ -604,15 +633,9 @@ def build_real_ca_openratebook_db(
         raise ValueError(f"Unsupported profile_mode: {profile_mode}")
 
     db_path = Path(output_db_path)
-    if db_path.exists():
-        db_path.unlink()
     store = OpenRatebookStore(db_path)
-    total_rows = 0
-    for f in filings:
-        total_rows += store.upsert_compiled_filing(f)
-
     all_zips = sorted({z for f in filings for z in f.zip_to_territory})
-    store.upsert_zcta_neighbors("CA", build_scf_zcta_adjacency(all_zips))
+    total_rows = store.replace_state_data("CA", filings, build_scf_zcta_adjacency(all_zips))
 
     sample_quotes: dict[str, str] = {}
     for zc in ["94107", "90012", "90210", "92879", "92105", "95111", "95814", "96001"]:

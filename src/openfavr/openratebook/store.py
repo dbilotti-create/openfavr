@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from contextlib import contextmanager
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Iterable, Iterator
@@ -227,33 +228,153 @@ class OpenRatebookStore:
                 ).fetchall()
         return [dict(r) for r in rows]
 
-    def _fetch_exact_quotes(self, conn: sqlite3.Connection, state: str, zip_code: str, vehicle_class: str) -> list[CarrierZipQuote]:
+    def replace_state_data(
+        self,
+        state: str,
+        filings: Iterable[CompiledCarrierFiling],
+        zcta_adjacency: dict[str, list[str]],
+        vehicle_classes: list[str] | None = None,
+    ) -> int:
+        """Atomically replace all filings, rates, and ZCTA neighbors for one state without touching other states."""
+        st = state.strip().upper()
+        filing_rows: list[tuple[str, str, str, str, str, str, str, str, str]] = []
+        rate_rows: list[tuple[str, ...]] = []
+        for filing in filings:
+            classes = vehicle_classes or list(filing.vehicle_class_symbols.keys())
+            filing_rows.append(
+                (
+                    filing.filing_id,
+                    st,
+                    filing.carrier,
+                    filing.serff_tracking_number,
+                    filing.effective_date,
+                    filing.source_type,
+                    filing.source_sha256,
+                    str(filing.market_share_weight),
+                    filing.model_dump_json(),
+                )
+            )
+            for zip_code in sorted(filing.zip_to_territory.keys()):
+                for vclass in classes:
+                    quote = rate_zip_for_filing(filing, zip_code, vclass)
+                    rate_rows.append(
+                        (
+                            filing.filing_id,
+                            st,
+                            zip_code,
+                            vclass,
+                            quote.territory_code,
+                            str(quote.bi),
+                            str(quote.pd),
+                            str(quote.coll),
+                            str(quote.comp),
+                            str(quote.um),
+                            str(quote.annual_premium),
+                            str(quote.market_share_weight),
+                            quote.serff_tracking_number,
+                        )
+                    )
+        neighbor_pairs = [
+            (st, z.strip().zfill(5), nz.strip().zfill(5))
+            for z, neighbors in zcta_adjacency.items()
+            for nz in neighbors
+            if z.strip() and nz.strip()
+        ]
+
+        conn = sqlite3.connect(str(self.db_path), timeout=15.0, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute("DELETE FROM zip_rates WHERE state = ?", (st,))
+            conn.execute("DELETE FROM filings WHERE state = ?", (st,))
+            conn.execute("DELETE FROM zcta_neighbors WHERE state = ?", (st,))
+            conn.executemany(
+                """
+                INSERT INTO filings (
+                    filing_id, state, carrier, serff_tracking_number,
+                    effective_date, source_type, source_sha256,
+                    market_share_weight, filing_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                filing_rows,
+            )
+            conn.executemany(
+                """
+                INSERT INTO zip_rates (
+                    filing_id, state, zip_code, vehicle_class, territory_code,
+                    bi, pd, coll, comp, um, annual_premium,
+                    market_share_weight, serff_tracking_number
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                rate_rows,
+            )
+            conn.executemany(
+                "INSERT OR IGNORE INTO zcta_neighbors (state, zip_code, neighbor_zip) VALUES (?, ?, ?)",
+                neighbor_pairs,
+            )
+            conn.execute("COMMIT")
+        except Exception:
+            try:
+                conn.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass
+            raise
+        finally:
+            conn.close()
+        return len(rate_rows)
+
+    def _fetch_exact_quotes(
+        self,
+        conn: sqlite3.Connection,
+        state: str,
+        zip_code: str,
+        vehicle_class: str,
+        as_of_date: date | str | None = None,
+    ) -> list[CarrierZipQuote]:
+        cutoff_iso = (
+            as_of_date.isoformat()
+            if isinstance(as_of_date, date)
+            else (str(as_of_date).strip()[:10] if as_of_date is not None else None)
+        )
         rows = conn.execute(
             """
             SELECT r.territory_code, r.bi, r.pd, r.coll, r.comp, r.um, r.annual_premium,
-                   r.market_share_weight, r.serff_tracking_number, f.carrier
+                   r.market_share_weight, r.serff_tracking_number, f.carrier,
+                   f.source_type, f.effective_date
             FROM zip_rates r
             JOIN filings f ON r.filing_id = f.filing_id
             WHERE r.state = ? AND r.zip_code = ? AND r.vehicle_class = ?
-            ORDER BY CAST(r.market_share_weight AS REAL) DESC, f.carrier ASC
+            ORDER BY f.effective_date DESC, CAST(r.market_share_weight AS REAL) DESC, f.carrier ASC
             """,
             (state, zip_code, vehicle_class),
         ).fetchall()
-        return [
-            CarrierZipQuote(
-                carrier=r["carrier"],
-                serff_tracking_number=r["serff_tracking_number"],
-                territory_code=r["territory_code"],
-                bi=Decimal(r["bi"]),
-                pd=Decimal(r["pd"]),
-                coll=Decimal(r["coll"]),
-                comp=Decimal(r["comp"]),
-                um=Decimal(r["um"]),
-                annual_premium=Decimal(r["annual_premium"]),
-                market_share_weight=Decimal(r["market_share_weight"]),
+        seen_carriers: set[str] = set()
+        out: list[CarrierZipQuote] = []
+        for r in rows:
+            eff = str(r["effective_date"] or "").strip()[:10]
+            if cutoff_iso is not None and eff and eff > cutoff_iso:
+                continue
+            carrier_key = str(r["carrier"]).strip().lower()
+            if carrier_key in seen_carriers:
+                continue
+            seen_carriers.add(carrier_key)
+            out.append(
+                CarrierZipQuote(
+                    carrier=r["carrier"],
+                    serff_tracking_number=r["serff_tracking_number"],
+                    territory_code=r["territory_code"],
+                    bi=Decimal(r["bi"]),
+                    pd=Decimal(r["pd"]),
+                    coll=Decimal(r["coll"]),
+                    comp=Decimal(r["comp"]),
+                    um=Decimal(r["um"]),
+                    annual_premium=Decimal(r["annual_premium"]),
+                    market_share_weight=Decimal(r["market_share_weight"]),
+                    source_type=str(r["source_type"] or "serff_pdf"),
+                    effective_date=eff,
+                )
             )
-            for r in rows
-        ]
+        return out
 
     @staticmethod
     def _weighted_average(quotes: list[CarrierZipQuote]) -> Decimal:
@@ -264,25 +385,32 @@ class OpenRatebookStore:
         return q_cent(weighted_sum / total_w)
 
     def lookup_zip(
-        self, state: str, zip_code: str, vehicle_class: str
+        self,
+        state: str,
+        zip_code: str,
+        vehicle_class: str,
+        as_of_date: date | str | None = None,
     ) -> ZipInsuranceLookupResult | None:
-        """Resolve market-share-weighted ZIP premium, falling back to adjacent ZCTAs if needed."""
+        """Resolve market-share-weighted ZIP premium with effective-date supersession & accurate provenance."""
         st = state.strip().upper()
         zc = zip_code.strip().zfill(5) if zip_code.strip() else ""
         if not zc or len(zc) != 5 or not zc.isdigit():
             return None
 
         with self._connect() as conn:
-            exact = self._fetch_exact_quotes(conn, st, zc, vehicle_class)
+            exact = self._fetch_exact_quotes(conn, st, zc, vehicle_class, as_of_date=as_of_date)
             if exact:
+                survey_only = all(q.source_type == "state_doi_survey" for q in exact)
+                granularity = "doi_survey_zip" if survey_only else "serff_zip_filed"
+                uncertainty = Decimal("0.08") if survey_only else Decimal("0.04")
                 return ZipInsuranceLookupResult(
                     state=st,
                     zip_code=zc,
                     vehicle_class=vehicle_class,
                     annual_premium=self._weighted_average(exact),
-                    granularity="serff_zip_filed",
-                    uncertainty_pct=Decimal("0.04"),
-                    carrier_count=len(exact),
+                    granularity=granularity,  # type: ignore[arg-type]
+                    uncertainty_pct=uncertainty,
+                    carrier_count=len({q.carrier for q in exact}),
                     serff_tracking_numbers=sorted({q.serff_tracking_number for q in exact}),
                     carrier_quotes=exact,
                 )
@@ -305,12 +433,14 @@ class OpenRatebookStore:
             used_zips: list[str] = []
             all_citations: set[str] = set()
             sample_quotes: list[CarrierZipQuote] = []
+            all_neighbor_quotes: list[CarrierZipQuote] = []
             for nz in candidate_zips:
-                nq = self._fetch_exact_quotes(conn, st, nz, vehicle_class)
+                nq = self._fetch_exact_quotes(conn, st, nz, vehicle_class, as_of_date=as_of_date)
                 if nq:
                     neighbor_premiums.append(self._weighted_average(nq))
                     used_zips.append(nz)
                     all_citations.update(q.serff_tracking_number for q in nq)
+                    all_neighbor_quotes.extend(nq)
                     if not sample_quotes:
                         sample_quotes = nq
 
@@ -318,13 +448,16 @@ class OpenRatebookStore:
                 return None
 
             avg_prem = q_cent(sum(neighbor_premiums, Decimal("0")) / Decimal(len(neighbor_premiums)))
+            survey_fallback = all(q.source_type == "state_doi_survey" for q in all_neighbor_quotes)
+            fb_granularity = "doi_survey_zcta_neighbor_fallback" if survey_fallback else "serff_zcta_neighbor_fallback"
+            fb_uncertainty = Decimal("0.12") if survey_fallback else Decimal("0.08")
             return ZipInsuranceLookupResult(
                 state=st,
                 zip_code=zc,
                 vehicle_class=vehicle_class,
                 annual_premium=avg_prem,
-                granularity="serff_zcta_neighbor_fallback",
-                uncertainty_pct=Decimal("0.08"),
+                granularity=fb_granularity,  # type: ignore[arg-type]
+                uncertainty_pct=fb_uncertainty,
                 carrier_count=len({q.carrier for q in sample_quotes}),
                 serff_tracking_numbers=sorted(all_citations),
                 carrier_quotes=sample_quotes,

@@ -50,6 +50,19 @@ openfavr = ["templates/*.html"]
     "data/snapshots/2026-q4/state_dmv_tax.yaml",
     "data/snapshots/2026-q4/us_zip_cbsa_2024.csv.gz",
 ]
+"share/openfavr/data/snapshots/2026-q4-r2" = [
+    "data/snapshots/2026-q4-r2/aaa_benchmarks_2025.json",
+    "data/snapshots/2026-q4-r2/bls_maintenance.json",
+    "data/snapshots/2026-q4-r2/cbsa_catalog_2024.json",
+    "data/snapshots/2026-q4-r2/county_sales_tax_overrides.json",
+    "data/snapshots/2026-q4-r2/eia_fuel_2026_11_30.json",
+    "data/snapshots/2026-q4-r2/epa_vehicles.json",
+    "data/snapshots/2026-q4-r2/irs_parameters.yaml",
+    "data/snapshots/2026-q4-r2/manifest.json",
+    "data/snapshots/2026-q4-r2/naic_insurance.json",
+    "data/snapshots/2026-q4-r2/state_dmv_tax.yaml",
+    "data/snapshots/2026-q4-r2/us_zip_cbsa_2024.csv.gz",
+]
 "share/openfavr/examples/demo_fleet" = [
     "examples/demo_fleet/declarations.json",
     "examples/demo_fleet/mileage_logs.csv",

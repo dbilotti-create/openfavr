@@ -71,7 +71,7 @@ def test_cdi_survey_csv_ingestion_and_ratebook_cli(tmp_path: Path) -> None:
     ])
     assert res_lk.exit_code == 0, res_lk.output
     assert '"annual_premium": "2362.00"' in res_lk.output
-    assert '"granularity": "serff_zip_filed"' in res_lk.output
+    assert '"granularity": "doi_survey_zip"' in res_lk.output
 
     qstore = OpenRatebookStore(db_file)
     assert len(qstore.list_filings("CA")) == 2

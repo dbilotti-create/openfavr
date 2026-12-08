@@ -77,6 +77,8 @@ def parse_xray_fleet_csv(
         zip_code = re.sub(r"\D", "", _first_val(n, ("zipcode", "zip", "postalcode"), ""))[:5].zfill(5) if _first_val(n, ("zipcode", "zip", "postalcode")) else ""
         hire_raw = _first_val(n, ("hiredate", "startdate"), "2026-01-01")
         hire_dt = date.fromisoformat(hire_raw[:10])
+        term_raw = _first_val(n, ("terminationdate", "termdate", "enddate"), "")
+        term_dt = date.fromisoformat(term_raw[:10]) if term_raw else None
         miles_raw = _first_val(n, ("projectedannualbusinessmiles", "annualmiles", "businessmiles", "miles"), "15000")
         annual_miles = int(round(float(miles_raw.replace(",", ""))))
 
@@ -89,6 +91,7 @@ def parse_xray_fleet_csv(
             residence=Locality(city=city, state=state, zip_code=zip_code),
             driving_territory=Locality(city=city, state=state, zip_code=zip_code),
             hire_date=hire_dt,
+            termination_date=term_dt,
             projected_annual_business_miles=annual_miles,
             is_management=is_mgmt,
             is_control_employee=is_ctrl,
@@ -100,13 +103,13 @@ def parse_xray_fleet_csv(
                 _first_val(n, ("currentmonthlyallowance", "monthlyallowance", "flatallowance", "carallowance")),
                 default_flat_monthly,
             )
-            ann_paid = _parse_money(
-                _first_val(n, ("currentannualallowance", "annualallowance")),
-                q_cent(monthly_all * Decimal("12")),
-            )
+            ann_explicit_raw = _first_val(n, ("currentannualallowance", "annualallowance"))
+            ann_paid = _parse_money(ann_explicit_raw, q_cent(monthly_all * Decimal("12")))
             baseline_by_emp[eid] = {
                 "vendor_monthly_fixed": q_cent(monthly_all),
                 "vendor_variable_rate": Decimal("0.0000"),
+                "vendor_saas_monthly": Decimal("0.00"),
+                "current_annual_explicit": bool(ann_explicit_raw),
                 "current_annual_reimbursement": q_cent(ann_paid),
                 "vendor_saas_annual": Decimal("0.00"),
                 "current_employer_fica": q_cent(ann_paid * EMPLOYER_FICA_RATE),
@@ -132,6 +135,8 @@ def parse_xray_fleet_csv(
             baseline_by_emp[eid] = {
                 "vendor_monthly_fixed": q_cent(v_fixed),
                 "vendor_variable_rate": q_four(v_var),
+                "vendor_saas_monthly": q_cent(v_saas_mo),
+                "current_annual_explicit": bool(v_paid_explicit),
                 "current_annual_reimbursement": q_cent(ann_paid),
                 "vendor_saas_annual": q_cent(v_saas_mo * Decimal("12")),
                 "current_employer_fica": Decimal("0.00"),
@@ -216,12 +221,15 @@ def run_shadow_xray(
             }
         )
 
+    actual_miles_by_emp: dict[str, Decimal] = {}
     if mileage_logs_csv is not None:
         trips = parse_mileage_csv(
             _load_csv_text(mileage_logs_csv, allow_file_path=allow_file_path),
             allow_file_path=False,
         )
         m_audit = audit_mileage_logs(trips, employees, [], prog)
+        for tr in m_audit.valid_trips:
+            actual_miles_by_emp[tr.employee_id] = actual_miles_by_emp.get(tr.employee_id, Decimal("0.00")) + tr.miles
         for iss in m_audit.issues:
             irs_bombs.append(
                 {
@@ -239,35 +247,87 @@ def run_shadow_xray(
     tot_curr_fica = Decimal("0.00")
     tot_curr_saas = Decimal("0.00")
     tot_openfavr_payout = Decimal("0.00")
+    tot_openfavr_fica = Decimal("0.00")
+    tot_openfavr_total_cost = Decimal("0.00")
     tot_emp_take_home_gain = Decimal("0.00")
     tot_paga_exposure = Decimal("0.00")
     tot_miles = 0
+
+    plan_disqualified = any(
+        b.get("employee_id") == "PLAN" and b.get("severity") == "ERROR"
+        for b in irs_bombs
+    )
+    any_emp_disqualified = False
+    rules = store.irs_params["statutory_rules"]
+    min_yr_floor = Decimal(str(rules["min_annual_business_miles"]))
+    min_prog_pct = Decimal(str(rules["min_program_mileage_pct"]))
+    blended_irs_rate = (
+        store.get_irs_standard_mileage_rate(prog.tax_year, date(prog.tax_year, 1, 15))
+        + store.get_irs_standard_mileage_rate(prog.tax_year, date(prog.tax_year, 12, 15))
+    ) / Decimal("2")
 
     for emp in employees:
         eid = emp.employee_id
         rate = rates[eid]
         br = rate.breakdown
         base = baseline_by_emp[eid]
-        prorated_miles = Decimal(emp.projected_annual_business_miles) * rate.proration_factor
-        tot_miles += emp.projected_annual_business_miles
+        proration = rate.proration_factor
+        prorated_miles = Decimal(emp.projected_annual_business_miles) * proration
+        tot_miles += int(round(float(prorated_miles)))
 
         openfavr_annual = q_cent(br.prorated_annual_fixed_payment + (prorated_miles * br.variable_rate_per_mile))
-        curr_reimb = base["current_annual_reimbursement"]
-        curr_fica = base["current_employer_fica"]
-        curr_saas = base["vendor_saas_annual"]
+
+        if base["current_annual_explicit"]:
+            curr_reimb = base["current_annual_reimbursement"]
+        elif mode == "flat_allowance":
+            curr_reimb = q_cent(base["vendor_monthly_fixed"] * Decimal("12") * proration)
+        else:
+            curr_reimb = q_cent((base["vendor_monthly_fixed"] * Decimal("12") * proration) + (prorated_miles * base["vendor_variable_rate"]))
+
+        if mode == "flat_allowance":
+            curr_fica = q_cent(curr_reimb * EMPLOYER_FICA_RATE)
+            curr_saas = Decimal("0.00")
+        else:
+            curr_fica = base["current_employer_fica"]
+            curr_saas = q_cent(base["vendor_saas_monthly"] * Decimal("12") * proration)
         curr_emp_total = q_cent(curr_reimb + curr_fica + curr_saas)
-        emp_cost_delta = q_cent(curr_emp_total - openfavr_annual)
+
+        req_prorated_miles = q_cent(
+            max(min_yr_floor, min_prog_pct * Decimal(prog.projected_annual_business_miles)) * proration
+        )
+        emp_disqualified = plan_disqualified or emp.is_control_employee or (prorated_miles < req_prorated_miles)
+        if emp_disqualified:
+            any_emp_disqualified = True
+            if mileage_logs_csv is None:
+                proposed_tax_free = Decimal("0.00")
+                proposed_taxable = openfavr_annual
+            else:
+                irs_cap = q_cent(actual_miles_by_emp.get(eid, Decimal("0.00")) * blended_irs_rate)
+                proposed_tax_free = min(openfavr_annual, irs_cap)
+                proposed_taxable = q_cent(max(Decimal("0.00"), openfavr_annual - proposed_tax_free))
+        else:
+            proposed_tax_free = openfavr_annual
+            proposed_taxable = Decimal("0.00")
+
+        proposed_employer_fica = q_cent(proposed_taxable * EMPLOYER_FICA_RATE)
+        openfavr_emp_total = q_cent(openfavr_annual + proposed_employer_fica)
+        emp_cost_delta = q_cent(curr_emp_total - openfavr_emp_total)
 
         if mode == "flat_allowance":
             curr_emp_net = q_cent(curr_reimb * (Decimal("1.00") - EMPLOYEE_MARGINAL_TAX_RATE))
         else:
             curr_emp_net = curr_reimb
-        take_home_delta = q_cent(openfavr_annual - curr_emp_net)
+        proposed_emp_net = q_cent(
+            proposed_tax_free + (proposed_taxable * (Decimal("1.00") - EMPLOYEE_MARGINAL_TAX_RATE))
+        )
+        take_home_delta = q_cent(proposed_emp_net - curr_emp_net)
 
         tot_curr_reimb = q_cent(tot_curr_reimb + curr_reimb)
         tot_curr_fica = q_cent(tot_curr_fica + curr_fica)
         tot_curr_saas = q_cent(tot_curr_saas + curr_saas)
         tot_openfavr_payout = q_cent(tot_openfavr_payout + openfavr_annual)
+        tot_openfavr_fica = q_cent(tot_openfavr_fica + proposed_employer_fica)
+        tot_openfavr_total_cost = q_cent(tot_openfavr_total_cost + openfavr_emp_total)
         tot_emp_take_home_gain = q_cent(tot_emp_take_home_gain + take_home_delta)
 
         er = indem_by_emp.get(eid)
@@ -299,7 +359,13 @@ def run_shadow_xray(
                 "city": emp.residence.city,
                 "state": emp.residence.state,
                 "zip_code": emp.residence.zip_code,
-                "annual_miles": emp.projected_annual_business_miles,
+                "annual_miles": int(round(float(prorated_miles))),
+                "unprorated_annual_miles": emp.projected_annual_business_miles,
+                "proration_factor": f"{proration:.6f}",
+                "proposed_disqualified": emp_disqualified,
+                "proposed_taxable": str(proposed_taxable),
+                "proposed_employer_fica": str(proposed_employer_fica),
+                "proposed_employee_net": str(proposed_emp_net),
                 "current_annual_reimbursement": str(curr_reimb),
                 "current_employer_total_cost": str(curr_emp_total),
                 "openfavr_monthly_fixed": str(br.monthly_fixed_payment),
@@ -315,11 +381,16 @@ def run_shadow_xray(
         )
 
     curr_total_cost = q_cent(tot_curr_reimb + tot_curr_fica + tot_curr_saas)
-    cash_savings = q_cent(curr_total_cost - tot_openfavr_payout)
+    cash_savings = q_cent(curr_total_cost - tot_openfavr_total_cost)
     savings_pct = (
         q_cent((cash_savings / curr_total_cost) * Decimal("100"))
         if curr_total_cost > Decimal("0.00")
         else Decimal("0.00")
+    )
+    compliance_tax_status = (
+        "plan_disqualified_taxable_reclass"
+        if plan_disqualified
+        else ("employee_tax_reclassifications" if any_emp_disqualified else "projected_tax_free_subject_to_substantiation")
     )
 
     return {
@@ -332,6 +403,7 @@ def run_shadow_xray(
             "manifest_sha256": store.manifest_sha256,
             "fuel_week_ending": str(store.eia_fuel["week_ending"]),
             "ratebook_db_loaded": store.ratebook_store is not None,
+            "bls_cpi_applied": store.apply_bls_insurance_cpi,
         },
         "summary": {
             "driver_count": len(employees),
@@ -341,7 +413,8 @@ def run_shadow_xray(
             "current_saas_fees": str(tot_curr_saas),
             "current_total_employer_cost": str(curr_total_cost),
             "openfavr_annual_payout": str(tot_openfavr_payout),
-            "openfavr_total_employer_cost": str(tot_openfavr_payout),
+            "openfavr_employer_fica": str(tot_openfavr_fica),
+            "openfavr_total_employer_cost": str(tot_openfavr_total_cost),
             "annual_employer_cash_savings": str(cash_savings),
             "savings_pct": str(savings_pct),
             "annual_employee_take_home_gain": str(tot_emp_take_home_gain),
@@ -349,6 +422,8 @@ def run_shadow_xray(
             "paga_red_flag_count": len(paga_red_flags),
             "estimated_paga_exposure": str(tot_paga_exposure),
             "irs_bomb_count": len(irs_bombs),
+            "compliance_tax_status": compliance_tax_status,
+            "insurance_bls_cpi_applied": store.apply_bls_insurance_cpi,
         },
         "paga_red_flags": paga_red_flags,
         "irs_bombs": irs_bombs,

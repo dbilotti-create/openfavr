@@ -167,7 +167,10 @@ def build_cfo_xray_workbook_bytes(xray_report: dict[str, Any]) -> bytes:
     curr_fica = _d(summary.get("current_employer_fica", "0.00"))
     curr_saas = _d(summary.get("current_saas_fees", "0.00"))
     curr_total = _d(summary.get("current_total_employer_cost", "0.00"))
-    openfavr_total = _d(summary.get("openfavr_total_employer_cost", "0.00"))
+    openfavr_payout = _d(summary.get("openfavr_annual_payout", "0.00"))
+    openfavr_fica = _d(summary.get("openfavr_employer_fica", "0.00"))
+    openfavr_total = _d(summary.get("openfavr_total_employer_cost", str(openfavr_payout + openfavr_fica)))
+    compliance_tax_status = str(summary.get("compliance_tax_status", "projected_tax_free_subject_to_substantiation"))
     cash_savings = q_cent(curr_total - openfavr_total)
     savings_pct_ratio = (cash_savings / curr_total) if curr_total > Decimal("0.00") else Decimal("0.00")
     emp_take_home_gain = _d(summary.get("annual_employee_take_home_gain", "0.00"))
@@ -227,8 +230,8 @@ def build_cfo_xray_workbook_bytes(xray_report: dict[str, Any]) -> bytes:
         ],
         [
             _CellSpec("OpenFAVR Total Employer Annual Cost"),
-            _CellSpec(openfavr_total, 2, f"'Driver Schedule'!K{tot_drv_row}"),
-            _CellSpec("$0 SaaS fee, 100% tax-free under §6"),
+            _CellSpec(openfavr_total, 2, f"'Driver Schedule'!K{tot_drv_row}+{openfavr_fica:.2f}" if openfavr_fica > Decimal("0.00") else f"'Driver Schedule'!K{tot_drv_row}"),
+            _CellSpec(f"Status: {compliance_tax_status} | FICA=${openfavr_fica}"),
         ],
         [
             _CellSpec("Annual Employer Cash Savings"),

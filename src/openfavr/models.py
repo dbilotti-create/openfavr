@@ -49,6 +49,7 @@ class StandardAutomobile(BaseModel):
     make: str
     model: str
     trim: str = ""
+    drivetrain: str = ""
     vehicle_class: str
     msrp: Decimal
     invoice_price: Decimal | None = None
@@ -73,6 +74,7 @@ class FavrProgramConfig(BaseModel):
     required_insurance_limits: str = "100/300/50"
     optional_high_mileage_rate: Decimal = Decimal("0.00")
     high_mileage_threshold: int | None = None
+    apply_bls_insurance_cpi: bool = True
 
 
 class Employee(BaseModel):

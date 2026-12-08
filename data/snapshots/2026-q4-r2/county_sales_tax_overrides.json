@@ -1,0 +1,25 @@
+{
+  "source": "State & County Combined Motor Vehicle Sales Tax Reference Schedules (2026)",
+  "notes": "Keyed by 5-digit Census County FIPS code. Applied when SnapshotStore(apply_local_sales_tax=True) is enabled or overridden with a custom ZIP CSV.",
+  "counties": {
+    "04013": {"county": "Maricopa County, AZ", "combined_rate": "0.0860", "citation": "AZ TPT + Maricopa County + Phoenix municipal vehicle tax"},
+    "06001": {"county": "Alameda County, CA", "combined_rate": "0.1025", "citation": "CDTFA Alameda County motor vehicle combined rate"},
+    "06037": {"county": "Los Angeles County, CA", "combined_rate": "0.0950", "citation": "CDTFA Los Angeles County motor vehicle combined rate"},
+    "06073": {"county": "San Diego County, CA", "combined_rate": "0.0775", "citation": "CDTFA San Diego County motor vehicle combined rate"},
+    "06075": {"county": "San Francisco County, CA", "combined_rate": "0.08625", "citation": "CDTFA San Francisco County motor vehicle combined rate"},
+    "06085": {"county": "Santa Clara County, CA", "combined_rate": "0.09125", "citation": "CDTFA Santa Clara County motor vehicle combined rate"},
+    "08031": {"county": "Denver County, CO", "combined_rate": "0.0881", "citation": "CO DOR + Denver County + RTD motor vehicle sales tax"},
+    "12086": {"county": "Miami-Dade County, FL", "combined_rate": "0.0700", "citation": "FL DOR 6% state + 1% Miami-Dade discretionary surtax"},
+    "13121": {"county": "Fulton County, GA", "combined_rate": "0.0700", "citation": "GA Code § 48-5C-1 7.0% Title Ad Valorem Tax (TAVT)"},
+    "17031": {"county": "Cook County, IL", "combined_rate": "0.1025", "citation": "IL IDOR + Cook County + Chicago Home Rule auto use tax"},
+    "22071": {"county": "Orleans Parish, LA", "combined_rate": "0.0945", "citation": "LA LDR state + Orleans Parish vehicle sales tax"},
+    "24510": {"county": "Baltimore City, MD", "combined_rate": "0.0600", "citation": "MD MVA 6.0% vehicle excise tax"},
+    "26163": {"county": "Wayne County, MI", "combined_rate": "0.0600", "citation": "MI Treasury 6.0% statewide vehicle sales tax"},
+    "34013": {"county": "Essex County, NJ", "combined_rate": "0.06625", "citation": "NJ Division of Taxation 6.625% vehicle sales tax"},
+    "36061": {"county": "New York County, NY", "combined_rate": "0.08875", "citation": "NY DTF 4.0% state + 4.5% NYC + 0.375% MCTD"},
+    "42101": {"county": "Philadelphia County, PA", "combined_rate": "0.0800", "citation": "PA DOR 6.0% state + 2.0% Philadelphia local auto tax"},
+    "48113": {"county": "Dallas County, TX", "combined_rate": "0.0625", "citation": "TX Comptroller 6.25% Motor Vehicle Sales & Use Tax (local rate exempt)"},
+    "48201": {"county": "Harris County, TX", "combined_rate": "0.0625", "citation": "TX Comptroller 6.25% Motor Vehicle Sales & Use Tax (local rate exempt)"},
+    "53033": {"county": "King County, WA", "combined_rate": "0.1025", "citation": "WA DOR 6.8% MV + Seattle/King RTA local vehicle sales tax"}
+  }
+}

@@ -230,20 +230,27 @@ def build_quarterly_snapshot(
 
     if bls_series and len(bls_series.get("CUUR0000SETD", [])) >= 2:
         setd_obs = bls_series["CUUR0000SETD"]
-        base_setd = Decimal(str(setd_obs[0]["value"]))
+        maint_path = target / "bls_maintenance.json"
+        maint_data = json.loads(maint_path.read_text(encoding="utf-8"))
+        prev_cpi = maint_data.get("bls_cpi_maintenance", {})
+        if "anchor_base_per_mile_by_class" not in maint_data:
+            maint_data["anchor_base_per_mile_by_class"] = dict(maint_data["base_per_mile_by_class"])
+        anchor_map = maint_data["anchor_base_per_mile_by_class"]
+        anchor_cpi = Decimal(str(prev_cpi.get("anchor_cpi_value") or setd_obs[0]["value"]))
+        anchor_period = str(prev_cpi.get("base_period") or f"{setd_obs[0]['year']}-{setd_obs[0]['period']}")
         latest_setd = Decimal(str(setd_obs[-1]["value"]))
-        if base_setd > Decimal("0"):
-            maint_factor = q_four(latest_setd / base_setd)
-            maint_path = target / "bls_maintenance.json"
-            maint_data = json.loads(maint_path.read_text(encoding="utf-8"))
+        if anchor_cpi > Decimal("0"):
+            maint_factor = q_four(latest_setd / anchor_cpi)
             maint_data["bls_cpi_maintenance"] = {
                 "series_id": "CUUR0000SETD",
-                "base_period": f"{setd_obs[0]['year']}-{setd_obs[0]['period']}",
+                "base_period": anchor_period,
+                "anchor_cpi_value": str(anchor_cpi),
                 "latest_period": f"{setd_obs[-1]['year']}-{setd_obs[-1]['period']}",
+                "latest_cpi_value": str(latest_setd),
                 "factor": str(maint_factor),
             }
-            for vcls, raw_rate in list(maint_data["base_per_mile_by_class"].items()):
-                maint_data["base_per_mile_by_class"][vcls] = str(q_four(Decimal(str(raw_rate)) * maint_factor))
+            for vcls, anchor_rate in list(anchor_map.items()):
+                maint_data["base_per_mile_by_class"][vcls] = str(q_four(Decimal(str(anchor_rate)) * maint_factor))
             maint_path.write_bytes((json.dumps(maint_data, indent=2) + "\n").encode("utf-8"))
 
     # 3. Seal manifest.json and immediately verify

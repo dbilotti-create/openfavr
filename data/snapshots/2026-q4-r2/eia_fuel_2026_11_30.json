@@ -1,0 +1,61 @@
+{
+  "source": "U.S. Energy Information Administration (EIA) Weekly Retail Gasoline and Diesel Update",
+  "week_ending": "2026-11-30",
+  "unit": "USD_per_gallon",
+  "national_regular": "3.505",
+  "padd_regular": {
+    "PADD_1": "3.449",
+    "PADD_1A": "3.633",
+    "PADD_1B": "3.814",
+    "PADD_1C": "3.177",
+    "PADD_2": "3.187",
+    "PADD_3": "3.065",
+    "PADD_4": "3.362",
+    "PADD_5": "4.693",
+    "PADD_5_EX_CA": "4.131"
+  },
+  "monitored_states_regular": {
+    "CA": "5.187",
+    "NY": "3.795",
+    "TX": "3.007"
+  },
+  "state_to_padd": {
+    "CT": "PADD_1A", "ME": "PADD_1A", "MA": "PADD_1A", "NH": "PADD_1A", "RI": "PADD_1A", "VT": "PADD_1A",
+    "DE": "PADD_1B", "DC": "PADD_1B", "MD": "PADD_1B", "NJ": "PADD_1B", "NY": "PADD_1B", "PA": "PADD_1B",
+    "FL": "PADD_1C", "GA": "PADD_1C", "NC": "PADD_1C", "SC": "PADD_1C", "VA": "PADD_1C", "WV": "PADD_1C",
+    "IL": "PADD_2", "IN": "PADD_2", "IA": "PADD_2", "KS": "PADD_2", "KY": "PADD_2", "MI": "PADD_2",
+    "MN": "PADD_2", "MO": "PADD_2", "NE": "PADD_2", "ND": "PADD_2", "OH": "PADD_2", "OK": "PADD_2",
+    "SD": "PADD_2", "TN": "PADD_2", "WI": "PADD_2",
+    "AL": "PADD_3", "AR": "PADD_3", "LA": "PADD_3", "MS": "PADD_3", "NM": "PADD_3", "TX": "PADD_3",
+    "CO": "PADD_4", "ID": "PADD_4", "MT": "PADD_4", "UT": "PADD_4", "WY": "PADD_4",
+    "AK": "PADD_5_EX_CA", "AZ": "PADD_5_EX_CA", "HI": "PADD_5_EX_CA", "NV": "PADD_5_EX_CA",
+    "OR": "PADD_5_EX_CA", "WA": "PADD_5_EX_CA", "CA": "PADD_5"
+  },
+  "electricity_usd_per_kwh": {
+    "source": "EIA Electric Power Monthly State Residential Average (2026) + AAA YDC national EV benchmark ($0.18/kWh)",
+    "national": "0.180",
+    "by_padd": {
+      "PADD_1A": "0.275",
+      "PADD_1B": "0.210",
+      "PADD_1C": "0.150",
+      "PADD_2": "0.155",
+      "PADD_3": "0.140",
+      "PADD_4": "0.145",
+      "PADD_5": "0.310",
+      "PADD_5_EX_CA": "0.165"
+    },
+    "by_state": {
+      "AL": "0.152", "AK": "0.245", "AZ": "0.148", "AR": "0.126", "CA": "0.325",
+      "CO": "0.150", "CT": "0.289", "DE": "0.168", "DC": "0.175", "FL": "0.151",
+      "GA": "0.144", "HI": "0.425", "ID": "0.114", "IL": "0.162", "IN": "0.151",
+      "IA": "0.136", "KS": "0.141", "KY": "0.129", "LA": "0.118", "ME": "0.258",
+      "MD": "0.178", "MA": "0.296", "MI": "0.189", "MN": "0.153", "MS": "0.134",
+      "MO": "0.132", "MT": "0.124", "NE": "0.121", "NV": "0.158", "NH": "0.236",
+      "NJ": "0.194", "NM": "0.145", "NY": "0.242", "NC": "0.141", "ND": "0.112",
+      "OH": "0.159", "OK": "0.125", "OR": "0.142", "PA": "0.179", "RI": "0.278",
+      "SC": "0.143", "SD": "0.129", "TN": "0.127", "TX": "0.151", "UT": "0.119",
+      "VT": "0.218", "VA": "0.146", "WA": "0.118", "WV": "0.148", "WI": "0.171",
+      "WY": "0.123"
+    }
+  }
+}

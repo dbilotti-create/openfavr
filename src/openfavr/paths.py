@@ -18,22 +18,25 @@ def _first_existing(candidates: list[Path]) -> Path:
     return candidates[0]
 
 
-def resolve_snapshot_dir(explicit: Path | str | None = None, snapshot_id: str = "2026-q4") -> Path:
+def resolve_snapshot_dir(explicit: Path | str | None = None, snapshot_id: str = "2026-q4-r2") -> Path:
     """Resolve the active public data snapshot directory."""
     if explicit is not None and str(explicit).strip():
         return Path(explicit)
     env_dir = os.environ.get("OPENFAVR_SNAPSHOT_DIR", "").strip()
     if env_dir:
         return Path(env_dir)
-    return _first_existing(
-        [
-            _REPO_ROOT / "data" / "snapshots" / snapshot_id,
-            _PACKAGE_DIR / "_data" / "snapshots" / snapshot_id,
-            Path(sys.prefix) / "share" / "openfavr" / "data" / "snapshots" / snapshot_id,
-            Path.cwd() / "data" / "snapshots" / snapshot_id,
-            Path("/app/data/snapshots") / snapshot_id,
-        ]
-    )
+    candidates: list[Path] = []
+    for sid in (snapshot_id, "2026-q4"):
+        candidates.extend(
+            [
+                _REPO_ROOT / "data" / "snapshots" / sid,
+                _PACKAGE_DIR / "_data" / "snapshots" / sid,
+                Path(sys.prefix) / "share" / "openfavr" / "data" / "snapshots" / sid,
+                Path.cwd() / "data" / "snapshots" / sid,
+                Path("/app/data/snapshots") / sid,
+            ]
+        )
+    return _first_existing(candidates)
 
 
 def resolve_demo_dir(explicit: Path | str | None = None) -> Path:

@@ -8,7 +8,7 @@ services:
     environment:
       OPENFAVR_PRODUCTION: ${OPENFAVR_PRODUCTION:-1}
       OPENFAVR_SQLITE_WAL: ${OPENFAVR_SQLITE_WAL:-1}
-      OPENFAVR_SNAPSHOT_DIR: /app/data/snapshots/2026-q4
+      OPENFAVR_SNAPSHOT_DIR: /app/data/snapshots/2026-q4-r2
       OPENFAVR_PORTAL_DB: /data/state/openfavr_portal.sqlite
       OPENFAVR_EXPORT_DIR: /data/state/exports
       OPENFAVR_PII_KEY: ${OPENFAVR_PII_KEY:-}
@@ -52,7 +52,7 @@ services:
     command: ["openfavr", "worker", "--db", "/data/state/openfavr_portal.sqlite", "--interval", "3600"]
     environment:
       OPENFAVR_SQLITE_WAL: ${OPENFAVR_SQLITE_WAL:-1}
-      OPENFAVR_SNAPSHOT_DIR: /app/data/snapshots/2026-q4
+      OPENFAVR_SNAPSHOT_DIR: /app/data/snapshots/2026-q4-r2
       OPENFAVR_PORTAL_DB: /data/state/openfavr_portal.sqlite
       OPENFAVR_EXPORT_DIR: /data/state/exports
       OPENFAVR_PII_KEY: ${OPENFAVR_PII_KEY:-}

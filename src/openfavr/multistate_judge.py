@@ -136,7 +136,7 @@ def _run_in_dir(root: Path) -> dict[str, Any]:
             and or_lookup.annual_premium == Decimal("2200.00")
             and "SERFF-FILING-OR" in or_lookup.serff_tracking_numbers
             and nj_rate.breakdown.annual_insurance == Decimal("3000.00")
-            and nj_rate.breakdown.insurance_granularity == "serff_zip_filed"
+            and nj_rate.breakdown.insurance_granularity == "doi_survey_zip"
             and or_rate.breakdown.annual_insurance == Decimal("2200.00")
         ),
         "ingested_rows": ingested_states,

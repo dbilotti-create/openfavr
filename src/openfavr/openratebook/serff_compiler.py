@@ -54,9 +54,14 @@ def rate_zip_for_filing(
 
 
 def verify_filing_worked_examples(
-    filing: CompiledCarrierFiling, tolerance: Decimal = Decimal("1.00")
+    filing: CompiledCarrierFiling,
+    tolerance: Decimal = Decimal("1.00"),
+    require_examples: bool = True,
 ) -> tuple[bool, list[dict[str, Any]]]:
     """Verify compiled rating tables reproduce every worked example inside the filing within tolerance."""
+    if not filing.worked_examples:
+        msg = "Filing contains zero worked examples for independent verification"
+        return (not require_examples), [{"status": "unverified_no_examples", "passed": None, "message": msg}]
     checks: list[dict[str, Any]] = []
     all_ok = True
     for ex in filing.worked_examples:

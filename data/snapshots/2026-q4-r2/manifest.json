@@ -1,0 +1,46 @@
+{
+  "snapshot_id": "2026-q4-r2",
+  "schema_version": "1.0",
+  "files": {
+    "irs_parameters.yaml": {
+      "sha256": "570cbf0b28f48860297bc3ed1df43553381444cf1d3dbd108e78341a7b196c3a",
+      "bytes": 1242
+    },
+    "eia_fuel_2026_11_30.json": {
+      "sha256": "b62d3bd09a989853f867db74984bebb7f5e65343ff2c4347ba53f17b0422a490",
+      "bytes": 2730
+    },
+    "epa_vehicles.json": {
+      "sha256": "111d97084acf19f14f8a47fbfa3d2b7f68246a22630c978cc369c305ce103f38",
+      "bytes": 8972
+    },
+    "bls_maintenance.json": {
+      "sha256": "e8f489f57ed50663361667fa3d22f62b563705c896290c47dbdc433697cad454",
+      "bytes": 1334
+    },
+    "naic_insurance.json": {
+      "sha256": "a94f77ba22786d5b2e9fc52e128c15532403cf25bd545df5dbf05f70dff03339",
+      "bytes": 3580
+    },
+    "state_dmv_tax.yaml": {
+      "sha256": "d20c7a44eea8aed062014a712e307517a9e22bbbc0ca6a170f499ff750d95dec",
+      "bytes": 10595
+    },
+    "aaa_benchmarks_2025.json": {
+      "sha256": "ce772b2ecdde468b75c7020c9c75a5d3193b19646a97ec3a130a041e22a74bfa",
+      "bytes": 1910
+    },
+    "us_zip_cbsa_2024.csv.gz": {
+      "sha256": "66643338d75974fb4c75898177f2c6751b5f44e91fe9fd6838acc1db6838e356",
+      "bytes": 559023
+    },
+    "cbsa_catalog_2024.json": {
+      "sha256": "83715877fdc4bd4d2a262d0eef5b9a629b668180f8333a642c3335d754495bd6",
+      "bytes": 134264
+    },
+    "county_sales_tax_overrides.json": {
+      "sha256": "27ce4969d7abe0d7f21b9e95d280b045dd0cf670716ba5471af0972d22f9c78b",
+      "bytes": 2979
+    }
+  }
+}

@@ -137,14 +137,31 @@ def extract_serff_header_meta(
         m = re.search(pattern, text, re.IGNORECASE | re.MULTILINE)
         return m.group(1).strip() if m else default
 
-    carrier = _find(r"(?:CARRIER|COMPANY|INSURER)\s*[:=]\s*(.+)", default_carrier)
+    carrier = _find(r"(?:CARRIER|COMPANY|INSURER)\s*[:=]\s*(.+)", "")
     serff = _find(
         r"(?:SERFF(?:_TRACKING_NUMBER|\s*Tracking\s*(?:Number|No\.?|#)))\s*[:=]\s*([A-Z0-9\-]+)",
-        f"{default_carrier[:4].upper()}-{st}-2026",
+        "",
     )
-    eff = _find(r"(?:EFFECTIVE(?:_DATE|\s*Date))\s*[:=]\s*([0-9]{4}-[0-9]{2}-[0-9]{2})", "2026-01-01")
-    weight_raw = _find(r"(?:MARKET_SHARE_WEIGHT|MARKET\s*SHARE)\s*[:=]\s*([0-9.]+)", "0.25")
-    filing_id = _find(r"FILING_ID\s*[:=]\s*([A-Z0-9\-_]+)", f"{st}-{serff}")
+    eff = _find(r"(?:EFFECTIVE(?:_DATE|\s*Date))\s*[:=]\s*([0-9]{4}-[0-9]{2}-[0-9]{2})", "")
+    weight_raw = _find(r"(?:MARKET_SHARE_WEIGHT|MARKET\s*SHARE)\s*[:=]\s*([0-9.]+)", "")
+    filing_id = _find(r"FILING_ID\s*[:=]\s*([A-Z0-9\-_]+)", "")
+
+    metadata_inferred: list[str] = []
+    if not carrier:
+        carrier = default_carrier
+        metadata_inferred.append("carrier")
+    if not serff:
+        serff = "UNKNOWN"
+        metadata_inferred.append("serff_tracking_number")
+    if not eff:
+        eff = ""
+        metadata_inferred.append("effective_date")
+    if not weight_raw:
+        weight_raw = "0.00"
+        metadata_inferred.append("market_share_weight")
+    if not filing_id:
+        filing_id = f"{st}-{serff}" if serff != "UNKNOWN" else f"{st}-UNIDENTIFIED"
+        metadata_inferred.append("filing_id")
 
     symbols = dict(DEFAULT_VEHICLE_SYMBOLS)
     for m_sym in re.finditer(r"SYMBOL\s+([a-z0-9_]+)\s*=\s*([0-9.]+)", text, re.IGNORECASE):
@@ -174,6 +191,7 @@ def extract_serff_header_meta(
         "market_share_weight": Decimal(weight_raw),
         "symbols": symbols,
         "worked_examples": worked_examples,
+        "metadata_inferred": metadata_inferred,
     }
 
 

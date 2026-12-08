@@ -275,6 +275,81 @@ def ratebook_judge_multistate() -> None:
         raise SystemExit(1)
 
 
+@ratebook_group.command("compile-carrier-pdf")
+@click.option("--state", required=True, help="2-letter US state or DC code")
+@click.option("--pdf", "pdf_path", required=True, type=click.Path(exists=True), help="Carrier SERFF PDF manual")
+@click.option(
+    "--family",
+    type=click.Choice(["auto", "progressive", "geico", "state_farm", "allstate_travelers"]),
+    default="auto",
+    show_default=True,
+)
+@click.option("--db", default="build/openratebook_multistate.sqlite", show_default=True)
+def ratebook_compile_carrier_pdf(state: str, pdf_path: str, family: str, db: str) -> None:
+    """Parse a multi-state carrier SERFF PDF (Progressive/GEICO/State Farm/Allstate) into SQLite."""
+    from .openratebook.carrier_parsers import compile_carrier_serff_pdf
+    from .zip_geo import UsZipGeoIndex
+
+    zip_geo = UsZipGeoIndex.from_snapshot_dir(DEFAULT_SNAPSHOT_DIR)
+    filing = compile_carrier_serff_pdf(
+        pdf_path,
+        state=state,
+        carrier_family=family,  # type: ignore[arg-type]
+        zip_geo=zip_geo,
+    )
+    rstore = OpenRatebookStore(db)
+    inserted = rstore.upsert_compiled_filing(filing)
+    click.echo(
+        json.dumps(
+            {
+                "state": filing.state,
+                "carrier": filing.carrier,
+                "serff_tracking_number": filing.serff_tracking_number,
+                "rows_inserted": inserted,
+                "unique_zips": len(filing.zip_to_territory),
+            },
+            indent=2,
+        )
+    )
+
+
+@ratebook_group.command("build-state")
+@click.option("--state", required=True, help="2-letter US state or DC code")
+@click.option("--raw-dir", required=True, type=click.Path(exists=True), help="Directory containing carrier PDFs & SOURCES.md")
+@click.option("--db", default="build/openratebook_multistate.sqlite", show_default=True)
+@click.option("--benchmark-csv", default=None, required=False, type=click.Path(exists=True))
+@click.option("--skip-sources-check", is_flag=True, default=False)
+def ratebook_build_state(
+    state: str,
+    raw_dir: str,
+    db: str,
+    benchmark_csv: str | None,
+    skip_sources_check: bool,
+) -> None:
+    """Compile a full state's SERFF carrier PDFs, build Census ZCTA neighbors, and cross-check DOI benchmarks."""
+    from .openratebook.state_pipeline import compile_state_serff_directory
+
+    res = compile_state_serff_directory(
+        state=state,
+        raw_dir=raw_dir,
+        db_path=db,
+        verify_sources_md=not skip_sources_check,
+        benchmark_csv=benchmark_csv,
+    )
+    click.echo(json.dumps(res, indent=2))
+
+
+@ratebook_group.command("judge-path-b")
+def ratebook_judge_path_b() -> None:
+    """Run Outside Judge 19: Path B Carrier-Family SERFF Parsers, State Pipeline & Dec-Page Calibration."""
+    from .path_b_judge import run_path_b_carrier_parsers_judge
+
+    res = run_path_b_carrier_parsers_judge()
+    click.echo(json.dumps(res, indent=2))
+    if not res["all_passed"]:
+        raise SystemExit(1)
+
+
 @main.group("ledger")
 def ledger_group() -> None:
     """Monthly/quarterly FAVR payroll close ledger, exports, and PDFs."""

@@ -19,23 +19,22 @@ Every valid 5-digit U.S. ZIP code (~41,700 USPS ZIPs mapped via 33,642 Census 20
 
 Our California experiment (Outside Judge 7) demonstrated that compiling **just 3 top-market-share carriers per state** achieves ~`3.6%` median error against full 48-carrier regulatory benchmarks. Major national carriers (Progressive, GEICO, State Farm, Allstate/Travelers) reuse nearly identical rating-manual table structures across states.
 
-### Phase B1 — Reusable Carrier-Family PDF Parsers (Top 10 Fleet States)
+### Phase B1 — Reusable Carrier-Family PDF Parsers (Top 10 Fleet States — Parser Pipeline Shipped)
 - **Target Jurisdictions (~70% of U.S. FAVR drivers):** `TX`, `FL`, `NY`, `IL`, `NJ`, `PA`, `GA`, `OH`, `NC`, `WA`.
-- **Deliverables:**
-  1. Generalized multi-state SERFF PDF parsers (`src/openfavr/openratebook/carrier_parsers/`) for:
-     - **Progressive Group** (factor product: base × territory ZIP/tier × symbol/class)
-     - **GEICO Indemnity / General** (territory group lookup + class relativity)
-     - **State Farm Mutual** (county/ZIP zone base rate × symbol)
-     - **Allstate / Travelers** (ZIP tier + factor product)
-  2. Official **SERFF Filing Access (`https://filingaccess.serff.com`)** manual acquisition workflow per state (~3 top-share filings/state, SHA-256 sealed in `data/raw_filings/<ST>/SOURCES.md`, raw third-party PDFs excluded from Git).
-  3. Cross-check LOOCV Outside Judges per state comparing 3-carrier composite rates against public state DOI surveys (HelpInsure TX, CHOICES FL, NY DFS, MD MIA, NJ DOBI), targeting **Pearson r >= 0.80** and **median APE <= 6%**.
-  4. Compact compiled ZIP index distribution (`openratebook_<ST>.sqlite` or JSON index packs with signed `SOURCES.md` hashes).
+- **Implemented Tooling (`src/openfavr/openratebook/carrier_parsers.py` & `state_pipeline.py`):**
+  1. Generalized multi-state SERFF PDF parsers supporting PIP/no-fault folding, ZIP range expansion filtered by real Census ZCTAs, and worked-example self-tests for:
+     - **Progressive Group** (`parse_progressive_serff_pdf` — ZIP-direct coverage factors)
+     - **GEICO Indemnity / General** (`parse_geico_serff_pdf` — territory relativity factors + ZIP range crosswalk)
+     - **State Farm Mutual** (`parse_state_farm_serff_pdf` — territory dollar base rates normalized to median base × multipliers)
+     - **Allstate / Travelers** (`parse_allstate_travelers_serff_pdf` — geographic tier/band factor matrix + ZIP assignments)
+  2. Multi-state directory compiler (`openfavr ratebook build-state --state TX --raw-dir data/raw_filings/TX`) with `SOURCES.md` SHA-256 verification, real Census `cKDTree` ZCTA neighbor insertion, spatial continuity checks, and State DOI survey cross-check (`Pearson r` & median APE%).
+  3. **Operator Step (Public Record Acquisition):** Download ~3 approved public carrier SERFF manuals per state from SFA (`https://filingaccess.serff.com/sfa/home/<ST>`) into `data/raw_filings/<ST>/` (excluded from Git via `.gitignore`) with `SOURCES.md` SHA-256 checksums, then run `openfavr ratebook build-state`.
 
 ### Phase B2 — Remaining 39 States + DC & Semi-Annual Refresh
-- Extend the 4–6 reusable carrier-family parsers across the remaining 39 states + DC.
+- Extend the 4 reusable carrier-family parsers across the remaining 39 states + DC.
 - Maintain a public-records/FOIA template for the ~4–5 jurisdictions that require email/records requests rather than web SFA PDF downloads.
 - Publish semi-annual compiled territory relativity snapshots synchronized with quarterly EIA fuel + BLS CPI refreshes (`openfavr refresh-data`).
 
-### Phase B3 — Enterprise BYO Ratebook & Dec-Page Calibration Loop
+### Phase B3 — Enterprise BYO Ratebook & Dec-Page Calibration Loop (Shipped)
 - **Commercial Ratebook Connector:** Schema presets in `ingest_state_doi_csv` for enterprise-licensed ZIP actuarial tables.
-- **Self-Calibrating Dec-Page Telemetry:** Optional anonymized/aggregated comparison (within the employer's own database) of uploaded driver Declarations Page annualized premiums vs. OpenRatebook predictions to flag shifting carrier ZIP relativities prior to monthly CA § 2802 / IL / MA closes.
+- **Self-Calibrating Dec-Page Telemetry (`calibrate_openratebook_against_dec_pages`):** Compares anonymized driver Declarations Page annualized premiums inside the employer's local VPC against OpenRatebook predictions and flags any ZIP with `> 15%` under-pricing drift prior to monthly CA § 2802 / IL / MA closes.

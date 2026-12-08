@@ -444,6 +444,16 @@ def api_ratebook_states() -> dict[str, Any]:
     }
 
 
+@app.get("/api/ratebook/carrier-parsers")
+def api_ratebook_carrier_parsers() -> dict[str, Any]:
+    from .openratebook.carrier_parsers import CARRIER_PARSERS_CATALOG, TOP_10_FLEET_STATES
+
+    return {
+        "carrier_families": CARRIER_PARSERS_CATALOG,
+        "top_10_fleet_states": list(TOP_10_FLEET_STATES),
+    }
+
+
 @app.get("/api/zip/{zip_code}")
 def api_zip_lookup(zip_code: str, neighbors: int = 5) -> dict[str, Any]:
     store = _get_store()

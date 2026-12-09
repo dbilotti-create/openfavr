@@ -1012,5 +1012,62 @@ def autonomous_reconcile_cmd(db: str, period: str, provider: str, payouts_csv: s
     click.echo(json.dumps(res, indent=2))
 
 
+@main.command("verify-bundle")
+@click.argument("bundle_dir", type=click.Path(exists=True))
+@click.option("--tsa-cert", default=None, type=click.Path(exists=True), help="Pinned TSA X.509 PEM certificate")
+@click.option("--snapshot-dir", default=None, type=click.Path(exists=True), help="Local immutable snapshot dir to cross-check")
+def verify_bundle_cmd(bundle_dir: str, tsa_cert: str | None, snapshot_dir: str | None) -> None:
+    """Zero-DB offline cryptographic verifier for sealed Rung-3 OpenFAVR audit bundles."""
+    from pathlib import Path
+    from .offline_verifier import verify_self_proving_bundle
+
+    trust_pem = Path(tsa_cert).read_text(encoding="ascii") if tsa_cert else None
+    res = verify_self_proving_bundle(bundle_dir, trusted_tsa_cert_pem=trust_pem, snapshot_dir=snapshot_dir)
+    click.echo(json.dumps(res, indent=2))
+    if not res["verified"]:
+        raise SystemExit(1)
+
+
+@main.group("audit")
+def audit_group() -> None:
+    """Rung 3 self-proving RFC 3161 TSA Merkle anchoring and tamper verification."""
+
+
+@audit_group.command("anchor-tsa")
+@click.option("--db", default="build/openfavr_portal.sqlite", show_default=True)
+@click.option("--program-id", default="MAIN", show_default=True)
+@click.option("--tax-year", default=2026, show_default=True, type=int)
+@click.option("--out-dir", default="build/self_proving_bundle", show_default=True)
+@click.option("--tsa-url", default=None, help="Optional RFC 3161 TSA endpoint (e.g. https://freetsa.org/tsr)")
+def audit_anchor_tsa_cmd(db: str, program_id: str, tax_year: int, out_dir: str, tsa_url: str | None) -> None:
+    """Export a zero-DB self-proving bundle anchored via RFC 6962 Merkle tree + RFC 3161 TSA."""
+    from .offline_verifier import export_self_proving_bundle
+    from .portal import FavrPortalService
+
+    svc = FavrPortalService(db)
+    res = export_self_proving_bundle(
+        svc,
+        None,
+        program_id=program_id,
+        tax_year=tax_year,
+        output_dir=out_dir,
+        tsa_url=tsa_url,
+        actor_user_id="cli_audit_anchor",
+        actor_role="auditor",
+    )
+    click.echo(json.dumps(res, indent=2))
+
+
+@audit_group.command("judge-24")
+def audit_judge_24_cmd() -> None:
+    """Run Outside Judge 24: Zero-DB Offline Verifier & Adversarial Tamper Lab."""
+    from .judge_24_tamper_lab import run_judge_24_offline_verifier_tamper_lab
+
+    res = run_judge_24_offline_verifier_tamper_lab()
+    click.echo(json.dumps(res, indent=2))
+    if not res["all_passed"]:
+        raise SystemExit(1)
+
+
 if __name__ == "__main__":
     main()

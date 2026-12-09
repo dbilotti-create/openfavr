@@ -256,6 +256,18 @@ class FavrLedger:
                     employee_deltas_json TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS merkle_anchors (
+                    anchor_id TEXT PRIMARY KEY,
+                    tax_year INTEGER NOT NULL,
+                    merkle_root_sha256 TEXT NOT NULL,
+                    leaf_count INTEGER NOT NULL,
+                    tsa_provider TEXT NOT NULL,
+                    serial_number TEXT NOT NULL,
+                    gen_time_utc TEXT NOT NULL,
+                    bundle_dir TEXT NOT NULL,
+                    anchor_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
                 """
             )
             self._migrate_canonical_periods(conn)
@@ -2458,3 +2470,111 @@ class FavrLedger:
                 }
             )
         return out
+
+    def list_all_period_line_items(self, tax_year: int | None = None) -> list[dict[str, Any]]:
+        """Return all closed monthly payroll line items, optionally filtered by `tax_year`."""
+        with self._connect() as conn:
+            if tax_year is not None:
+                rows = conn.execute(
+                    """
+                    SELECT li.*
+                    FROM period_line_items li
+                    JOIN period_closes pc ON pc.period_ym = li.period_ym
+                    WHERE pc.tax_year = ?
+                    ORDER BY li.period_ym ASC, li.employee_id ASC
+                    """,
+                    (tax_year,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM period_line_items ORDER BY period_ym ASC, employee_id ASC"
+                ).fetchall()
+        return self._hydrate_employee_names([dict(r) for r in rows])
+
+    def record_merkle_anchor(
+        self,
+        *,
+        anchor_id: str,
+        tax_year: int,
+        merkle_root_sha256: str,
+        leaf_count: int,
+        tsa_provider: str,
+        serial_number: str,
+        gen_time_utc: str,
+        bundle_dir: str,
+        anchor_payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Persist a Rung-3 RFC 3161 Merkle tree anchor record."""
+        created_at = datetime.now(timezone.utc).isoformat()
+        with self._connect(immediate=True) as conn:
+            conn.execute(
+                """
+                INSERT INTO merkle_anchors (
+                    anchor_id, tax_year, merkle_root_sha256, leaf_count, tsa_provider,
+                    serial_number, gen_time_utc, bundle_dir, anchor_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (anchor_id) DO UPDATE SET
+                    merkle_root_sha256 = EXCLUDED.merkle_root_sha256,
+                    leaf_count = EXCLUDED.leaf_count,
+                    tsa_provider = EXCLUDED.tsa_provider,
+                    serial_number = EXCLUDED.serial_number,
+                    gen_time_utc = EXCLUDED.gen_time_utc,
+                    bundle_dir = EXCLUDED.bundle_dir,
+                    anchor_json = EXCLUDED.anchor_json,
+                    created_at = EXCLUDED.created_at
+                """,
+                (
+                    anchor_id,
+                    tax_year,
+                    merkle_root_sha256,
+                    leaf_count,
+                    tsa_provider,
+                    serial_number,
+                    gen_time_utc,
+                    bundle_dir,
+                    json.dumps(anchor_payload, sort_keys=True),
+                    created_at,
+                ),
+            )
+            row = conn.execute("SELECT * FROM merkle_anchors WHERE anchor_id = ?", (anchor_id,)).fetchone()
+        raw = dict(row)
+        return {
+            "anchor_id": raw["anchor_id"],
+            "tax_year": int(raw["tax_year"]),
+            "merkle_root_sha256": raw["merkle_root_sha256"],
+            "leaf_count": int(raw["leaf_count"]),
+            "tsa_provider": raw["tsa_provider"],
+            "serial_number": raw["serial_number"],
+            "gen_time_utc": raw["gen_time_utc"],
+            "bundle_dir": raw["bundle_dir"],
+            "anchor_payload": json.loads(raw["anchor_json"]),
+            "created_at": raw["created_at"],
+        }
+
+    def list_merkle_anchors(self, tax_year: int | None = None) -> list[dict[str, Any]]:
+        """List RFC 3161 Merkle anchor records (most recent first)."""
+        with self._connect() as conn:
+            if tax_year is not None:
+                rows = conn.execute(
+                    "SELECT * FROM merkle_anchors WHERE tax_year = ? ORDER BY created_at DESC, anchor_id DESC",
+                    (tax_year,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM merkle_anchors ORDER BY created_at DESC, anchor_id DESC"
+                ).fetchall()
+        return [
+            {
+                "anchor_id": r["anchor_id"],
+                "tax_year": int(r["tax_year"]),
+                "merkle_root_sha256": r["merkle_root_sha256"],
+                "leaf_count": int(r["leaf_count"]),
+                "tsa_provider": r["tsa_provider"],
+                "serial_number": r["serial_number"],
+                "gen_time_utc": r["gen_time_utc"],
+                "bundle_dir": r["bundle_dir"],
+                "anchor_payload": json.loads(r["anchor_json"]),
+                "created_at": r["created_at"],
+            }
+            for r in rows
+        ]

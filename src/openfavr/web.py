@@ -38,6 +38,7 @@ from .io_helpers import load_declarations_json, load_program_config, load_roster
 from .mileage_validator import audit_mileage_logs, parse_mileage_csv
 from .models import Employee, FavrProgramConfig, MileageTrip, VehicleDeclaration
 from .notify import SmtpEmailSender
+from .offline_verifier import export_self_proving_bundle
 from .paths import resolve_demo_dir, resolve_snapshot_dir
 from .pdf_renderer import render_board_switching_brief_pdf
 from .playbooks import list_playbook_checklists, list_playbooks
@@ -53,7 +54,7 @@ BASE_DIR = Path(__file__).resolve().parent
 DEMO_DIR = resolve_demo_dir()
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
-app = FastAPI(title="OpenFAVR", version="0.4.0")
+app = FastAPI(title="OpenFAVR", version="1.0.0")
 
 
 class _AuthRateLimiter:
@@ -1578,3 +1579,52 @@ def api_autonomous_reconcile_paycheck(
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+class SelfProvingBundleRequest(BaseModel):
+    program_id: str = "MAIN"
+    tax_year: int = 2026
+    output_dir: str = "build/self_proving_bundle"
+    tsa_url: str | None = None
+    db_path: str | None = None
+
+
+@app.post("/api/portal/auditor/self-proving-bundle")
+def api_auditor_self_proving_bundle(
+    payload: SelfProvingBundleRequest,
+    authorization: str | None = Header(default=None),
+    openfavr_session: str | None = Cookie(default=None),
+) -> dict[str, Any]:
+    """Export an RFC 6962 + RFC 3161 TSA anchored self-proving bundle for offline verification."""
+    _enforce_no_path_override(payload.output_dir, "build/self_proving_bundle")
+    try:
+        svc = _get_portal(payload.db_path)
+        return export_self_proving_bundle(
+            svc,
+            _resolve_token(authorization, openfavr_session),
+            program_id=payload.program_id,
+            tax_year=payload.tax_year,
+            output_dir=payload.output_dir,
+            tsa_url=payload.tsa_url,
+        )
+    except AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except (ValueError, KeyError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/portal/auditor/anchors")
+def api_auditor_anchors(
+    tax_year: int | None = None,
+    db_path: str | None = None,
+    authorization: str | None = Header(default=None),
+    openfavr_session: str | None = Cookie(default=None),
+) -> dict[str, Any]:
+    """List persisted Rung-3 RFC 3161 Merkle tree anchors."""
+    try:
+        svc = _get_portal(db_path)
+        svc.auth.require_role(_resolve_token(authorization, openfavr_session), {"auditor", "admin", "payroll"})
+        anchors = svc.ledger.list_merkle_anchors(tax_year=tax_year)
+        return {"anchors": anchors, "count": len(anchors)}
+    except AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc

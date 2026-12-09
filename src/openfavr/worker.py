@@ -17,6 +17,7 @@ from .clocks import dispatch_alerts, evaluate_compliance_clocks
 from .crypto import PiiVault
 from .data_loader import SnapshotStore
 from .notify import SlackWebhookSender, SmtpEmailSender
+from .offline_verifier import export_self_proving_bundle
 from .paths import resolve_snapshot_dir
 from .portal import FavrPortalService
 
@@ -121,6 +122,9 @@ def run_worker_cycle(
     enable_autonomous_preclose: bool = False,
     reserve_budget_usd: Decimal = Decimal("500.00"),
     base_url: str = "http://localhost:8000",
+    enable_tsa_anchoring: bool = False,
+    tsa_url: str | None = None,
+    bundle_out_dir: Path | str | None = None,
 ) -> dict[str, Any]:
     """Execute one deterministic background worker cycle (clocks, snapshot age, IMAP email-in)."""
     ref_date = as_of_date or date.today()
@@ -196,6 +200,24 @@ def run_worker_cycle(
                 actor_role="payroll",
             )
 
+    tsa_anchor: dict[str, Any] | None = None
+    if enable_tsa_anchoring:
+        b_dir = Path(bundle_out_dir) if bundle_out_dir is not None else (
+            (Path(str(db_path)).parent / f"bundle_{ref_date.isoformat()}")
+            if "://" not in str(db_path)
+            else Path(f"build/bundle_{ref_date.isoformat()}")
+        )
+        tsa_anchor = export_self_proving_bundle(
+            svc,
+            None,
+            program_id=program_id,
+            tax_year=ref_date.year,
+            output_dir=b_dir,
+            tsa_url=tsa_url,
+            actor_user_id="openfavr_worker",
+            actor_role="auditor",
+        )
+
     result = {
         "status": "ok",
         "as_of_date": ref_date.isoformat(),
@@ -211,6 +233,7 @@ def run_worker_cycle(
         "ingested_details": ingested_emails,
         "failed_details": failed_emails,
         "autonomous_preclose": autonomous_preclose,
+        "tsa_anchor": tsa_anchor,
     }
     hb_target = os.environ.get("OPENFAVR_WORKER_HEARTBEAT", "").strip()
     hb_path = Path(hb_target) if hb_target else (Path(str(db_path)).parent / ".worker_heartbeat.json" if "://" not in str(db_path) else Path("build/.worker_heartbeat.json"))

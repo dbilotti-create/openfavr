@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0 (2026-12-08)
+- **Rung 3 — Self-Proving Audit & Litigation Immunity (Judge 24, `src/openfavr/merkle_tsa.py`, `src/openfavr/offline_verifier.py`):**
+  - Implemented RFC 6962 domain-separated SHA-256 Merkle tree commitments & inclusion proofs across every sealed audit log row, period close, W-2/941 summary, and PDF/CSV export artifact.
+  - Implemented real ASN.1 DER RFC 3161 Trusted Timestamping (`TimeStampReq`, `TSTInfo`, CMS `SignedData` with `ExtendedKeyUsageOID.TIME_STAMPING` + `LocalTsaAuthority` & HTTP `application/timestamp-query` TSA support) persisted to `merkle_anchors` (Alembic migration `0005_v100_merkle_tsa_anchors`).
+  - Added standalone zero-DB offline verifier (`verify_self_proving_bundle`, `openfavr verify-bundle`), portal auditor endpoints (`POST /api/portal/auditor/self-proving-bundle`, `GET /api/portal/auditor/anchors`), `openfavr audit anchor-tsa|judge-24`, worker `enable_tsa_anchoring` hook, and **Outside Judge 24** (`src/openfavr/judge_24_tamper_lab.py`) verifying 100% clean verification and 100% detection across 7 adversarial single-bit/payload tamper scenarios.
+
 ## 0.4.0 (2026-12-08)
 - **Rung 2 — Autonomous Exception-Only Close (`src/openfavr/autonomous_close.py`, `src/openfavr/drift.py`):**
   - Added closed-loop strict-state empirical insurance drift engine comparing Dec-Page annualized premiums (annual & 6-month policies parsed in `dec_page_parser.py`) against modeled OpenRatebook predictions (`GET /api/portal/admin/autonomous/drift`, `openfavr autonomous drift`).

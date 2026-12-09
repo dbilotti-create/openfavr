@@ -45,6 +45,7 @@
       <a href="#secDrivers">Drivers &amp; Dossiers</a>
       <a href="#secOnboard">Driver §6.06 &amp; Mileage</a>
       <a href="#secWizard">5-Step Close Wizard</a>
+      <a href="#secAutonomous">Autonomous Close &amp; Drift</a>
       <a href="#secTeam">Team &amp; Access</a>
       <a href="#secAudit">Auditor &amp; Exports</a>
       <hr style="border-color:var(--border);width:100%;" />
@@ -178,6 +179,41 @@
           <button id="btnListExports" class="secondary">List Downloadable CSV &amp; PDF Exports</button>
           <div id="auditOut" class="mono"></div>
         </div>
+      </div>
+
+      <div class="card" id="secAutonomous">
+        <h2>7. Autonomous Exception-Only Close, Empirical Drift &amp; Paycheck Tie-Out (Rung 2)</h2>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+          <div><label for="autoPeriod">Target Period (YYYY-MM)</label><input id="autoPeriod" value="2026-01" /></div>
+          <div><label for="autoReserve">Reserve Budget ($)</label><input id="autoReserve" value="500.00" /></div>
+          <div><label for="autoDriftPct">Drift Threshold (0.10 = 10%)</label><input id="autoDriftPct" value="0.10" /></div>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--text);">
+          <input type="checkbox" id="autoOverride" style="width:auto;" />
+          <span>Controller override (seal period even when exception gates trigger)</span>
+        </label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btnAutoDrift" class="secondary">Inspect Strict-State Drift</button>
+          <button id="btnAutoPreclose" class="secondary">Run T-5d Pre-Close Dry-Run</button>
+          <button id="btnAutoClose">Execute Exception-Only Close</button>
+        </div>
+        <hr style="border-color:var(--border);margin:14px 0;" />
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div>
+            <label for="reconProvider">Payroll Provider</label>
+            <select id="reconProvider">
+              <option value="gusto">Gusto</option>
+              <option value="adp">ADP</option>
+              <option value="rippling">Rippling</option>
+            </select>
+          </div>
+          <div><label for="reconBatchRef">Paycheck Batch Ref</label><input id="reconBatchRef" placeholder="BATCH-2026-01" /></div>
+        </div>
+        <label for="reconCsvFile">Upload Disbursement CSV (optional)</label><input type="file" id="reconCsvFile" accept=".csv" />
+        <label for="reconCsv">Disbursement CSV (employee_id,paid_tax_free,paid_taxable)</label>
+        <textarea id="reconCsv" rows="3" placeholder="employee_id,paid_tax_free,paid_taxable"></textarea>
+        <button id="btnAutoReconcile" class="secondary">Tie Out Post-Paycheck Batch</button>
+        <div id="autoOut" class="mono"></div>
       </div>
     </main>
   </div>
@@ -410,6 +446,61 @@
         }),
       }).then(r => r.json());
       document.getElementById("onboardOut").textContent = JSON.stringify(res, null, 2);
+    });
+    document.getElementById("reconCsvFile").addEventListener("change", (ev) => {
+      const f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { document.getElementById("reconCsv").value = String(r.result || ""); };
+      r.readAsText(f);
+    });
+    document.getElementById("btnAutoDrift").addEventListener("click", async () => {
+      const pct = encodeURIComponent(document.getElementById("autoDriftPct").value.trim() || "0.10");
+      const dt = encodeURIComponent(localIsoDate());
+      const res = await fetch(`/api/portal/admin/autonomous/drift?program_id=MAIN&as_of_date=${dt}&drift_threshold_pct=${pct}`).then(r => r.json());
+      document.getElementById("autoOut").textContent = JSON.stringify(res, null, 2);
+    });
+    document.getElementById("btnAutoPreclose").addEventListener("click", async () => {
+      const res = await fetch("/api/portal/admin/autonomous/preclose", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          program_id: "MAIN",
+          period_ym: document.getElementById("autoPeriod").value.trim(),
+          as_of_date: localIsoDate(),
+          reserve_budget_usd: document.getElementById("autoReserve").value.trim() || "500.00",
+          drift_threshold_pct: document.getElementById("autoDriftPct").value.trim() || "0.10",
+        }),
+      }).then(r => r.json());
+      document.getElementById("autoOut").textContent = JSON.stringify(res, null, 2);
+    });
+    document.getElementById("btnAutoClose").addEventListener("click", async () => {
+      const res = await fetch("/api/portal/admin/autonomous/close", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          program_id: "MAIN",
+          period_ym: document.getElementById("autoPeriod").value.trim(),
+          as_of_date: localIsoDate(),
+          reserve_budget_usd: document.getElementById("autoReserve").value.trim() || "500.00",
+          drift_threshold_pct: document.getElementById("autoDriftPct").value.trim() || "0.10",
+          controller_override: document.getElementById("autoOverride").checked,
+        }),
+      }).then(r => r.json());
+      document.getElementById("autoOut").textContent = JSON.stringify(res, null, 2);
+    });
+    document.getElementById("btnAutoReconcile").addEventListener("click", async () => {
+      const res = await fetch("/api/portal/admin/autonomous/reconcile-paycheck", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          period_ym: document.getElementById("autoPeriod").value.trim(),
+          provider: document.getElementById("reconProvider").value,
+          batch_ref: document.getElementById("reconBatchRef").value.trim(),
+          payouts: document.getElementById("reconCsv").value,
+        }),
+      }).then(r => r.json());
+      document.getElementById("autoOut").textContent = JSON.stringify(res, null, 2);
     });
   </script>
 </body>

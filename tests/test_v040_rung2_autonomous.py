@@ -445,6 +445,11 @@ def test_zero_install_driver_pwa_vin_decode_quick_trip_and_api(
     assert r_pre.status_code == 200
     assert "auto_approved" in r_pre.json()
 
+    r_portal = client.get("/portal")
+    assert r_portal.status_code == 200
+    for marker in ('id="secAutonomous"', 'id="btnAutoDrift"', 'id="btnAutoPreclose"', 'id="btnAutoClose"', 'id="btnAutoReconcile"'):
+        assert marker in r_portal.text
+
 
 def test_worker_autonomous_preclose_trigger_and_cli(tmp_path: Path) -> None:
     """Rung 2 Step 2.5: Worker executes T-5d pre-close near month end and CLI exposes autonomous commands."""

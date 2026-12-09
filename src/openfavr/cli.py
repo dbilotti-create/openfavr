@@ -1179,5 +1179,59 @@ def audit_judge_24_cmd() -> None:
         raise SystemExit(1)
 
 
+@audit_group.command("build-passport")
+@click.argument("bundle_dir", type=click.Path(exists=True))
+@click.option("--out", default=None, type=click.Path(), help="Optional output HTML path (defaults to <bundle_dir>/audit_passport.html)")
+def audit_build_passport_cmd(bundle_dir: str, out: str | None) -> None:
+    """Render a zero-dependency single-file WebCrypto audit_passport.html from a sealed bundle."""
+    from pathlib import Path
+    from .audit_passport import build_audit_passport_html
+
+    dest = build_audit_passport_html(bundle_dir, out_path=Path(out) if out else None)
+    click.echo(json.dumps({"bundle_dir": str(Path(bundle_dir).resolve()), "passport_html": str(dest.resolve())}, indent=2))
+
+
+@main.group("calendar")
+def calendar_group() -> None:
+    """Move 37: Zero-spyware calendar-derived .ics IRC §274(d) trip harvester."""
+
+
+@calendar_group.command("harvest")
+@click.argument("ics_file", type=click.Path(exists=True))
+@click.option("--home-zip", required=True, help="Driver 5-digit residence ZIP code (Rev. Rul. 99-7 home anchor)")
+@click.option("--regular-office-zip", default="", help="Optional regular office ZIP (leaves qualifying home-office mode when empty)")
+@click.option("--employee-id", default="EMP001", show_default=True)
+@click.option("--out-csv", default=None, type=click.Path(), help="Optional output CSV path for selected default business trips")
+def calendar_harvest_cmd(
+    ics_file: str,
+    home_zip: str,
+    regular_office_zip: str,
+    employee_id: str,
+    out_csv: str | None,
+) -> None:
+    """Extract IRS §274(d) business trip candidates from an .ics calendar feed using ZCTA centroids x 1.22."""
+    from pathlib import Path
+    from .calendar_harvester import harvest_ics_trips, harvested_trips_to_csv
+    from .data_loader import SnapshotStore
+
+    store = SnapshotStore(resolve_snapshot_dir())
+    ics_text = Path(ics_file).read_text(encoding="utf-8")
+    res = harvest_ics_trips(
+        ics_text,
+        employee_id=employee_id,
+        home_zip=home_zip,
+        regular_office_zip=regular_office_zip.strip() or None,
+        zip_geo=store.zip_geo,
+    )
+    if out_csv:
+        selected = [c for c in res["candidates"] if c["selected_by_default"]]
+        csv_text = harvested_trips_to_csv(selected, employee_id=employee_id)
+        out_p = Path(out_csv)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(csv_text, encoding="utf-8")
+        res["out_csv"] = str(out_p.resolve())
+    click.echo(json.dumps(res, indent=2))
+
+
 if __name__ == "__main__":
     main()

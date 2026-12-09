@@ -35,6 +35,7 @@
     <div class="tabs">
       <button type="button" class="tab-btn active" id="tabDec">§6.06 Dec Page / CSV</button>
       <button type="button" class="tab-btn" id="tabQuickTrip">1-Tap Trip</button>
+      <button type="button" class="tab-btn" id="tabCalendarIcs">Calendar (.ics) Auto-Log</button>
     </div>
 
     <div id="panelDec">
@@ -118,6 +119,17 @@
       <button type="button" id="btnLogQuickTrip">1-Tap Confirm Trip</button>
     </div>
 
+    <div id="panelCalendarIcs" class="hidden">
+      <div class="mono">Zero-Spyware IRC §274(d) Calendar Harvester — Drop any exported .ics file. Only checked in-person business travel legs are submitted (virtual &amp; personal events stay private on your device).</div>
+      <label for="icsFileInput">Calendar Feed (.ics)</label>
+      <input type="file" id="icsFileInput" accept=".ics,text/calendar" />
+      <label for="icsOfficeZip">Optional Regular Office ZIP (leave blank for Qualifying Home Office under Rev. Rul. 99-7)</label>
+      <input id="icsOfficeZip" placeholder="e.g. 75202" maxlength="10" />
+      <button type="button" id="btnPreviewIcs" class="secondary">Preview Business Trips from .ics</button>
+      <div id="icsPreviewList" class="mono"></div>
+      <button type="button" id="btnConfirmIcs" class="hidden">Confirm &amp; Log Checked Trips</button>
+    </div>
+
     <div id="outBox" class="mono"></div>
   </div>
   <script>
@@ -138,19 +150,83 @@
 
     const tabDec = document.getElementById("tabDec");
     const tabQT = document.getElementById("tabQuickTrip");
+    const tabIcs = document.getElementById("tabCalendarIcs");
     const panelDec = document.getElementById("panelDec");
     const panelQT = document.getElementById("panelQuickTrip");
-    tabDec.addEventListener("click", () => {
-      tabDec.classList.add("active");
-      tabQT.classList.remove("active");
-      panelDec.classList.remove("hidden");
-      panelQT.classList.add("hidden");
+    const panelIcs = document.getElementById("panelCalendarIcs");
+    function showActionTab(which) {
+      [tabDec, tabQT, tabIcs].forEach((b) => b.classList.remove("active"));
+      [panelDec, panelQT, panelIcs].forEach((p) => p.classList.add("hidden"));
+      if (which === "dec") { tabDec.classList.add("active"); panelDec.classList.remove("hidden"); }
+      if (which === "qt") { tabQT.classList.add("active"); panelQT.classList.remove("hidden"); }
+      if (which === "ics") { tabIcs.classList.add("active"); panelIcs.classList.remove("hidden"); }
+    }
+    tabDec.addEventListener("click", () => showActionTab("dec"));
+    tabQT.addEventListener("click", () => showActionTab("qt"));
+    tabIcs.addEventListener("click", () => showActionTab("ics"));
+
+    let lastIcsPreview = null;
+    document.getElementById("btnPreviewIcs").addEventListener("click", async () => {
+      const fIn = document.getElementById("icsFileInput");
+      const out = document.getElementById("outBox");
+      if (!fIn.files || !fIn.files[0]) {
+        out.textContent = "Please choose a .ics calendar file first.";
+        return;
+      }
+      const icsText = await fIn.files[0].text();
+      const offZip = document.getElementById("icsOfficeZip").value.trim() || null;
+      const res = await fetch(`/api/action/${encodeURIComponent(token)}/calendar-ics/preview`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ics_text: icsText, regular_office_zip: offZip }),
+      }).then(r => r.json());
+      lastIcsPreview = res;
+      const listEl = document.getElementById("icsPreviewList");
+      listEl.textContent = "";
+      const cands = res.candidates || [];
+      if (!cands.length) {
+        listEl.textContent = "No in-person business legs detected.";
+        document.getElementById("btnConfirmIcs").classList.add("hidden");
+      } else {
+        cands.forEach((c, idx) => {
+          const row = document.createElement("label");
+          row.style.display = "flex";
+          row.style.gap = "8px";
+          row.style.alignItems = "flex-start";
+          row.style.margin = "6px 0";
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = Boolean(c.selected_by_default);
+          cb.dataset.idx = String(idx);
+          cb.className = "ics-pick";
+          cb.style.width = "auto";
+          const span = document.createElement("span");
+          span.textContent = `${c.trip_date} | ${c.estimated_miles} mi | ${c.origin} -> ${c.destination} (${c.business_purpose})`;
+          row.appendChild(cb);
+          row.appendChild(span);
+          listEl.appendChild(row);
+        });
+        document.getElementById("btnConfirmIcs").classList.remove("hidden");
+      }
+      out.textContent = JSON.stringify({
+        parsed: res.total_events_parsed,
+        candidates: res.candidate_count,
+        skipped: res.skipped_count,
+        default_estimated_miles: res.default_estimated_miles,
+      }, null, 2);
     });
-    tabQT.addEventListener("click", () => {
-      tabQT.classList.add("active");
-      tabDec.classList.remove("active");
-      panelQT.classList.remove("hidden");
-      panelDec.classList.add("hidden");
+    document.getElementById("btnConfirmIcs").addEventListener("click", async () => {
+      if (!lastIcsPreview) return;
+      const picked = [];
+      document.querySelectorAll(".ics-pick").forEach((cb) => {
+        if (cb.checked) picked.push(lastIcsPreview.candidates[Number(cb.dataset.idx)]);
+      });
+      const res = await fetch(`/api/action/${encodeURIComponent(token)}/calendar-ics/confirm`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ trips: picked, ics_sha256: lastIcsPreview.ics_sha256 || "" }),
+      }).then(r => r.json());
+      document.getElementById("outBox").textContent = JSON.stringify(res, null, 2);
     });
 
     document.getElementById("btnDecodeVin").addEventListener("click", async () => {

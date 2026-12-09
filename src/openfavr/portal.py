@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .auth import AuthStore, AuthError
+from .calendar_harvester import harvest_ics_trips
 from .calculator import calculate_driver_rate, resolve_standard_auto
 from .clocks import dispatch_alerts, evaluate_compliance_clocks
 from .crypto import PiiVault
@@ -1084,6 +1085,202 @@ class FavrPortalService:
         )
         token_consumed = False
         if ctx.get("single_use") and res["accepted"]:
+            self.auth.consume_action_token(action_token)
+            token_consumed = True
+        return {**res, "token_consumed": token_consumed}
+
+    def _preview_ics_for_employee(
+        self,
+        program_id: str,
+        employee_id: str,
+        ics_text: str,
+        *,
+        regular_office_zip: str | None = None,
+        chain_daily_stops: bool = True,
+        as_of_date: date | None = None,
+    ) -> dict[str, Any]:
+        self.ledger.get_program(program_id)
+        emps = [e for e in self.ledger.list_employees() if e.employee_id == employee_id]
+        if not emps:
+            raise ValueError(f"Unknown employee_id: {employee_id}")
+        emp = emps[0]
+        store = self._store(program_id=program_id)
+        return harvest_ics_trips(
+            ics_text,
+            employee_id=employee_id,
+            home_zip=emp.residence.zip_code,
+            home_label=f"Home ({emp.residence.city}, {emp.residence.state} {emp.residence.zip_code})",
+            regular_office_zip=regular_office_zip,
+            zip_geo=store.zip_geo,
+            chain_daily_stops=chain_daily_stops,
+            received_date=as_of_date,
+        )
+
+    def _confirm_ics_trips_for_employee(
+        self,
+        *,
+        actor_user_id: str,
+        actor_role: str,
+        program_id: str,
+        employee_id: str,
+        trips_payload: list[dict[str, Any]],
+        ics_sha256: str = "",
+        as_of_date: date | None = None,
+    ) -> dict[str, Any]:
+        program = self.ledger.get_program(program_id)
+        emps = [e for e in self.ledger.list_employees() if e.employee_id == employee_id]
+        if not emps:
+            raise ValueError(f"Unknown employee_id: {employee_id}")
+        sub_dt = as_of_date or date.today()
+        candidate_trips: list[MileageTrip] = []
+        for idx, row in enumerate(trips_payload, start=1):
+            raw_emp = str(row.get("employee_id") or employee_id).strip()
+            if raw_emp != employee_id:
+                raise AuthError(
+                    f"Trip row targets '{raw_emp}' while confirming for '{employee_id}'",
+                    status_code=403,
+                )
+            tid = str(row.get("trip_id") or "").strip()
+            if not tid:
+                raw_sig = f"{employee_id}|{row.get('trip_date','')}|{row.get('origin','')}|{row.get('destination','')}|{idx}"
+                tid = f"{employee_id}-ICS-{hashlib.sha256(raw_sig.encode('utf-8')).hexdigest()[:12]}"
+            cls_raw = str(row.get("classification", "business")).strip().lower() or "business"
+            candidate_trips.append(
+                MileageTrip(
+                    trip_id=tid,
+                    employee_id=employee_id,
+                    trip_date=date.fromisoformat(str(row["trip_date"])[:10]),
+                    submitted_date=sub_dt,
+                    origin=str(row.get("origin", "")).strip(),
+                    destination=str(row.get("destination", "")).strip(),
+                    business_purpose=str(row.get("business_purpose", "")).strip(),
+                    miles=Decimal(str(row.get("miles", row.get("estimated_miles", "0")))),
+                    classification=cls_raw,  # type: ignore[arg-type]
+                )
+            )
+        decls = self.ledger.list_declarations(employee_id=employee_id)
+        audit = audit_mileage_logs(candidate_trips, emps, decls, program, as_of_date=sub_dt)
+        if audit.valid_trips:
+            self.ledger.record_trips(audit.valid_trips)
+        total_valid_miles = q_cent(sum((t.miles for t in audit.valid_trips), Decimal("0.00")))
+        self.auth.append_audit_event(
+            actor_user_id,
+            actor_role,
+            "calendar_ics_trips_confirmed",
+            employee_id,
+            {
+                "ics_sha256": ics_sha256,
+                "submitted": len(candidate_trips),
+                "accepted": len(audit.valid_trips),
+                "rejected": len(audit.rejected_trips),
+                "total_miles": str(total_valid_miles),
+            },
+        )
+        return {
+            "employee_id": employee_id,
+            "ics_sha256": ics_sha256,
+            "total_submitted": len(candidate_trips),
+            "valid_trip_count": len(audit.valid_trips),
+            "rejected_trip_count": len(audit.rejected_trips),
+            "total_valid_miles": str(total_valid_miles),
+            "issues": [i.model_dump(mode="json") for i in audit.issues],
+        }
+
+    def driver_preview_ics_calendar(
+        self,
+        token: str | None,
+        program_id: str,
+        employee_id: str,
+        ics_text: str,
+        *,
+        regular_office_zip: str | None = None,
+        chain_daily_stops: bool = True,
+        as_of_date: date | None = None,
+    ) -> dict[str, Any]:
+        """Parse an .ics feed and return Rev. Rul. 99-7 business trip candidates without saving."""
+        self.auth.require_role(token, {"driver", "admin"}, target_employee_id=employee_id)
+        return self._preview_ics_for_employee(
+            program_id,
+            employee_id,
+            ics_text,
+            regular_office_zip=regular_office_zip,
+            chain_daily_stops=chain_daily_stops,
+            as_of_date=as_of_date,
+        )
+
+    def driver_confirm_ics_trips(
+        self,
+        token: str | None,
+        program_id: str,
+        employee_id: str,
+        trips_payload: list[dict[str, Any]],
+        *,
+        ics_sha256: str = "",
+        as_of_date: date | None = None,
+    ) -> dict[str, Any]:
+        """Confirm user-reviewed .ics business trip legs and persist valid §274(d) logs."""
+        principal = self.auth.require_role(token, {"driver", "admin"}, target_employee_id=employee_id)
+        return self._confirm_ics_trips_for_employee(
+            actor_user_id=principal.user_id,
+            actor_role=principal.role,
+            program_id=program_id,
+            employee_id=employee_id,
+            trips_payload=trips_payload,
+            ics_sha256=ics_sha256,
+            as_of_date=as_of_date,
+        )
+
+    def preview_ics_via_action_token(
+        self,
+        action_token: str,
+        ics_text: str,
+        *,
+        regular_office_zip: str | None = None,
+        chain_daily_stops: bool = True,
+        as_of_date: date | None = None,
+    ) -> dict[str, Any]:
+        """Preview .ics calendar trip candidates using a zero-login driver capability token (non-consuming)."""
+        ctx = self.auth.validate_action_token(action_token, consume=False)
+        if ctx["action_type"] not in {"mileage_upload", "email_in_mileage"}:
+            raise AuthError(
+                f"Token scoped to '{ctx['action_type']}' cannot harvest calendar mileage trips",
+                status_code=403,
+            )
+        return self._preview_ics_for_employee(
+            ctx["program_id"],
+            ctx["employee_id"],
+            ics_text,
+            regular_office_zip=regular_office_zip,
+            chain_daily_stops=chain_daily_stops,
+            as_of_date=as_of_date,
+        )
+
+    def confirm_ics_via_action_token(
+        self,
+        action_token: str,
+        trips_payload: list[dict[str, Any]],
+        *,
+        ics_sha256: str = "",
+        as_of_date: date | None = None,
+    ) -> dict[str, Any]:
+        """Confirm & persist .ics calendar trips via capability token; consumes single-use token only on acceptance."""
+        ctx = self.auth.validate_action_token(action_token, consume=False)
+        if ctx["action_type"] not in {"mileage_upload", "email_in_mileage"}:
+            raise AuthError(
+                f"Token scoped to '{ctx['action_type']}' cannot log calendar mileage trips",
+                status_code=403,
+            )
+        res = self._confirm_ics_trips_for_employee(
+            actor_user_id=f"action:{ctx['employee_id']}",
+            actor_role="driver",
+            program_id=ctx["program_id"],
+            employee_id=ctx["employee_id"],
+            trips_payload=trips_payload,
+            ics_sha256=ics_sha256,
+            as_of_date=as_of_date,
+        )
+        token_consumed = False
+        if ctx.get("single_use") and int(res["valid_trip_count"]) > 0:
             self.auth.consume_action_token(action_token)
             token_consumed = True
         return {**res, "token_consumed": token_consumed}

@@ -1398,6 +1398,40 @@ class ActionQuickTripRequest(BaseModel):
     db_path: str | None = None
 
 
+class PortalCalendarIcsPreviewRequest(BaseModel):
+    program_id: str = "MAIN"
+    employee_id: str
+    ics_text: str
+    regular_office_zip: str | None = None
+    chain_daily_stops: bool = True
+    as_of_date: date | None = None
+    db_path: str | None = None
+
+
+class PortalCalendarIcsConfirmRequest(BaseModel):
+    program_id: str = "MAIN"
+    employee_id: str
+    trips: list[dict[str, Any]]
+    ics_sha256: str = ""
+    as_of_date: date | None = None
+    db_path: str | None = None
+
+
+class ActionCalendarIcsPreviewRequest(BaseModel):
+    ics_text: str
+    regular_office_zip: str | None = None
+    chain_daily_stops: bool = True
+    as_of_date: date | None = None
+    db_path: str | None = None
+
+
+class ActionCalendarIcsConfirmRequest(BaseModel):
+    trips: list[dict[str, Any]]
+    ics_sha256: str = ""
+    as_of_date: date | None = None
+    db_path: str | None = None
+
+
 class AutonomousPrecloseRequest(BaseModel):
     program_id: str = "MAIN"
     program_ids: list[str] | None = None
@@ -1474,6 +1508,94 @@ def api_action_quick_trip(action_token: str, payload: ActionQuickTripRequest) ->
             business_purpose=payload.business_purpose,
             miles=payload.miles,
             classification=payload.classification,
+        )
+    except AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/portal/driver/calendar-ics/preview")
+def api_portal_driver_calendar_ics_preview(
+    payload: PortalCalendarIcsPreviewRequest,
+    authorization: str | None = Header(default=None),
+    openfavr_session: str | None = Cookie(default=None),
+) -> dict[str, Any]:
+    """Preview Rev. Rul. 99-7 business trips extracted from a driver's .ics calendar file."""
+    try:
+        svc = _get_portal(payload.db_path)
+        return svc.driver_preview_ics_calendar(
+            _resolve_token(authorization, openfavr_session),
+            program_id=payload.program_id,
+            employee_id=payload.employee_id,
+            ics_text=payload.ics_text,
+            regular_office_zip=payload.regular_office_zip,
+            chain_daily_stops=payload.chain_daily_stops,
+            as_of_date=payload.as_of_date,
+        )
+    except AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/portal/driver/calendar-ics/confirm")
+def api_portal_driver_calendar_ics_confirm(
+    payload: PortalCalendarIcsConfirmRequest,
+    authorization: str | None = Header(default=None),
+    openfavr_session: str | None = Cookie(default=None),
+) -> dict[str, Any]:
+    """Persist user-reviewed calendar trips via the authenticated portal API."""
+    try:
+        svc = _get_portal(payload.db_path)
+        return svc.driver_confirm_ics_trips(
+            _resolve_token(authorization, openfavr_session),
+            program_id=payload.program_id,
+            employee_id=payload.employee_id,
+            trips_payload=payload.trips,
+            ics_sha256=payload.ics_sha256,
+            as_of_date=payload.as_of_date,
+        )
+    except AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/action/{action_token}/calendar-ics/preview")
+def api_action_calendar_ics_preview(
+    action_token: str,
+    payload: ActionCalendarIcsPreviewRequest,
+) -> dict[str, Any]:
+    """Preview .ics calendar trips via a zero-login driver capability token (does not consume)."""
+    try:
+        svc = _get_portal(payload.db_path)
+        return svc.preview_ics_via_action_token(
+            action_token,
+            payload.ics_text,
+            regular_office_zip=payload.regular_office_zip,
+            chain_daily_stops=payload.chain_daily_stops,
+            as_of_date=payload.as_of_date,
+        )
+    except AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/action/{action_token}/calendar-ics/confirm")
+def api_action_calendar_ics_confirm(
+    action_token: str,
+    payload: ActionCalendarIcsConfirmRequest,
+) -> dict[str, Any]:
+    """Confirm .ics calendar trips via a zero-login driver capability token."""
+    try:
+        svc = _get_portal(payload.db_path)
+        return svc.confirm_ics_via_action_token(
+            action_token,
+            payload.trips,
+            ics_sha256=payload.ics_sha256,
+            as_of_date=payload.as_of_date,
         )
     except AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
@@ -1637,5 +1759,37 @@ def api_auditor_anchors(
         svc.auth.require_role(_resolve_token(authorization, openfavr_session), {"auditor", "admin", "payroll"})
         anchors = svc.ledger.list_merkle_anchors(tax_year=tax_year)
         return {"anchors": anchors, "count": len(anchors)}
+    except AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@app.get("/api/portal/auditor/anchors/{anchor_id}/passport")
+def api_auditor_anchor_passport(
+    anchor_id: str,
+    db_path: str | None = None,
+    authorization: str | None = Header(default=None),
+    openfavr_session: str | None = Cookie(default=None),
+) -> Response:
+    """Serve zero-dependency single-file WebCrypto audit_passport.html for a persisted Merkle anchor."""
+    try:
+        svc = _get_portal(db_path)
+        svc.auth.require_role(_resolve_token(authorization, openfavr_session), {"auditor", "admin", "payroll"})
+        anchors = svc.ledger.list_merkle_anchors()
+        match = next((a for a in anchors if str(a["anchor_id"]) == anchor_id), None)
+        if match is None:
+            raise HTTPException(status_code=404, detail=f"Unknown anchor_id: {anchor_id}")
+        b_dir = Path(str(match["bundle_dir"]))
+        passport_file = b_dir / "audit_passport.html"
+        if not passport_file.is_file():
+            if not b_dir.is_dir():
+                raise HTTPException(status_code=404, detail=f"Archived bundle directory missing: {b_dir}")
+            from .audit_passport import build_audit_passport_html
+
+            passport_file = build_audit_passport_html(b_dir)
+        return Response(
+            content=passport_file.read_text(encoding="utf-8"),
+            media_type="text/html",
+            headers={"Content-Disposition": f'inline; filename="{anchor_id}_audit_passport.html"'},
+        )
     except AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc

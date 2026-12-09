@@ -117,6 +117,14 @@
           </div>
           <button id="btnLogTrip">Submit Single Business Trip</button>
           <div id="claimOut" class="mono"></div>
+          <hr style="border-color:var(--border);margin:12px 0;" />
+          <label for="mIcsFile">Calendar (.ics) Zero-Spyware Auto-Log (Rev. Rul. 99-7)</label>
+          <input type="file" id="mIcsFile" accept=".ics,text/calendar" />
+          <div style="display:flex;gap:8px;">
+            <button id="btnPreviewPortalIcs" type="button" class="secondary">Preview .ics Trips</button>
+            <button id="btnConfirmPortalIcs" type="button">Confirm Selected .ics Trips</button>
+          </div>
+          <div id="icsPortalOut" class="mono"></div>
         </div>
       </div>
 
@@ -401,7 +409,29 @@
     document.getElementById("btnListAnchors").addEventListener("click", async () => {
       const yr = encodeURIComponent(document.getElementById("auditYear").value.trim() || "2026");
       const res = await fetch(`/api/portal/auditor/anchors?tax_year=${yr}`).then(r => r.json());
-      document.getElementById("auditOut").textContent = JSON.stringify(res, null, 2);
+      const out = document.getElementById("auditOut");
+      out.textContent = "";
+      const anchors = res.anchors || [];
+      if (!anchors.length) {
+        out.textContent = "No Merkle anchors recorded for this tax year yet.";
+        return;
+      }
+      const ul = document.createElement("ul");
+      ul.style.margin = "4px 0 0 18px";
+      for (const a of anchors) {
+        const li = document.createElement("li");
+        const lnk = document.createElement("a");
+        lnk.href = `/api/portal/auditor/anchors/${encodeURIComponent(a.anchor_id)}/passport`;
+        lnk.target = "_blank";
+        lnk.rel = "noopener";
+        lnk.textContent = `${a.anchor_id} — Open Offline WebCrypto Audit Passport`;
+        const meta = document.createElement("span");
+        meta.textContent = ` (root ${String(a.merkle_root_sha256 || "").slice(0, 12)}…, ${a.tsa_provider || ""})`;
+        li.appendChild(lnk);
+        li.appendChild(meta);
+        ul.appendChild(li);
+      }
+      out.appendChild(ul);
     });
     document.getElementById("mCsvFile").addEventListener("change", (ev) => {
       const f = ev.target.files && ev.target.files[0];
@@ -438,6 +468,41 @@
         }),
       }).then(r => r.json());
       document.getElementById("claimOut").textContent = JSON.stringify(res, null, 2);
+    });
+    let portalIcsPreview = null;
+    document.getElementById("btnPreviewPortalIcs").addEventListener("click", async () => {
+      const fIn = document.getElementById("mIcsFile");
+      if (!fIn.files || !fIn.files[0]) {
+        document.getElementById("icsPortalOut").textContent = "Choose a .ics file first.";
+        return;
+      }
+      const icsText = await fIn.files[0].text();
+      const res = await fetch("/api/portal/driver/calendar-ics/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          program_id: "MAIN",
+          employee_id: document.getElementById("dEmpId").value.trim(),
+          ics_text: icsText,
+        }),
+      }).then(r => r.json());
+      portalIcsPreview = res;
+      document.getElementById("icsPortalOut").textContent = JSON.stringify(res, null, 2);
+    });
+    document.getElementById("btnConfirmPortalIcs").addEventListener("click", async () => {
+      if (!portalIcsPreview || !portalIcsPreview.candidates) return;
+      const picked = portalIcsPreview.candidates.filter(c => c.selected_by_default);
+      const res = await fetch("/api/portal/driver/calendar-ics/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          program_id: "MAIN",
+          employee_id: document.getElementById("dEmpId").value.trim(),
+          trips: picked,
+          ics_sha256: portalIcsPreview.ics_sha256 || "",
+        }),
+      }).then(r => r.json());
+      document.getElementById("icsPortalOut").textContent = JSON.stringify(res, null, 2);
     });
     document.getElementById("btnOnboard").addEventListener("click", async () => {
       const fIn = document.getElementById("dPdfFile");

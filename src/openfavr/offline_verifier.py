@@ -423,6 +423,9 @@ def export_self_proving_bundle(
         if not pre_pub_check["verified"]:
             raise RuntimeError(f"Pre-publish bundle verification failed: {pre_pub_check['errors']}")
 
+        from .audit_passport import build_audit_passport_html
+
+        build_audit_passport_html(staging_dir)
         staging_dir.rename(final_dir)
     except Exception:
         shutil.rmtree(staging_dir, ignore_errors=True)
@@ -458,6 +461,7 @@ def export_self_proving_bundle(
     return {
         "anchor_id": anchor_id,
         "bundle_dir": str(final_dir.resolve()),
+        "passport_html": str((final_dir / "audit_passport.html").resolve()),
         "tax_year": tax_year,
         "program_id": prog_req,
         "scope_type": scope_type,

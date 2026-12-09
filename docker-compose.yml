@@ -33,6 +33,7 @@ services:
       OPENFAVR_VISION_API_KEY: ${OPENFAVR_VISION_API_KEY:-}
       EIA_API_KEY: ${EIA_API_KEY:-}
       BLS_API_KEY: ${BLS_API_KEY:-}
+      DATABASE_URL: ${DATABASE_URL:-}
     volumes:
       - openfavr_state:/data/state
     depends_on:
@@ -49,12 +50,21 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    command: ["openfavr", "worker", "--db", "/data/state/openfavr_portal.sqlite", "--interval", "3600"]
+    command: ["openfavr", "worker", "--interval", "3600"]
     environment:
+      DATABASE_URL: ${DATABASE_URL:-}
       OPENFAVR_SQLITE_WAL: ${OPENFAVR_SQLITE_WAL:-1}
       OPENFAVR_SNAPSHOT_DIR: /app/data/snapshots/2026-q4-r2
       OPENFAVR_PORTAL_DB: /data/state/openfavr_portal.sqlite
       OPENFAVR_EXPORT_DIR: /data/state/exports
+      OPENFAVR_WORKER_HEARTBEAT: /data/state/.worker_heartbeat.json
+      OPENFAVR_WORKER_SETUP_RETRY_SECONDS: ${OPENFAVR_WORKER_SETUP_RETRY_SECONDS:-5}
+      OPENFAVR_WORKER_AUTONOMOUS_PRECLOSE: ${OPENFAVR_WORKER_AUTONOMOUS_PRECLOSE:-false}
+      OPENFAVR_WORKER_RESERVE_BUDGET: ${OPENFAVR_WORKER_RESERVE_BUDGET:-500.00}
+      OPENFAVR_WORKER_TSA_ANCHORING: ${OPENFAVR_WORKER_TSA_ANCHORING:-false}
+      OPENFAVR_TSA_URL: ${OPENFAVR_TSA_URL:-}
+      OPENFAVR_BUNDLE_OUT_DIR: ${OPENFAVR_BUNDLE_OUT_DIR:-/data/state/audit_bundles}
+      OPENFAVR_BASE_URL: ${OPENFAVR_BASE_URL:-http://localhost:8000}
       OPENFAVR_PII_KEY: ${OPENFAVR_PII_KEY:?Set OPENFAVR_PII_KEY in .env}
       OPENFAVR_SMTP_HOST: ${OPENFAVR_SMTP_HOST:-mailpit}
       OPENFAVR_SMTP_PORT: ${OPENFAVR_SMTP_PORT:-1025}
@@ -75,7 +85,7 @@ services:
           "CMD",
           "python",
           "-c",
-          "import json, os, pathlib, time; p=pathlib.Path(os.environ.get('OPENFAVR_WORKER_HEARTBEAT','/data/state/.worker_heartbeat.json')); d=json.loads(p.read_text()); assert d.get('status')=='ok' and (time.time()-float(d.get('epoch',0)))<7500",
+          "import json, os, pathlib, time; p=pathlib.Path(os.environ.get('OPENFAVR_WORKER_HEARTBEAT','/data/state/.worker_heartbeat.json')); d=json.loads(p.read_text()); assert d.get('status') in ('ok','waiting_for_setup','waiting_for_program') and (time.time()-float(d.get('epoch',0)))<7200",
         ]
       interval: 30s
       timeout: 5s

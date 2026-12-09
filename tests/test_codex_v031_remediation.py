@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -454,7 +455,7 @@ def test_finding_4_annual_vin_renewal_preserves_first_year_basis(tmp_path: Path)
 
     jan_close = svc.ledger.close_month("MAIN", "2026-01", store)
     assert jan_close["plan_compliant"] is True
-    portal_html = (REPO_ROOT / "src" / "openfavr" / "templates" / "portal.html").read_text(encoding="utf-8")
+    portal_html = (Path(sys.modules["openfavr.web"].__file__ if "openfavr.web" in sys.modules else __import__("openfavr.web", fromlist=["app"]).__file__).resolve().parent / "templates" / "portal.html").read_text(encoding="utf-8")
     assert 'id="dCostAsNew"' in portal_html
 
 
@@ -612,10 +613,14 @@ def test_finding_8_biweekly_cadence_dated_section_607_installments(tmp_path: Pat
 
     w2_e1 = [w for w in ledger.annual_w2_summary(2026) if w["employee_id"] == "MAIN_E1"][0]
     sched = w2_e1["period_depreciation_schedule"]
-    assert len(sched) >= 24
+    boundary = w2_e1.get("next_year_pay_boundary_accrual")
+    assert len(sched) == 26
+    assert len({item["payment_date"] for item in sched}) == 26
     assert all(item["cadence"] == "biweekly" and "payment_date" in item for item in sched)
-    assert q_cent(sum((Decimal(i["fixed_paid"]) for i in sched), Decimal("0.00"))) == Decimal(w2_e1["annual_fixed_paid"])
-    assert q_cent(sum((Decimal(i["depreciation_in_fixed"]) for i in sched), Decimal("0.00"))) == Decimal(
+    bound_fix = Decimal(boundary["fixed_paid"]) if boundary else Decimal("0.00")
+    bound_dep = Decimal(boundary["depreciation_in_fixed"]) if boundary else Decimal("0.00")
+    assert q_cent(sum((Decimal(i["fixed_paid"]) for i in sched), Decimal("0.00")) + bound_fix) == Decimal(w2_e1["annual_fixed_paid"])
+    assert q_cent(sum((Decimal(i["depreciation_in_fixed"]) for i in sched), Decimal("0.00")) + bound_dep) == Decimal(
         w2_e1["annual_depreciation_in_fixed"]
     )
     pdf_607 = render_section_607_pdf(prog, w2_e1, tmp_path / "bw_607.pdf")
@@ -741,7 +746,7 @@ def test_finding_12_plan_pdf_contains_policy_terms_and_covenant(tmp_path: Path) 
 
 def test_finding_13_action_link_scope_ui_and_zero_valid_trip_token_preservation(tmp_path: Path) -> None:
     """#13: Single-use mileage_upload link stays valid after rejected late trip and succeeds on valid retry."""
-    portal_html = (REPO_ROOT / "src" / "openfavr" / "templates" / "portal.html").read_text(encoding="utf-8")
+    portal_html = (Path(sys.modules["openfavr.web"].__file__ if "openfavr.web" in sys.modules else __import__("openfavr.web", fromlist=["app"]).__file__).resolve().parent / "templates" / "portal.html").read_text(encoding="utf-8")
     assert 'id="actType"' in portal_html
     assert 'id="actEmail"' in portal_html
 
@@ -815,7 +820,7 @@ def test_finding_14_worker_heartbeat_compose_health_and_multistate_exit(tmp_path
 
 def test_finding_17_18_local_date_cli_web_roster_error_docs_and_export_links() -> None:
     """#17 & #18: localIsoDate() in portal.html, clickable export links, openfavr web alias, descriptive roster errors, deployment docs."""
-    portal_html = (REPO_ROOT / "src" / "openfavr" / "templates" / "portal.html").read_text(encoding="utf-8")
+    portal_html = (Path(sys.modules["openfavr.web"].__file__ if "openfavr.web" in sys.modules else __import__("openfavr.web", fromlist=["app"]).__file__).resolve().parent / "templates" / "portal.html").read_text(encoding="utf-8")
     assert "localIsoDate()" in portal_html
     assert "toISOString().slice(0, 10)" not in portal_html
     assert "/api/portal/exports/" in portal_html

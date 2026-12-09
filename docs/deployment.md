@@ -29,3 +29,26 @@ Steps:
    ```bash
    openfavr deploy acceptance-report --out build/acceptance_report
    ```
+
+## 3. PostgreSQL Backend, Alembic Migrations & Worker Automation
+1. Set `DATABASE_URL=postgresql://user:pass@host:5432/openfavr` (both `openfavr` and `openfavr-worker` honor `DATABASE_URL` over `OPENFAVR_PORTAL_DB`).
+2. Run schema migrations before starting workers:
+   ```bash
+   openfavr deploy migrate
+   ```
+3. Worker automation toggles in `.env`:
+   - `OPENFAVR_WORKER_SETUP_RETRY_SECONDS=5` (fast retry while waiting for web `/setup`, transitioning to operational `status="ok"` without container restart)
+   - `OPENFAVR_WORKER_AUTONOMOUS_PRECLOSE=true` (enables automatic T-5d pre-close & deduplicated driver nudges)
+   - `OPENFAVR_WORKER_RESERVE_BUDGET=500.00`
+   - `OPENFAVR_WORKER_TSA_ANCHORING=true`, `OPENFAVR_TSA_URL=https://timestamp.digicert.com`, `OPENFAVR_BUNDLE_OUT_DIR=/data/state/audit_bundles`
+
+## 4. Zero-DB Self-Proving Bundle & External TSA Issuer Trust Verification
+- Verify an exported bundle offline against a pinned TSA certificate (`--tsa-cert`) or external CA trust store (`--ca-bundle`):
+  ```bash
+  openfavr verify-bundle /path/to/ANCHOR-2026-xxxxxxxx --ca-bundle /etc/ssl/certs/ca-certificates.crt --snapshot-dir data/snapshots/2026-q4-r2
+  ```
+- Without `--tsa-cert` or `--ca-bundle`, the verifier reports `tsa_trust_status: "self_asserted_bundled_cert"` alongside `bundle_integrity_verified: true`.
+- Independent cryptographic timestamp check via OpenSSL:
+  ```bash
+  openssl ts -verify -in anchor.tsr -queryfile anchor.tsq -CAfile /etc/ssl/certs/ca-certificates.crt
+  ```

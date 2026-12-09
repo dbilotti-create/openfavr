@@ -72,6 +72,7 @@ class FavrProgramConfig(BaseModel):
     projected_annual_business_miles: int = 15000
     projected_total_annual_miles: int = 20000
     payment_cadence: Literal["weekly", "biweekly", "semi_monthly", "monthly", "quarterly"] = "monthly"
+    first_pay_date: date | None = None
     required_insurance_limits: str = "100/300/50"
     optional_high_mileage_rate: Decimal = Decimal("0.00")
     high_mileage_threshold: int | None = None

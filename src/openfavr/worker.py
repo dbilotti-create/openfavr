@@ -16,6 +16,7 @@ from .autonomous_close import run_preclose_t5_dry_run
 from .clocks import dispatch_alerts, evaluate_compliance_clocks
 from .crypto import PiiVault
 from .data_loader import SnapshotStore
+from .db import is_postgres_dsn
 from .notify import SlackWebhookSender, SmtpEmailSender
 from .offline_verifier import export_self_proving_bundle
 from .paths import resolve_snapshot_dir
@@ -107,8 +108,53 @@ def process_imap_mailbox(
     return ingested, failed
 
 
+def _resolve_worker_db_target(db_path: Path | str | None = None) -> Path | str:
+    """Resolve worker storage target matching web app priority: explicit -> DATABASE_URL -> OPENFAVR_PORTAL_DB -> default SQLite."""
+    if db_path is not None and str(db_path).strip():
+        return db_path if isinstance(db_path, Path) else str(db_path).strip()
+    env_pg = os.environ.get("DATABASE_URL", "").strip()
+    if env_pg:
+        return env_pg
+    env_db = os.environ.get("OPENFAVR_PORTAL_DB", "").strip()
+    if env_db:
+        return env_db
+    return "build/openfavr_portal.sqlite"
+
+
+def _write_worker_heartbeat(db_target: Path | str, *, status: str, ref_date: date) -> Path:
+    """Persist an atomic JSON heartbeat for Docker / Compose health probes in all worker states."""
+    hb_target = os.environ.get("OPENFAVR_WORKER_HEARTBEAT", "").strip()
+    if hb_target:
+        hb_path = Path(hb_target)
+    elif not is_postgres_dsn(db_target):
+        raw_s = str(db_target).strip()
+        if raw_s.startswith("sqlite:///"):
+            raw_s = raw_s[len("sqlite:///") :]
+        hb_path = Path(raw_s).parent / ".worker_heartbeat.json"
+    elif Path("/data/state").exists():
+        hb_path = Path("/data/state/.worker_heartbeat.json")
+    else:
+        hb_path = Path("build/.worker_heartbeat.json")
+    hb_path.parent.mkdir(parents=True, exist_ok=True)
+    hb_tmp = hb_path.with_suffix(".tmp")
+    hb_tmp.write_text(
+        json.dumps(
+            {
+                "status": status,
+                "epoch": time.time(),
+                "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+                "as_of_date": ref_date.isoformat(),
+                "pid": os.getpid(),
+            }
+        ),
+        encoding="utf-8",
+    )
+    os.replace(hb_tmp, hb_path)
+    return hb_path
+
+
 def run_worker_cycle(
-    db_path: Path | str = "build/openfavr_portal.sqlite",
+    db_path: Path | str | None = None,
     program_id: str = "MAIN",
     as_of_date: date | None = None,
     snapshot_dir: Path | str | None = None,
@@ -128,20 +174,23 @@ def run_worker_cycle(
 ) -> dict[str, Any]:
     """Execute one deterministic background worker cycle (clocks, snapshot age, IMAP email-in)."""
     ref_date = as_of_date or date.today()
+    resolved_db = _resolve_worker_db_target(db_path)
     snap_dir = resolve_snapshot_dir(snapshot_dir)
     vault = pii_vault if pii_vault is not None else PiiVault.from_env()
     svc = FavrPortalService(
-        db_path,
+        resolved_db,
         ratebook_db=ratebook_db,
         snapshot_dir=snap_dir,
         pii_vault=vault,
     )
     if svc.auth.needs_setup():
+        _write_worker_heartbeat(resolved_db, status="waiting_for_setup", ref_date=ref_date)
         return {"status": "waiting_for_setup", "as_of_date": ref_date.isoformat()}
 
     try:
         svc.ledger.get_program(program_id)
     except KeyError:
+        _write_worker_heartbeat(resolved_db, status="waiting_for_program", ref_date=ref_date)
         return {"status": "waiting_for_program", "as_of_date": ref_date.isoformat(), "program_id": program_id}
 
     store = SnapshotStore(snap_dir, ratebook_db=ratebook_db, verify=True)
@@ -202,21 +251,32 @@ def run_worker_cycle(
 
     tsa_anchor: dict[str, Any] | None = None
     if enable_tsa_anchoring:
-        b_dir = Path(bundle_out_dir) if bundle_out_dir is not None else (
-            (Path(str(db_path)).parent / f"bundle_{ref_date.isoformat()}")
-            if "://" not in str(db_path)
-            else Path(f"build/bundle_{ref_date.isoformat()}")
+        has_scoped_closes = any(
+            int(c["tax_year"]) == ref_date.year and str(c.get("program_id", "MAIN")) in {program_id, "ALL"}
+            for c in svc.ledger.list_period_closes()
         )
-        tsa_anchor = export_self_proving_bundle(
-            svc,
-            None,
-            program_id=program_id,
-            tax_year=ref_date.year,
-            output_dir=b_dir,
-            tsa_url=tsa_url,
-            actor_user_id="openfavr_worker",
-            actor_role="auditor",
-        )
+        if not has_scoped_closes:
+            tsa_anchor = {"status": "skipped_no_sealed_closes", "tax_year": ref_date.year}
+        else:
+            b_dir = (
+                Path(bundle_out_dir)
+                if bundle_out_dir is not None
+                else (
+                    (Path(str(resolved_db)).parent / f"bundle_{ref_date.isoformat()}")
+                    if not is_postgres_dsn(resolved_db)
+                    else Path(f"build/bundle_{ref_date.isoformat()}")
+                )
+            )
+            tsa_anchor = export_self_proving_bundle(
+                svc,
+                None,
+                program_id=program_id,
+                tax_year=ref_date.year,
+                output_dir=b_dir,
+                tsa_url=tsa_url,
+                actor_user_id="openfavr_worker",
+                actor_role="auditor",
+            )
 
     result = {
         "status": "ok",
@@ -235,38 +295,27 @@ def run_worker_cycle(
         "autonomous_preclose": autonomous_preclose,
         "tsa_anchor": tsa_anchor,
     }
-    hb_target = os.environ.get("OPENFAVR_WORKER_HEARTBEAT", "").strip()
-    hb_path = Path(hb_target) if hb_target else (Path(str(db_path)).parent / ".worker_heartbeat.json" if "://" not in str(db_path) else Path("build/.worker_heartbeat.json"))
-    hb_path.parent.mkdir(parents=True, exist_ok=True)
-    hb_tmp = hb_path.with_suffix(".tmp")
-    hb_tmp.write_text(
-        json.dumps(
-            {
-                "status": "ok",
-                "epoch": time.time(),
-                "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-                "as_of_date": ref_date.isoformat(),
-                "pid": os.getpid(),
-            }
-        ),
-        encoding="utf-8",
-    )
-    os.replace(hb_tmp, hb_path)
+    _write_worker_heartbeat(resolved_db, status="ok", ref_date=ref_date)
     return result
 
 
 def run_worker_loop(
     interval_seconds: int = 3600,
     max_cycles: int | None = None,
+    setup_retry_seconds: int = 5,
     **kwargs: Any,
 ) -> list[dict[str, Any]]:
-    """Run scheduled worker ticks in a loop (sleeping between cycles)."""
+    """Run scheduled worker ticks in a loop with bounded fast retries while waiting for setup."""
     reports: list[dict[str, Any]] = []
     count = 0
     while max_cycles is None or count < max_cycles:
-        reports.append(run_worker_cycle(**kwargs))
+        res = run_worker_cycle(**kwargs)
+        reports.append(res)
         count += 1
         if max_cycles is not None and count >= max_cycles:
             break
-        time.sleep(max(1, interval_seconds))
+        if res.get("status") in {"waiting_for_setup", "waiting_for_program"}:
+            time.sleep(max(1, min(interval_seconds, setup_retry_seconds)))
+        else:
+            time.sleep(max(1, interval_seconds))
     return reports

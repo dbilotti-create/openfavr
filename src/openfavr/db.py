@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterator
+from urllib.parse import quote, quote_plus, unquote, urlsplit, urlunsplit
 
 import psycopg
 from psycopg.rows import dict_row
@@ -251,14 +252,70 @@ def open_db_connection(
         raw_conn.close()
 
 
+def redact_database_url(url: Path | str) -> str:
+    """Return a database URL or path string with any password credential masked as '***'."""
+    raw = str(url).strip()
+    if not raw or "://" not in raw:
+        return raw
+    parts = urlsplit(raw)
+    if "@" not in parts.netloc:
+        return raw
+    userinfo, hostpart = parts.netloc.rsplit("@", 1)
+    if ":" not in userinfo:
+        return raw
+    user = userinfo.split(":", 1)[0]
+    masked_netloc = f"{user}:***@{hostpart}"
+    return urlunsplit((parts.scheme, masked_netloc, parts.path, parts.query, parts.fragment))
+
+
+def redact_credentials_from_text(text: str, raw_url: Path | str | None = None) -> str:
+    """Scrub raw, URL-decoded, and URL-encoded DB passwords from exception text and diagnostics."""
+    out = str(text)
+    if raw_url is not None:
+        raw_s = str(raw_url).strip()
+        if "://" in raw_s:
+            parts = urlsplit(raw_s)
+            if parts.password:
+                candidates = {
+                    parts.password,
+                    unquote(parts.password),
+                    quote(unquote(parts.password), safe=""),
+                    quote_plus(unquote(parts.password)),
+                }
+                for tok in sorted((c for c in candidates if c), key=len, reverse=True):
+                    out = out.replace(tok, "***")
+            if "@" in parts.netloc and ":" in parts.netloc.rsplit("@", 1)[0]:
+                raw_secret = parts.netloc.rsplit("@", 1)[0].split(":", 1)[1]
+                if raw_secret:
+                    out = out.replace(raw_secret, "***")
+    out = re.sub(
+        r"([a-zA-Z0-9_+.-]+://[^:@/\s]+:)([^@/\s]+)(@)",
+        r"\1***\3",
+        out,
+    )
+    out = re.sub(r"(password\s*=\s*)([^\s'\",;]+)", r"\1***", out, flags=re.IGNORECASE)
+    return out
+
+
 def _resolve_alembic_paths() -> tuple[Path, Path]:
-    pkg_root = Path(__file__).resolve().parents[2]
-    for base in (pkg_root, Path.cwd()):
-        ini = base / "alembic.ini"
-        mig = base / "migrations"
-        if ini.exists() and mig.exists():
-            return ini, mig
-    raise FileNotFoundError("alembic.ini and migrations/ directory not found")
+    from .paths import resolve_alembic_paths
+
+    return resolve_alembic_paths()
+
+
+def get_alembic_current_revision(db_target: Path | str) -> str | None:
+    """Query the target database's alembic_version table and return current version_num, or None."""
+    try:
+        with open_db_connection(db_target) as conn:
+            row = conn.execute("SELECT version_num FROM alembic_version LIMIT 1").fetchone()
+            if row is None:
+                return None
+            return str(row["version_num"])
+    except Exception as exc:
+        msg = str(exc).lower()
+        if "alembic_version" in msg and ("no such table" in msg or "does not exist" in msg):
+            return None
+        raise RuntimeError(redact_credentials_from_text(str(exc), db_target)) from None
 
 
 def run_alembic_migrations(db_target: Path | str, revision: str = "head") -> str:
@@ -269,10 +326,13 @@ def run_alembic_migrations(db_target: Path | str, revision: str = "head") -> str
     ini_path, mig_dir = _resolve_alembic_paths()
     sa_url = normalize_sqlalchemy_url(db_target)
     cfg = Config(str(ini_path))
-    cfg.set_main_option("script_location", str(mig_dir))
-    cfg.set_main_option("sqlalchemy.url", sa_url)
-    if revision == "base" or revision.startswith("-"):
-        command.downgrade(cfg, revision)
-    else:
-        command.upgrade(cfg, revision)
-    return sa_url
+    cfg.set_main_option("script_location", str(mig_dir).replace("%", "%%"))
+    cfg.set_main_option("sqlalchemy.url", sa_url.replace("%", "%%"))
+    try:
+        if revision == "base" or revision.startswith("-"):
+            command.downgrade(cfg, revision)
+        else:
+            command.upgrade(cfg, revision)
+    except Exception as exc:
+        raise RuntimeError(redact_credentials_from_text(str(exc), sa_url)) from None
+    return redact_database_url(sa_url)

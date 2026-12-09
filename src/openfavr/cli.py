@@ -789,16 +789,35 @@ def deploy_judge_m3_m4() -> None:
 
 
 @deploy_group.command("migrate")
-@click.option("--db", default="", help="SQLite DB path or PostgreSQL DSN (defaults to DATABASE_URL or build/openfavr_portal.sqlite)")
+@click.option("--db", default="", help="SQLite DB path or PostgreSQL DSN (defaults to DATABASE_URL, OPENFAVR_PORTAL_DB, or build/openfavr_portal.sqlite)")
 @click.option("--revision", default="head", show_default=True, help="Target Alembic revision (e.g., head or base)")
 def deploy_migrate_cmd(db: str, revision: str) -> None:
     """Run versioned Alembic schema migrations against SQLite or PostgreSQL."""
     import os
-    from .db import run_alembic_migrations
+    from .db import get_alembic_current_revision, redact_credentials_from_text, run_alembic_migrations
 
-    target = db.strip() or os.environ.get("DATABASE_URL", "").strip() or "build/openfavr_portal.sqlite"
-    sa_url = run_alembic_migrations(target, revision=revision)
-    click.echo(json.dumps({"sqlalchemy_url": sa_url, "revision": revision}, indent=2))
+    target = (
+        db.strip()
+        or os.environ.get("DATABASE_URL", "").strip()
+        or os.environ.get("OPENFAVR_PORTAL_DB", "").strip()
+        or "build/openfavr_portal.sqlite"
+    )
+    try:
+        redacted_url = run_alembic_migrations(target, revision=revision)
+        current_rev = get_alembic_current_revision(target)
+    except Exception as exc:
+        click.echo(f"Migration error: {redact_credentials_from_text(str(exc), target)}", err=True)
+        raise SystemExit(1) from None
+    click.echo(
+        json.dumps(
+            {
+                "sqlalchemy_url": redacted_url,
+                "revision": revision,
+                "current_revision": current_rev,
+            },
+            indent=2,
+        )
+    )
 
 
 @deploy_group.command("judge-v030")
@@ -908,22 +927,95 @@ def zip_judge_cmd() -> None:
 
 
 @main.command("worker")
-@click.option("--db", default="build/openfavr_portal.sqlite", show_default=True)
+@click.option("--db", default="", help="SQLite DB path or PostgreSQL DSN (defaults to DATABASE_URL -> OPENFAVR_PORTAL_DB -> build/openfavr_portal.sqlite)")
 @click.option("--program-id", default="MAIN", show_default=True)
 @click.option("--once", is_flag=True, default=False, help="Run a single worker cycle and exit")
 @click.option("--interval", default=3600, show_default=True, type=int, help="Seconds between cycles when looping")
+@click.option("--setup-retry-interval", default=None, type=int, help="Seconds between retries while waiting for setup (defaults to OPENFAVR_WORKER_SETUP_RETRY_SECONDS or 5)")
+@click.option("--as-of-date", default="", help="Optional evaluation date YYYY-MM-DD (defaults to today)")
 @click.option("--admin-email", multiple=True, help="Optional admin alert recipient override")
-def worker_cmd(db: str, program_id: str, once: bool, interval: int, admin_email: tuple[str, ...]) -> None:
-    """Run scheduled compliance clock sweeps, snapshot age checks, and IMAP email-in ingestion."""
-    from .worker import run_worker_cycle, run_worker_loop
+@click.option("--enable-autonomous-preclose", is_flag=True, default=False, help="Run T-5d pre-close & targeted nudges automatically (or set OPENFAVR_WORKER_AUTONOMOUS_PRECLOSE=true)")
+@click.option("--reserve-budget", default="", help="Max strict-state reserve USD (defaults to OPENFAVR_WORKER_RESERVE_BUDGET or 500.00)")
+@click.option("--base-url", default="", help="Portal base URL for 1-tap driver links (defaults to OPENFAVR_BASE_URL or http://localhost:8000)")
+@click.option("--enable-tsa-anchoring", is_flag=True, default=False, help="Export & RFC 3161 timestamp audit bundle (or set OPENFAVR_WORKER_TSA_ANCHORING=true)")
+@click.option("--tsa-url", default="", help="External RFC 3161 TSA URL (defaults to OPENFAVR_TSA_URL)")
+@click.option("--bundle-out-dir", default="", help="Bundle output directory (defaults to OPENFAVR_BUNDLE_OUT_DIR or DB dir)")
+def worker_cmd(
+    db: str,
+    program_id: str,
+    once: bool,
+    interval: int,
+    setup_retry_interval: int | None,
+    as_of_date: str,
+    admin_email: tuple[str, ...],
+    enable_autonomous_preclose: bool,
+    reserve_budget: str,
+    base_url: str,
+    enable_tsa_anchoring: bool,
+    tsa_url: str,
+    bundle_out_dir: str,
+) -> None:
+    """Run scheduled compliance clock sweeps, snapshot age checks, IMAP ingestion, T-5 pre-close, and TSA anchoring."""
+    import os
+    from datetime import date
+    from decimal import Decimal
+    from .db import redact_credentials_from_text
+    from .worker import _resolve_worker_db_target, run_worker_cycle, run_worker_loop
+
+    def _env_bool(name: str) -> bool:
+        return os.environ.get(name, "").strip().lower() in {"1", "true", "yes", "on"}
 
     admins = list(admin_email) if admin_email else None
     snap_dir = resolve_snapshot_dir()
-    if once:
-        res = run_worker_cycle(db_path=db, program_id=program_id, snapshot_dir=snap_dir, admin_emails=admins)
-        click.echo(json.dumps(res, indent=2))
-        return
-    run_worker_loop(interval_seconds=interval, db_path=db, program_id=program_id, snapshot_dir=snap_dir, admin_emails=admins)
+    ref_date = date.fromisoformat(as_of_date.strip()) if as_of_date.strip() else None
+    retry_sec = (
+        setup_retry_interval
+        if setup_retry_interval is not None
+        else int(os.environ.get("OPENFAVR_WORKER_SETUP_RETRY_SECONDS", "5").strip() or "5")
+    )
+    preclose_flag = enable_autonomous_preclose or _env_bool("OPENFAVR_WORKER_AUTONOMOUS_PRECLOSE")
+    reserve_dec = Decimal(reserve_budget.strip() or os.environ.get("OPENFAVR_WORKER_RESERVE_BUDGET", "500.00").strip() or "500.00")
+    eff_base_url = base_url.strip() or os.environ.get("OPENFAVR_BASE_URL", "http://localhost:8000").strip() or "http://localhost:8000"
+    tsa_flag = enable_tsa_anchoring or _env_bool("OPENFAVR_WORKER_TSA_ANCHORING")
+    eff_tsa_url = tsa_url.strip() or os.environ.get("OPENFAVR_TSA_URL", "").strip() or None
+    eff_bundle_dir = bundle_out_dir.strip() or os.environ.get("OPENFAVR_BUNDLE_OUT_DIR", "").strip() or None
+    raw_target = _resolve_worker_db_target(db.strip() or None)
+
+    try:
+        if once:
+            res = run_worker_cycle(
+                db_path=db.strip() or None,
+                program_id=program_id,
+                as_of_date=ref_date,
+                snapshot_dir=snap_dir,
+                admin_emails=admins,
+                enable_autonomous_preclose=preclose_flag,
+                reserve_budget_usd=reserve_dec,
+                base_url=eff_base_url,
+                enable_tsa_anchoring=tsa_flag,
+                tsa_url=eff_tsa_url,
+                bundle_out_dir=eff_bundle_dir,
+            )
+            click.echo(json.dumps(res, indent=2))
+            return
+        run_worker_loop(
+            interval_seconds=interval,
+            setup_retry_seconds=retry_sec,
+            db_path=db.strip() or None,
+            program_id=program_id,
+            as_of_date=ref_date,
+            snapshot_dir=snap_dir,
+            admin_emails=admins,
+            enable_autonomous_preclose=preclose_flag,
+            reserve_budget_usd=reserve_dec,
+            base_url=eff_base_url,
+            enable_tsa_anchoring=tsa_flag,
+            tsa_url=eff_tsa_url,
+            bundle_out_dir=eff_bundle_dir,
+        )
+    except Exception as exc:
+        click.echo(f"Worker error: {redact_credentials_from_text(str(exc), raw_target)}", err=True)
+        raise SystemExit(1) from None
 
 
 @main.group("autonomous")
@@ -1015,14 +1107,32 @@ def autonomous_reconcile_cmd(db: str, period: str, provider: str, payouts_csv: s
 @main.command("verify-bundle")
 @click.argument("bundle_dir", type=click.Path(exists=True))
 @click.option("--tsa-cert", default=None, type=click.Path(exists=True), help="Pinned TSA X.509 PEM certificate")
+@click.option("--ca-bundle", default=None, type=click.Path(exists=True), help="PEM CA trust bundle for verifying TSA certificate chain")
 @click.option("--snapshot-dir", default=None, type=click.Path(exists=True), help="Local immutable snapshot dir to cross-check")
-def verify_bundle_cmd(bundle_dir: str, tsa_cert: str | None, snapshot_dir: str | None) -> None:
+@click.option("--tax-year", default=None, type=int, help="Expected tax year scope to enforce")
+@click.option("--program-id", default=None, help="Expected program_id scope to enforce")
+def verify_bundle_cmd(
+    bundle_dir: str,
+    tsa_cert: str | None,
+    ca_bundle: str | None,
+    snapshot_dir: str | None,
+    tax_year: int | None,
+    program_id: str | None,
+) -> None:
     """Zero-DB offline cryptographic verifier for sealed Rung-3 OpenFAVR audit bundles."""
     from pathlib import Path
     from .offline_verifier import verify_self_proving_bundle
 
     trust_pem = Path(tsa_cert).read_text(encoding="ascii") if tsa_cert else None
-    res = verify_self_proving_bundle(bundle_dir, trusted_tsa_cert_pem=trust_pem, snapshot_dir=snapshot_dir)
+    ca_pem = Path(ca_bundle).read_text(encoding="utf-8") if ca_bundle else None
+    res = verify_self_proving_bundle(
+        bundle_dir,
+        trusted_tsa_cert_pem=trust_pem,
+        ca_bundle_pem=ca_pem,
+        snapshot_dir=snapshot_dir,
+        expected_tax_year=tax_year,
+        expected_program_id=program_id,
+    )
     click.echo(json.dumps(res, indent=2))
     if not res["verified"]:
         raise SystemExit(1)

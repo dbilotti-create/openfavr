@@ -119,7 +119,7 @@ class FavrPortalService:
         signer_ip: str = "127.0.0.1",
         submitted_date: date | None = None,
         coverage_start_date: date | None = None,
-        declaration_type: str = "initial",
+        declaration_type: str = "auto",
         ownership_type: str = "owned",
         no_prohibited_depreciation_attested: bool = True,
         cost_as_new: Decimal | None = None,
@@ -233,9 +233,21 @@ class FavrPortalService:
         }
         esign_sha256 = hashlib.sha256(json.dumps(esign_payload, sort_keys=True).encode("utf-8")).hexdigest()
 
+        decl_req = declaration_type.strip().lower()
+        is_prior_renewal = earliest_vin_decl is not None and (
+            program.tax_year > resolved_first_year
+            or cov_start > earliest_vin_decl.coverage_start_date
+            or sub_date > earliest_vin_decl.submitted_date
+            or decl_req == "auto"
+        )
+        if decl_req == "annual" or is_prior_renewal:
+            resolved_decl_type: str = "annual"
+        else:
+            resolved_decl_type = "initial"
+
         decl = VehicleDeclaration(
             employee_id=employee_id,
-            declaration_type="annual" if declaration_type == "annual" else "initial",
+            declaration_type="annual" if resolved_decl_type == "annual" else "initial",
             submitted_date=sub_date,
             coverage_start_date=cov_start,
             make=make_clean,
@@ -295,6 +307,10 @@ class FavrPortalService:
             decl_id,
             {
                 "esign_sha256": esign_sha256,
+                "declaration_type": resolved_decl_type,
+                "first_allowance_year": resolved_first_year,
+                "first_year_standard_auto_cost": str(first_yr_std),
+                "cost_as_new": str(cost_new_q) if cost_new_q is not None else None,
                 "vin_valid": vin_ok,
                 "vin_matches": dec_ext.vin_matches,
                 "cost_ok": cost_ok,
@@ -311,6 +327,10 @@ class FavrPortalService:
             "document_id": doc_id,
             "pii_encrypted": self.pii_vault is not None,
             "employee_id": employee_id,
+            "declaration_type": resolved_decl_type,
+            "first_allowance_year": resolved_first_year,
+            "first_year_standard_auto_cost": str(first_yr_std),
+            "cost_as_new": str(cost_new_q) if cost_new_q is not None else None,
             "vin": vin_clean,
             "vin_valid": vin_ok,
             "vin_matches_dec_page": dec_ext.vin_matches,
@@ -348,7 +368,7 @@ class FavrPortalService:
         signer_ip: str = "127.0.0.1",
         submitted_date: date | None = None,
         coverage_start_date: date | None = None,
-        declaration_type: str = "initial",
+        declaration_type: str = "auto",
         ownership_type: str = "owned",
         no_prohibited_depreciation_attested: bool = True,
         cost_as_new: Decimal | None = None,
@@ -925,7 +945,7 @@ class FavrPortalService:
         signer_ip: str = "127.0.0.1",
         submitted_date: date | None = None,
         coverage_start_date: date | None = None,
-        declaration_type: str = "initial",
+        declaration_type: str = "auto",
         ownership_type: str = "owned",
         no_prohibited_depreciation_attested: bool = True,
         cost_as_new: Decimal | None = None,

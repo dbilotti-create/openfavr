@@ -402,6 +402,7 @@ def run_shadow_xray(
                 "unprorated_annual_miles": emp.projected_annual_business_miles,
                 "proration_factor": f"{proration:.6f}",
                 "proposed_disqualified": emp_disqualified,
+                "proposed_tax_free": str(proposed_tax_free),
                 "proposed_taxable": str(proposed_taxable),
                 "proposed_employer_fica": str(proposed_employer_fica),
                 "proposed_employee_net": str(proposed_emp_net),

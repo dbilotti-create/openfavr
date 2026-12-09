@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openfavr"
-version = "1.0.0"
+version = "1.0.1"
 description = "Open-source, reproducible IRS Rev. Proc. 2019-46 and state-labor-law FAVR vehicle reimbursement program creator and compliance engine"
 readme = "README.md"
 license = { text = "MIT" }
@@ -84,6 +84,20 @@ openfavr = ["templates/*.html"]
     "playbooks/field_service_pickup.yaml",
     "playbooks/irs_audit_response_checklist.md",
     "playbooks/national_field_sales_suv.yaml",
+]
+"share/openfavr" = [
+    "alembic.ini",
+]
+"share/openfavr/migrations" = [
+    "migrations/env.py",
+    "migrations/script.py.mako",
+]
+"share/openfavr/migrations/versions" = [
+    "migrations/versions/0001_initial_schema.py",
+    "migrations/versions/0002_v030_vin_cache_and_hris_webhooks.py",
+    "migrations/versions/0003_v031_policy_snapshots_and_holds.py",
+    "migrations/versions/0004_v040_autonomous_close.py",
+    "migrations/versions/0005_v100_merkle_tsa_anchors.py",
 ]
 
 [tool.pytest.ini_options]

@@ -86,3 +86,22 @@ def resolve_ratebook_db(explicit: Path | str | None = None) -> Path | None:
     if default_rb.exists():
         return default_rb
     return None
+
+
+def resolve_alembic_paths() -> tuple[Path, Path]:
+    """Resolve alembic.ini and migrations/ across checkouts, wheel data-files, cwd, and /app."""
+    candidates = [
+        _REPO_ROOT,
+        _PACKAGE_DIR / "_data",
+        Path(sys.prefix) / "share" / "openfavr",
+        Path.cwd(),
+        Path("/app"),
+    ]
+    for base in candidates:
+        ini = base / "alembic.ini"
+        mig = base / "migrations"
+        if ini.exists() and mig.is_dir():
+            return ini, mig
+    raise FileNotFoundError(
+        "alembic.ini and migrations/ directory not found in package resources, sys.prefix/share/openfavr, cwd, or /app"
+    )

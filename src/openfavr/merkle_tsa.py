@@ -415,12 +415,62 @@ def _verify_cms_signature(cert: x509.Certificate, sig_bytes: bytes, data: bytes)
         raise ValueError(f"Unsupported TSA public key type: {type(pub).__name__}")
 
 
+def _verify_x509_issuer_signature(issuer: x509.Certificate, child: x509.Certificate) -> None:
+    pub = issuer.public_key()
+    hash_alg = child.signature_hash_algorithm
+    if isinstance(pub, rsa.RSAPublicKey):
+        if hash_alg is None:
+            raise ValueError("Unsupported RSA certificate signature hash algorithm")
+        pub.verify(child.signature, child.tbs_certificate_bytes, padding.PKCS1v15(), hash_alg)
+    elif isinstance(pub, ec.EllipticCurvePublicKey):
+        if hash_alg is None:
+            raise ValueError("Unsupported EC certificate signature hash algorithm")
+        pub.verify(child.signature, child.tbs_certificate_bytes, ec.ECDSA(hash_alg))
+    elif hasattr(pub, "verify"):
+        pub.verify(child.signature, child.tbs_certificate_bytes)  # type: ignore[call-arg]
+    else:
+        raise ValueError(f"Unsupported CA public key type: {type(pub).__name__}")
+
+
+def _verify_cert_against_ca_bundle(
+    signer_cert: x509.Certificate,
+    cms_certs: list[x509.Certificate],
+    ca_certs: list[x509.Certificate],
+) -> bool:
+    """Verify whether signer_cert chains to a certificate in ca_certs via embedded CMS intermediates."""
+    ca_fps = {c.fingerprint(hashes.SHA256()) for c in ca_certs}
+    if signer_cert.fingerprint(hashes.SHA256()) in ca_fps:
+        return True
+    pool = list(cms_certs) + list(ca_certs)
+    frontier: list[tuple[x509.Certificate, int]] = [(signer_cert, 0)]
+    seen: set[bytes] = {signer_cert.fingerprint(hashes.SHA256())}
+    while frontier:
+        cur, depth = frontier.pop(0)
+        if depth >= 8:
+            continue
+        for cand in pool:
+            if cand.subject != cur.issuer:
+                continue
+            try:
+                _verify_x509_issuer_signature(cand, cur)
+            except Exception:
+                continue
+            cand_fp = cand.fingerprint(hashes.SHA256())
+            if cand_fp in ca_fps:
+                return True
+            if cand_fp not in seen:
+                seen.add(cand_fp)
+                frontier.append((cand, depth + 1))
+    return False
+
+
 def verify_rfc3161_response(
     tsr_der: bytes,
     expected_digest_hex: str,
     *,
     expected_nonce: int | None = None,
     trusted_tsa_cert_pem: str | None = None,
+    ca_bundle_pem: str | None = None,
 ) -> dict[str, Any]:
     """Cryptographically verify a DER RFC 3161 `TimeStampResp` and extract `TSTInfo` fields."""
     expected_bytes = bytes.fromhex(expected_digest_hex)
@@ -487,7 +537,8 @@ def verify_rfc3161_response(
     except x509.ExtensionNotFound as exc:
         raise ValueError("TSA certificate missing ExtendedKeyUsage extension") from exc
 
-    # Verify trusted TSA cert match / issuer signature when pinned trust anchor is provided
+    # Verify trusted TSA cert match / issuer signature when pinned trust anchor or CA bundle is provided
+    tsa_trust_status = "self_asserted_bundled_cert"
     if trusted_tsa_cert_pem:
         trusted_cert = x509.load_pem_x509_certificate(trusted_tsa_cert_pem.encode("ascii"))
         same_cert = hmac.compare_digest(
@@ -496,13 +547,17 @@ def verify_rfc3161_response(
         )
         if not same_cert:
             try:
-                _verify_cms_signature(
-                    trusted_cert,
-                    signer_cert.signature,
-                    signer_cert.tbs_certificate_bytes,
-                )
+                _verify_x509_issuer_signature(trusted_cert, signer_cert)
             except Exception as exc:
                 raise ValueError(f"TSA certificate is not trusted by pinned anchor: {exc}") from exc
+        tsa_trust_status = "pinned_cert_verified"
+    elif ca_bundle_pem:
+        ca_certs = x509.load_pem_x509_certificates(ca_bundle_pem.encode("utf-8"))
+        if not ca_certs:
+            raise ValueError("Provided CA bundle contains no X.509 certificates")
+        if not _verify_cert_against_ca_bundle(signer_cert, certs, ca_certs):
+            raise ValueError("TSA certificate chain is not trusted by provided CA bundle")
+        tsa_trust_status = "ca_bundle_verified"
 
     # Verify CMS SignerInfo signature (handles signedAttrs [0] or direct content)
     sig_idx = 4
@@ -562,6 +617,7 @@ def verify_rfc3161_response(
         "tsa_subject": signer_cert.subject.rfc4514_string(),
         "tsa_cert_sha256": signer_cert.fingerprint(hashes.SHA256()).hex(),
         "tsa_cert_pem": signer_cert.public_bytes(serialization.Encoding.PEM).decode("ascii"),
+        "tsa_trust_status": tsa_trust_status,
     }
 
 

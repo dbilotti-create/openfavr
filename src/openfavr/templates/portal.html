@@ -82,6 +82,12 @@
             <option value="owned">Owned / Purchased</option>
             <option value="leased">Leased</option>
           </select>
+          <label for="dDeclType">Declaration Type</label>
+          <select id="dDeclType">
+            <option value="auto">Auto-detect (Initial vs Annual Renewal)</option>
+            <option value="initial">Initial Enrollment</option>
+            <option value="annual">Annual Renewal (§6.06(2))</option>
+          </select>
           <label for="dCost">Actual Purchase / Gross Cap Cost ($)</label><input id="dCost" placeholder="32000.00" />
           <label for="dCostAsNew">Original Cost as New ($ — used cars, optional)</label><input id="dCostAsNew" placeholder="Leave blank if new vehicle" />
           <label for="dOdo">Odometer Reading</label><input id="dOdo" placeholder="14200" />
@@ -454,6 +460,7 @@
           make: document.getElementById("dMake").value.trim(),
           model: document.getElementById("dModel").value.trim(),
           model_year: Number(document.getElementById("dYear").value.trim() || "0"),
+          declaration_type: document.getElementById("dDeclType").value,
           ownership_type: document.getElementById("dOwnership").value,
           purchase_or_cap_cost: document.getElementById("dCost").value.trim(),
           cost_as_new: document.getElementById("dCostAsNew").value.trim() || null,

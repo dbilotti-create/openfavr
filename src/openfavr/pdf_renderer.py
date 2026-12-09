@@ -153,6 +153,19 @@ def render_section_607_pdf(
                 f"  {item['period_ym']}: active_days={item['active_days']}/{item['days_in_month']} | "
                 f"fixed_paid=${item['fixed_paid']} | depreciation_in_fixed=${item['depreciation_in_fixed']}{dt_tag}"
             )
+    boundary = w2_row.get("next_year_pay_boundary_accrual")
+    if boundary:
+        lines.extend(
+            [
+                "",
+                "=== Year-Boundary Accrual Reconciliation (§6.07(2)) ===",
+                f"  Paid inside Tax Year {program.tax_year}: fixed_paid=${w2_row.get('tax_year_paid_fixed_total', w2_row['annual_fixed_paid'])} | "
+                f"depreciation_in_fixed=${w2_row.get('tax_year_paid_depreciation_total', w2_row['annual_depreciation_in_fixed'])}",
+                f"  Carryover Accrual ({boundary.get('period_start', '')}..{boundary.get('period_end', '')}, active_days={boundary['active_days']}, paid {boundary['payment_date']}): "
+                f"fixed_paid=${boundary['fixed_paid']} | depreciation_in_fixed=${boundary['depreciation_in_fixed']}",
+                f"  Reconciled Sealed {program.tax_year} Ledger Total: fixed_paid=${w2_row['annual_fixed_paid']} | depreciation_in_fixed=${w2_row['annual_depreciation_in_fixed']}",
+            ]
+        )
     lines.extend(
         [
             "",

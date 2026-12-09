@@ -37,6 +37,32 @@ jobs:
           OPENFAVR_TEST_POSTGRES_URL: postgresql://openfavr:openfavr@127.0.0.1:5432/openfavr_ci
         run: |
           pytest -v -s
+      - name: Verify Standalone Wheel Migrations & Credential Redaction (Empty Dir + PostgreSQL 16)
+        env:
+          OPENFAVR_TEST_POSTGRES_URL: postgresql://openfavr:openfavr@127.0.0.1:5432/openfavr_ci
+        run: |
+          python -m pip wheel --no-deps --no-build-isolation -w dist_ci .
+          python -m venv /tmp/wheel_venv
+          /tmp/wheel_venv/bin/python -m pip install --upgrade pip
+          /tmp/wheel_venv/bin/python -m pip install dist_ci/*.whl pytest
+          mkdir -p /tmp/empty_workdir
+          (
+            cd /tmp/empty_workdir
+            /tmp/wheel_venv/bin/openfavr deploy migrate --db /tmp/empty_workdir/ci_wheel.sqlite
+            /tmp/wheel_venv/bin/python -c "import psycopg; c=psycopg.connect('postgresql://openfavr:openfavr@127.0.0.1:5432/postgres', autocommit=True); c.execute('DROP DATABASE IF EXISTS openfavr_mig_ci'); c.execute('CREATE DATABASE openfavr_mig_ci'); c.close()"
+            psql_mig_out=$(/tmp/wheel_venv/bin/openfavr deploy migrate --db "postgresql://openfavr:openfavr@127.0.0.1:5432/openfavr_mig_ci")
+            echo "$psql_mig_out" | grep -q '"current_revision": "0005_v100_merkle_tsa_anchors"'
+            # Verify raw and URL-encoded passwords are never echoed on failed PostgreSQL connect
+            set +e
+            fail_out=$(/tmp/wheel_venv/bin/openfavr deploy migrate --db "postgresql://bad_u:Secret%40Pass%21@127.0.0.1:59999/nodb" 2>&1)
+            rc=$?
+            set -e
+            test "$rc" -ne 0
+            if echo "$fail_out" | grep -qE 'Secret@Pass!|Secret%40Pass%21'; then
+              echo "UNREDACTED SECRET LEAKED IN MIGRATE OUTPUT"
+              exit 1
+            fi
+          )
       - name: Validate Docker & Production Compose Configuration
         run: |
           OPENFAVR_PII_KEY=ci-dummy-pii-key-32bytes-placeholder OPENFAVR_DOWNLOAD_SECRET=ci-dummy-download-secret-32chars!! docker compose config --quiet
@@ -61,7 +87,8 @@ jobs:
           curl -fsS http://127.0.0.1:8000/api/zip/94301
           curl -fsS -c /tmp/cj -X POST http://127.0.0.1:8000/api/portal/setup -H "Content-Type: application/json" -d '{"admin_email":"cfo@ci-test.local","admin_password":"StrongPassword2026!","playbook_id":"national_field_sales_suv","load_demo_fleet":true}' >/dev/null
           curl -fsS -b /tmp/cj -X POST http://127.0.0.1:8000/api/portal/admin/users -H "Content-Type: application/json" -d '{"email":"driver1@ci-test.local","role":"driver","employee_id":"EMP001"}' >/dev/null
-          docker compose exec -T openfavr-worker openfavr worker --once --db /data/state/openfavr_portal.sqlite >/dev/null
+          docker compose exec -T openfavr-worker openfavr worker --once >/dev/null
+          docker compose exec -T openfavr-worker python -c "import json, pathlib; d=json.loads(pathlib.Path('/data/state/.worker_heartbeat.json').read_text()); assert d['status']=='ok'"
           curl -fsS -b /tmp/cj -X POST http://127.0.0.1:8000/api/portal/admin/close-month -H "Content-Type: application/json" -d '{"program_id":"ALL","period_ym":"2026-01"}' >/dev/null
           curl -fsS http://127.0.0.1:8025/api/v1/messages | grep -q "driver1@ci-test.local"
           docker compose exec -T openfavr openfavr deploy backup --db /data/state/openfavr_portal.sqlite --out /data/state/ci_backup >/dev/null

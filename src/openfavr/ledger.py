@@ -1564,8 +1564,23 @@ class FavrLedger:
         erows: list[Any],
         cadence: str,
         emp: Employee | None,
+        first_pay_date: date | None = None,
     ) -> list[dict[str, Any]]:
-        """Build dated fixed/depreciation installments matching the program's payment cadence."""
+        """Build dated fixed/depreciation installments paid inside `tax_year`."""
+        paid, _boundary = FavrLedger._split_cadence_installments(
+            tax_year, erows, cadence, emp, first_pay_date=first_pay_date
+        )
+        return paid
+
+    @staticmethod
+    def _split_cadence_installments(
+        tax_year: int,
+        erows: list[Any],
+        cadence: str,
+        emp: Employee | None,
+        first_pay_date: date | None = None,
+    ) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+        """Build dated fixed/depreciation installments and any year-boundary carryover accrual."""
         if cadence == "quarterly":
             q_buckets: dict[int, list[Any]] = {}
             for r in erows:
@@ -1591,22 +1606,32 @@ class FavrLedger:
                         "depreciation_in_fixed": str(q_dep),
                     }
                 )
-            return q_out
+            return q_out, None
 
-        # For biweekly / weekly / semi_monthly / monthly, generate canonical dated periods and intersect with active windows
+        # Anchor biweekly (14d) / weekly (7d) calendar periods cleanly across months & year boundary
         if cadence in {"biweekly", "weekly"}:
             step_days = 14 if cadence == "biweekly" else 7
+            default_anchor = date(tax_year, 1, 14) if cadence == "biweekly" else date(tax_year, 1, 7)
+            anchor = first_pay_date or default_anchor
             yr_start = date(tax_year, 1, 1)
             yr_end = date(tax_year, 12, 31)
-            raw_periods: list[tuple[date, date, date]] = []
-            cur = yr_start
-            while cur <= yr_end:
-                p_end = min(yr_end, cur + timedelta(days=step_days - 1))
-                raw_periods.append((cur, p_end, p_end))
-                cur = p_end + timedelta(days=1)
 
-            # Build per-month active window & proportionally allocate exact pennies across overlapping pay periods
-            schedule_by_pay: dict[str, dict[str, Any]] = {}
+            # Find earliest period end whose period overlaps [yr_start, yr_end]
+            p_end = anchor
+            while p_end >= yr_start:
+                p_end -= timedelta(days=step_days)
+            while p_end < yr_start:
+                p_end += timedelta(days=step_days)
+
+            raw_periods: list[tuple[date, date, date]] = []
+            while True:
+                p_start = p_end - timedelta(days=step_days - 1)
+                if p_start > yr_end:
+                    break
+                raw_periods.append((p_start, p_end, p_end))
+                p_end += timedelta(days=step_days)
+
+            schedule_by_pay_date: dict[str, dict[str, Any]] = {}
             for r in erows:
                 pym = canonical_period_ym(str(r["period_ym"]))
                 y_s, m_s = pym.split("-")
@@ -1618,16 +1643,27 @@ class FavrLedger:
                 if act_days <= 0:
                     if m_fixed != Decimal("0.00") or m_dep != Decimal("0.00"):
                         m_dt = date(y_i, m_i, dim).isoformat()
-                        schedule_by_pay[f"SEP-{pym}"] = {
-                            "period_ym": pym,
-                            "cadence": cadence,
-                            "payment_date": m_dt,
-                            "active_days": 0,
-                            "days_in_month": dim,
-                            "fixed_paid": str(m_fixed),
-                            "depreciation_in_fixed": str(m_dep),
-                        }
+                        cur_e = schedule_by_pay_date.get(m_dt)
+                        if cur_e is None:
+                            schedule_by_pay_date[m_dt] = {
+                                "period_ym": pym,
+                                "period_start": date(y_i, m_i, 1).isoformat(),
+                                "period_end": m_dt,
+                                "cadence": cadence,
+                                "payment_date": m_dt,
+                                "active_days": 0,
+                                "days_in_month": dim,
+                                "source_months": [pym],
+                                "fixed_paid": str(m_fixed),
+                                "depreciation_in_fixed": str(m_dep),
+                            }
+                        else:
+                            cur_e["fixed_paid"] = str(q_cent(Decimal(cur_e["fixed_paid"]) + m_fixed))
+                            cur_e["depreciation_in_fixed"] = str(q_cent(Decimal(cur_e["depreciation_in_fixed"]) + m_dep))
+                            if pym not in cur_e["source_months"]:
+                                cur_e["source_months"].append(pym)
                     continue
+
                 m_start = date(y_i, m_i, 1)
                 m_end = date(y_i, m_i, dim)
                 act_start = max(m_start, emp.hire_date) if emp is not None else m_start
@@ -1648,7 +1684,7 @@ class FavrLedger:
                 tot_ov = sum(x[3] for x in overlaps) or 1
                 rem_fixed = m_fixed
                 rem_dep = m_dep
-                for idx_o, (_ps, _pe, pdt, odays) in enumerate(overlaps):
+                for idx_o, (ps, pe, pdt, odays) in enumerate(overlaps):
                     if idx_o == len(overlaps) - 1:
                         part_fixed = rem_fixed
                         part_dep = rem_dep
@@ -1658,23 +1694,52 @@ class FavrLedger:
                         part_dep = q_cent(m_dep * frac)
                         rem_fixed = q_cent(rem_fixed - part_fixed)
                         rem_dep = q_cent(rem_dep - part_dep)
-                    k = f"{pdt.isoformat()}|{pym}"
-                    if k in schedule_by_pay:
-                        cur_e = schedule_by_pay[k]
+                    k = pdt.isoformat()
+                    if k in schedule_by_pay_date:
+                        cur_e = schedule_by_pay_date[k]
                         cur_e["active_days"] += odays
                         cur_e["fixed_paid"] = str(q_cent(Decimal(cur_e["fixed_paid"]) + part_fixed))
                         cur_e["depreciation_in_fixed"] = str(q_cent(Decimal(cur_e["depreciation_in_fixed"]) + part_dep))
+                        if pym not in cur_e["source_months"]:
+                            cur_e["source_months"].append(pym)
+                        cur_e["period_ym"] = (
+                            cur_e["source_months"][0]
+                            if len(cur_e["source_months"]) == 1
+                            else f"{cur_e['source_months'][0]}..{cur_e['source_months'][-1]}"
+                        )
                     else:
-                        schedule_by_pay[k] = {
+                        schedule_by_pay_date[k] = {
                             "period_ym": pym,
+                            "period_start": ps.isoformat(),
+                            "period_end": pe.isoformat(),
                             "cadence": cadence,
-                            "payment_date": pdt.isoformat(),
+                            "payment_date": k,
                             "active_days": odays,
                             "days_in_month": step_days,
+                            "source_months": [pym],
                             "fixed_paid": str(part_fixed),
                             "depreciation_in_fixed": str(part_dep),
                         }
-            return [schedule_by_pay[k] for k in sorted(schedule_by_pay.keys())]
+
+            in_year: list[dict[str, Any]] = []
+            next_year_carryover: dict[str, Any] | None = None
+            for k in sorted(schedule_by_pay_date.keys()):
+                item = schedule_by_pay_date[k]
+                pay_dt = date.fromisoformat(item["payment_date"])
+                if pay_dt.year == tax_year:
+                    in_year.append(item)
+                elif pay_dt.year > tax_year:
+                    if next_year_carryover is None:
+                        next_year_carryover = item
+                    else:
+                        next_year_carryover["active_days"] += int(item["active_days"])
+                        next_year_carryover["fixed_paid"] = str(
+                            q_cent(Decimal(next_year_carryover["fixed_paid"]) + Decimal(item["fixed_paid"]))
+                        )
+                        next_year_carryover["depreciation_in_fixed"] = str(
+                            q_cent(Decimal(next_year_carryover["depreciation_in_fixed"]) + Decimal(item["depreciation_in_fixed"]))
+                        )
+            return in_year, next_year_carryover
 
         if cadence == "semi_monthly":
             sm_out: list[dict[str, Any]] = []
@@ -1712,7 +1777,7 @@ class FavrLedger:
                         "depreciation_in_fixed": str(half2_d),
                     }
                 )
-            return sm_out
+            return sm_out, None
 
         # Default monthly
         m_out: list[dict[str, Any]] = []
@@ -1731,7 +1796,7 @@ class FavrLedger:
                     "depreciation_in_fixed": str(r["depreciation_in_fixed"]),
                 }
             )
-        return m_out
+        return m_out, None
 
     def annual_w2_summary(self, tax_year: int) -> list[dict[str, Any]]:
         """Compute annual Form W-2 Box 12 Code L and Box 1/3/5 taxable totals per employee."""
@@ -1778,7 +1843,12 @@ class FavrLedger:
                 next(iter(progs_map.values()), None)
             )
             cadence = prog_obj.payment_cadence if prog_obj is not None else "monthly"
-            dep_schedule = self._build_cadence_installments(tax_year, erows, cadence, emp_obj)
+            first_pay_dt = prog_obj.first_pay_date if prog_obj is not None else None
+            dep_schedule, boundary_accrual = self._split_cadence_installments(
+                tax_year, erows, cadence, emp_obj, first_pay_date=first_pay_dt
+            )
+            paid_in_year_fixed = q_cent(sum((Decimal(s["fixed_paid"]) for s in dep_schedule), Decimal("0.00")))
+            paid_in_year_dep = q_cent(sum((Decimal(s["depreciation_in_fixed"]) for s in dep_schedule), Decimal("0.00")))
 
             out.append(
                 {
@@ -1799,6 +1869,9 @@ class FavrLedger:
                     "taxable_noncompliant_excess": str(taxable_excess),
                     "employer_fica_tax": str(fica),
                     "annual_depreciation_in_fixed": str(dep),
+                    "tax_year_paid_fixed_total": str(paid_in_year_fixed),
+                    "tax_year_paid_depreciation_total": str(paid_in_year_dep),
+                    "next_year_pay_boundary_accrual": boundary_accrual,
                     "period_depreciation_schedule": dep_schedule,
                 }
             )

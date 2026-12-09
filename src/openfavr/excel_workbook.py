@@ -355,6 +355,8 @@ def build_cfo_xray_workbook_bytes(xray_report: dict[str, Any]) -> bytes:
             _CellSpec("Current Taxable Flag", 1),
             _CellSpec("Proposed Employer FICA", 1),
             _CellSpec("Proposed Employee Net", 1),
+            _CellSpec("Substantiated IRS Tax-Free Cap", 1),
+            _CellSpec("Proposed Taxable Reimbursement", 1),
         ]
     ]
     curr_taxable_flag = 1 if mode == "flat_allowance" else 0
@@ -365,6 +367,8 @@ def build_cfo_xray_workbook_bytes(xray_report: dict[str, Any]) -> bytes:
             m_fixed = _d(r.get("openfavr_monthly_fixed", "0.00"))
             v_rate = _d(r.get("openfavr_variable_rate", "0.0000"), "0.0000")
             o_ann = _d(r.get("openfavr_annual_payout", "0.00"))
+            prop_tax_free = _d(r.get("proposed_tax_free", "0.00"))
+            prop_taxable = _d(r.get("proposed_taxable", "0.00"))
             prop_fica = _d(r.get("proposed_employer_fica", "0.00"))
             prop_net = _d(r.get("proposed_employee_net", str(o_ann)))
             emp_delta = q_cent(c_total - (o_ann + prop_fica))
@@ -393,17 +397,21 @@ def build_cfo_xray_workbook_bytes(xray_report: dict[str, Any]) -> bytes:
                     _CellSpec(proration_val, 0),
                     _CellSpec(prop_tax_flag, 5),
                     _CellSpec(curr_taxable_flag, 5),
-                    _CellSpec(prop_fica, 2, f"ROUND(K{idx}*Q{idx}*Assumptions!$B$4,2)"),
-                    _CellSpec(prop_net, 2, f"ROUND(K{idx}*(1-Q{idx}*Assumptions!$B$5),2)"),
+                    _CellSpec(prop_fica, 2, f"ROUND(V{idx}*Assumptions!$B$4,2)"),
+                    _CellSpec(prop_net, 2, f"ROUND(K{idx}-V{idx}*Assumptions!$B$5,2)"),
+                    _CellSpec(prop_tax_free, 2),
+                    _CellSpec(prop_taxable, 2, f"IF(Q{idx}=1,MAX(0,ROUND(K{idx}-U{idx},2)),0)"),
                 ]
             )
     else:
         drv_sheet_rows.append(
             [_CellSpec("NONE"), _CellSpec("No drivers"), _CellSpec(""), _CellSpec(""), _CellSpec(""), _CellSpec(0, 5)]
             + [_CellSpec(Decimal("0.00"), 2) for _ in range(7)]
-            + [_CellSpec("-"), _CellSpec("-"), _CellSpec(Decimal("1.000000"), 0), _CellSpec(0, 5), _CellSpec(0, 5), _CellSpec(Decimal("0.00"), 2), _CellSpec(Decimal("0.00"), 2)]
+            + [_CellSpec("-"), _CellSpec("-"), _CellSpec(Decimal("1.000000"), 0), _CellSpec(0, 5), _CellSpec(0, 5), _CellSpec(Decimal("0.00"), 2), _CellSpec(Decimal("0.00"), 2), _CellSpec(Decimal("0.00"), 2), _CellSpec(Decimal("0.00"), 2)]
         )
 
+    tot_tax_free_col = sum((_d(r.get("proposed_tax_free", "0.00")) for r in driver_rows), Decimal("0.00"))
+    tot_taxable_col = sum((_d(r.get("proposed_taxable", "0.00")) for r in driver_rows), Decimal("0.00"))
     drv_sheet_rows.append(
         [
             _CellSpec("TOTAL", 6),
@@ -426,6 +434,8 @@ def build_cfo_xray_workbook_bytes(xray_report: dict[str, Any]) -> bytes:
             _CellSpec("", 6),
             _CellSpec(openfavr_fica, 6, f"SUM(S2:S{last_drv_row})"),
             _CellSpec(q_cent(openfavr_emp_net_total), 6, f"SUM(T2:T{last_drv_row})"),
+            _CellSpec(q_cent(tot_tax_free_col), 6, f"SUM(U2:U{last_drv_row})"),
+            _CellSpec(q_cent(tot_taxable_col), 6, f"SUM(V2:V{last_drv_row})"),
         ]
     )
 
@@ -546,7 +556,7 @@ def build_cfo_xray_workbook_bytes(xray_report: dict[str, Any]) -> bytes:
     sheets: list[tuple[str, list[list[_CellSpec]], list[float]]] = [
         ("Executive Summary", exec_rows, [38.0, 22.0, 46.0]),
         ("4-Way Comparison", comp_rows, [44.0, 20.0, 16.0, 18.0, 20.0, 22.0, 18.0, 22.0]),
-        ("Driver Schedule", drv_sheet_rows, [14.0, 22.0, 18.0, 8.0, 10.0, 14.0, 20.0, 22.0, 20.0, 20.0, 20.0, 18.0, 22.0, 28.0, 44.0, 14.0, 14.0, 14.0, 18.0, 18.0]),
+        ("Driver Schedule", drv_sheet_rows, [14.0, 22.0, 18.0, 8.0, 10.0, 14.0, 20.0, 22.0, 20.0, 20.0, 20.0, 18.0, 22.0, 28.0, 44.0, 14.0, 14.0, 14.0, 18.0, 18.0, 20.0, 22.0]),
         ("CA 2802 Reserve", paga_rows, [14.0, 22.0, 8.0, 10.0, 30.0, 20.0, 20.0, 18.0, 22.0, 40.0]),
         ("Assumptions", assump_rows, [42.0, 18.0, 56.0]),
     ]

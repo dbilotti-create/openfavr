@@ -160,14 +160,15 @@ def test_cli_verify_bundle_worker_tsa_and_web_endpoints(
     assert w_res["tsa_anchor"] is not None
     assert w_res["tsa_anchor"]["rfc3161_anchor"]["verified"] is True
 
+    w_bundle_dir = Path(w_res["tsa_anchor"]["bundle_dir"])
     runner = CliRunner()
     r_ok = runner.invoke(
         cli_main,
         [
             "verify-bundle",
-            str(tmp_path / "worker_bundle"),
+            str(w_bundle_dir),
             "--tsa-cert",
-            str(tmp_path / "worker_bundle" / "tsa_cert.pem"),
+            str(w_bundle_dir / "tsa_cert.pem"),
             "--snapshot-dir",
             str(DEFAULT_SNAPSHOT_DIR),
         ],
@@ -176,9 +177,9 @@ def test_cli_verify_bundle_worker_tsa_and_web_endpoints(
     assert json.loads(r_ok.output)["verified"] is True
 
     # Tamper 1 byte -> verify-bundle exits 1
-    p_close = tmp_path / "worker_bundle" / "period_closes.json"
+    p_close = w_bundle_dir / "period_closes.json"
     p_close.write_text(p_close.read_text(encoding="utf-8") + " ", encoding="utf-8")
-    r_bad = runner.invoke(cli_main, ["verify-bundle", str(tmp_path / "worker_bundle")])
+    r_bad = runner.invoke(cli_main, ["verify-bundle", str(w_bundle_dir)])
     assert r_bad.exit_code == 1
     assert json.loads(r_bad.output)["verified"] is False
 
@@ -197,7 +198,7 @@ def test_cli_verify_bundle_worker_tsa_and_web_endpoints(
     assert r_anchors.json()["count"] >= 2
 
     # verify offline clean on API bundle too
-    assert verify_self_proving_bundle(tmp_path / "api_bundle")["verified"] is True
+    assert verify_self_proving_bundle(Path(r_bundle.json()["bundle_dir"]))["verified"] is True
 
     # Portal Rung 3 UI controls present
     r_portal = client.get("/portal")

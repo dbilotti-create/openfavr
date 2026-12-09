@@ -13,6 +13,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
 
+import httpx
 from fastapi import Cookie, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
@@ -54,7 +55,7 @@ BASE_DIR = Path(__file__).resolve().parent
 DEMO_DIR = resolve_demo_dir()
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
-app = FastAPI(title="OpenFAVR", version="1.0.0")
+app = FastAPI(title="OpenFAVR", version="1.0.1")
 
 
 class _AuthRateLimiter:
@@ -278,12 +279,14 @@ class PortalSection606Request(BaseModel):
     odometer_reading: int
     dec_page_pdf_b64: str
     signer_name: str
-    declaration_type: str = "initial"
+    declaration_type: str = "auto"
     ownership_type: Literal["owned", "leased"] = "owned"
     no_prohibited_depreciation_attested: bool = True
     cost_as_new: Decimal | None = None
     first_allowance_year: int | None = None
     first_year_standard_auto_cost: Decimal | None = None
+    submitted_date: date | None = None
+    coverage_start_date: date | None = None
     db_path: str | None = None
 
 
@@ -748,6 +751,8 @@ def api_portal_driver_section_606(
             cost_as_new=payload.cost_as_new,
             first_allowance_year=payload.first_allowance_year,
             first_year_standard_auto_cost=payload.first_year_standard_auto_cost,
+            submitted_date=payload.submitted_date,
+            coverage_start_date=payload.coverage_start_date,
         )
     except AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
@@ -1524,8 +1529,10 @@ def api_autonomous_preclose(
         )
     except AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
-    except (ValueError, KeyError) as exc:
+    except (ValueError, KeyError, FileNotFoundError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"TSA timestamp request failed: {exc}") from exc
 
 
 @app.post("/api/portal/admin/autonomous/close")
@@ -1554,8 +1561,10 @@ def api_autonomous_close(
         )
     except AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
-    except (ValueError, KeyError) as exc:
+    except (ValueError, KeyError, FileNotFoundError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"TSA timestamp request failed: {exc}") from exc
 
 
 @app.post("/api/portal/admin/autonomous/reconcile-paycheck")
@@ -1609,8 +1618,10 @@ def api_auditor_self_proving_bundle(
         )
     except AuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
-    except (ValueError, KeyError) as exc:
+    except (ValueError, KeyError, FileNotFoundError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"TSA timestamp request failed: {exc}") from exc
 
 
 @app.get("/api/portal/auditor/anchors")

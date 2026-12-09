@@ -102,15 +102,16 @@ def _execute_lab(root: Path) -> dict[str, Any]:
     svc.admin_close_month_and_export(tok, "MAIN", "2026-02", export_dir=exports_dir)
 
     tsa = LocalTsaAuthority.generate("Judge 24 Trusted TSA")
-    bundle_dir = root / "self_proving_bundle"
+    bundle_root = root / "self_proving_bundle"
     anchored = export_self_proving_bundle(
         svc,
         tok,
         program_id="MAIN",
         tax_year=2026,
-        output_dir=bundle_dir,
+        output_dir=bundle_root,
         local_tsa=tsa,
     )
+    bundle_dir = Path(anchored["bundle_dir"])
 
     clean = verify_self_proving_bundle(
         bundle_dir,

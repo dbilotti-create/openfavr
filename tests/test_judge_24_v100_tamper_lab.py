@@ -199,6 +199,12 @@ def test_cli_verify_bundle_worker_tsa_and_web_endpoints(
     # verify offline clean on API bundle too
     assert verify_self_proving_bundle(tmp_path / "api_bundle")["verified"] is True
 
+    # Portal Rung 3 UI controls present
+    r_portal = client.get("/portal")
+    assert r_portal.status_code == 200
+    for marker in ('id="tsaUrl"', 'id="btnSelfProvingBundle"', 'id="btnListAnchors"'):
+        assert marker in r_portal.text
+
     # CLI Judge 24
     r_j24 = runner.invoke(cli_main, ["audit", "judge-24"])
     assert r_j24.exit_code == 0, r_j24.output

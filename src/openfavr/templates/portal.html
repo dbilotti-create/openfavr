@@ -175,8 +175,11 @@
         <div class="card" id="secAudit">
           <h2>6. External Auditor Binder &amp; Downloadable Exports</h2>
           <label for="auditYear">Tax Year</label><input id="auditYear" value="2026" />
+          <label for="tsaUrl">Optional RFC 3161 TSA URL (leave blank for built-in local TSA)</label><input id="tsaUrl" placeholder="http://timestamp.digicert.com" />
           <button id="btnAuditBundle">Verify Hash Chain &amp; Load Auditor Bundle</button>
           <button id="btnListExports" class="secondary">List Downloadable CSV &amp; PDF Exports</button>
+          <button id="btnSelfProvingBundle" class="secondary">Export RFC 3161 Anchored Bundle (Rung 3)</button>
+          <button id="btnListAnchors" class="secondary">List Persisted Merkle Anchors</button>
           <div id="auditOut" class="mono"></div>
         </div>
       </div>
@@ -377,6 +380,21 @@
     document.getElementById("btnAuditBundle").addEventListener("click", async () => {
       const yr = document.getElementById("auditYear").value.trim();
       const res = await fetch(`/api/portal/auditor/bundle?program_id=MAIN&tax_year=${yr}`).then(r => r.json());
+      document.getElementById("auditOut").textContent = JSON.stringify(res, null, 2);
+    });
+    document.getElementById("btnSelfProvingBundle").addEventListener("click", async () => {
+      const yr = Number(document.getElementById("auditYear").value.trim() || "2026");
+      const tsa = document.getElementById("tsaUrl").value.trim();
+      const res = await fetch("/api/portal/auditor/self-proving-bundle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ program_id: "MAIN", tax_year: yr, tsa_url: tsa || null }),
+      }).then(r => r.json());
+      document.getElementById("auditOut").textContent = JSON.stringify(res, null, 2);
+    });
+    document.getElementById("btnListAnchors").addEventListener("click", async () => {
+      const yr = encodeURIComponent(document.getElementById("auditYear").value.trim() || "2026");
+      const res = await fetch(`/api/portal/auditor/anchors?tax_year=${yr}`).then(r => r.json());
       document.getElementById("auditOut").textContent = JSON.stringify(res, null, 2);
     });
     document.getElementById("mCsvFile").addEventListener("change", (ev) => {

@@ -1038,7 +1038,7 @@ def audit_group() -> None:
 @click.option("--program-id", default="MAIN", show_default=True)
 @click.option("--tax-year", default=2026, show_default=True, type=int)
 @click.option("--out-dir", default="build/self_proving_bundle", show_default=True)
-@click.option("--tsa-url", default=None, help="Optional RFC 3161 TSA endpoint (e.g. https://freetsa.org/tsr)")
+@click.option("--tsa-url", default=None, help="Optional RFC 3161 TSA endpoint (e.g. http://timestamp.digicert.com)")
 def audit_anchor_tsa_cmd(db: str, program_id: str, tax_year: int, out_dir: str, tsa_url: str | None) -> None:
     """Export a zero-DB self-proving bundle anchored via RFC 6962 Merkle tree + RFC 3161 TSA."""
     from .offline_verifier import export_self_proving_bundle

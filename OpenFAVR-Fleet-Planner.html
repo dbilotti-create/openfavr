@@ -7,7 +7,7 @@
   <meta name="description" content="Compare mileage reimbursement by ZIP code and vehicle. Explore the U.S. map, see what changes with mileage and check your Motus renewal. Free, private and no account needed.">
   <meta name="theme-color" content="#f6f7f2">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%23124538'/%3E%3Cpath d='M6 32 18 8h2l-6 24zm28 0L22 8h-1l5 24z' fill='%23c4ed9b'/%3E%3Cpath d='M20 31v-6m0-4v-4m0-3v-2' stroke='white' stroke-width='1.7'/%3E%3C/svg%3E">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'sha256-3HCiC07s5Xr6qxkNQ8HSox0SvRZ5DtYTLU9oFrCpJIo='; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'sha256-6XuTitSa/ieublfYoF1SDxEEfKxccQXNS7GDxFaGZ3g='; img-src data:; base-uri 'none'; form-action 'none'">
   <title>Mileage reimbursement by ZIP code · OpenFAVR</title>
   <meta name="referrer" content="no-referrer">
   <meta property="og:title" content="What does a mile cost in your ZIP?">
@@ -1007,24 +1007,182 @@ footer a{color:inherit;text-underline-offset:3px}
   #printMap .fineprint{font-size:11px;color:var(--dim);margin-top:15px}
 }
 </style>
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
+  <style>/* Local reimbursement review, shared by the calculator and private workspace. */
+.mapRenewal .actions{flex-wrap:wrap;gap:10px;flex-shrink:0;max-width:100%}
+#pilotView>button[data-view="switch"]{white-space:normal;text-align:left}
+@media screen and (max-width:1250px){body[data-view] header .privacy{display:none}}
+@media screen and (max-width:990px){body[data-view] nav button span{display:none}}
+@media screen and (max-width:770px){
+  body[data-view] header .top{height:auto;flex-wrap:wrap;gap:0;padding-top:11px}
+  body[data-view] header .actions{order:1}
+  body[data-view] header .brand{order:0}
+  body[data-view] nav{order:2;margin:6px 0 0;justify-content:space-between;gap:6px;width:100%;height:44px}
+}
+@media screen and (max-width:360px){body[data-view] nav button{font-size:11.5px}}
+.stRoot{--s-ink:#113d33;--s-line:#d4dfd8;--s-green:#0d624b;--s-muted:#4e625a;--s-rust:#8a3d16;color:var(--s-ink);font:15px/1.46 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;margin:34px 0}
+.stRoot *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
+.stRoot .stSr{position:absolute;clip-path:inset(50%);white-space:nowrap;overflow:hidden;width:1px;height:1px}
+.stRoot .stPaper{display:none}
+.stRoot :is(h1,h2,h3,p){margin:0;max-width:none}
+.stRoot h1{margin:5px 0 9px;font:400 clamp(36px,3.9vw,54px)/1.07 Georgia,serif;letter-spacing:-.047em;text-wrap:balance}
+.stRoot :is(h2,h3){font:650 20px/1.23 "Segoe UI",system-ui,sans-serif;letter-spacing:-.027em}
+.stRoot h3{font-size:16px}
+.stRoot p{font-size:14px;color:var(--s-muted);line-height:1.52}
+.stRoot small{display:block;font-size:13px;color:var(--s-muted);margin-top:5px}
+.stRoot button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:41px;padding:8px 14px;white-space:normal;border:1px solid #abbeb4;border-radius:8px;background:#fff;color:var(--s-ink);font:600 14px/1.3 "Segoe UI",system-ui,sans-serif;cursor:pointer}
+.stRoot button:disabled{cursor:default;opacity:.5}
+.stRoot button.stText{color:var(--s-green);border:0;background:none;padding:5px 0;min-height:32px;text-align:left;justify-content:start}
+.stRoot button.stText:hover{background:none;text-decoration:underline;text-underline-offset:3px}
+.stRoot button:hover:not(:disabled,:is(.stStrong,.stText,[aria-pressed=true])){background:#e4efe5}
+.stRoot button.stStrong,.stRoot button[aria-pressed=true]{background:var(--s-ink);color:white;border-color:var(--s-ink)}
+.stRoot button.stStrong:hover{background:#1e5e4e}
+.stRoot label{display:block;font:600 13px/1.35 "Segoe UI",system-ui,sans-serif;color:#3e574c}
+.stRoot :is(input,select){width:100%;max-width:100%;height:43px;min-height:0;padding:0 10px;margin:5px 0 0;border-radius:7px;border:1px solid #7a9084;background:white;font:400 15px/1.3 "Segoe UI",system-ui,sans-serif;color:#152f26;display:block}
+.stRoot input[aria-invalid]{border-color:#be4316;box-shadow:0 0 0 1px #be4316}
+.stRoot input::placeholder{color:#606f69}
+.stRoot input[data-cost]{font-size:18px;font-weight:550}
+.stRoot :is(.stPanel,h1){scroll-margin-top:20px}
+.stRoot :focus-visible{outline:3px solid #2865b2;outline-offset:3px}
+.stRoot h1:focus{outline:0}
+.stFlex,.stActions,.stLegend,.stFoot,.stSummary>.stFlex{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.stFlex,.stFoot{justify-content:space-between}
+.stActions{gap:10px}
+.stHead{margin:0 0 25px}
+.stHead p{font-size:16px}
+.stKicker,.stTag{font:700 11.5px/1.45 "Segoe UI",system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--s-muted)}
+.stTag{color:#e1f5d3;border:1px solid #84a898;border-radius:30px;padding:4px 10px;font-size:10.5px}
+.stPanel,.stBoard{border-radius:16px;padding:clamp(18px,2.3vw,30px);background:#fff;border:1px solid var(--s-line)}
+.stPair{display:grid;grid-template-columns:1.05fr 1fr;gap:18px}
+.stBoard,.stFinancial{display:flex;flex-direction:column}
+.stBoard{background:#103f35;color:white;border:0}
+.stScore{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 12px;margin:10px 0 3px;font-size:22px;letter-spacing:-.04em}
+.stScore strong,#st-net{font:600 clamp(46px,4.7vw,64px)/1.08 "Segoe UI",system-ui,sans-serif;letter-spacing:-.06em;color:#c6ef9c}
+.stBoard p{color:#deeee4;font-size:15px}
+#st-net{color:#145942;font-size:clamp(40px,4.4vw,59px);margin:12px 0 3px}
+#st-net.stLoss{color:var(--s-rust)}
+#st-net:has(+p){overflow-wrap:anywhere}
+#st-grid{margin:23px 0 14px;align-content:center;flex:1}
+.stDots{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:clamp(3px,.42vw,6px)}
+.stDots i{width:100%;max-width:12px;aspect-ratio:1;border-radius:2px}
+.stBar{display:flex;align-items:center;border-radius:5px}
+.stBar i{height:20px}
+.stBoard .good{background:#bfea94}
+.stBoard .check{background:#a5d3f7;border-radius:50%}
+.stBoard .stop{background:#ffaf73;transform:rotate(45deg) scale(.89)}
+.stBoard .stBar i{transform:none;border-radius:0}
+.stLegend{font-size:13px;color:#f3fbf1;gap:8px 17px}
+.stLegend i{width:9px;height:9px;display:inline-block;vertical-align:1px;margin-right:7px}
+.stFoot{padding-top:16px;border-top:1px solid #5a8274;margin-top:19px;font-size:16px}
+.stFoot b{font-weight:600}
+#st-equation{display:grid;grid-template-columns:1fr 1fr;border-block:1px solid var(--s-line);margin:15px 0 18px;padding:12px 0;gap:16px}
+#st-equation div,#st-costs div,.stNumbers div{display:flex;flex-direction:column;gap:4px}
+#st-equation span,#st-costs span,.stNumbers span{font-size:13px;color:var(--s-muted)}
+#st-equation b,#st-costs b,.stNumbers b{font-size:19px;font-weight:600;letter-spacing:-.03em;line-height:1.24}
+.stTwo,.stFields,#st-costs,.stNumbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.stFinancial .stTwo{margin-top:auto}
+.stFields,#st-costs{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+#st-costs{background:#f4f8f4;border-radius:8px;padding:15px}
+#st-limit{margin-top:11px;color:var(--s-ink)}
+.stVerdict{background:#e4eee2;padding:18px 23px;margin:18px 0 0;border-radius:13px;gap:15px}
+.stVerdict h2{font-size:19px}
+.stVerdict>div:first-child{flex:1 1 380px}
+.stVerdict p{color:#345246;margin-top:5px}
+#st-warning{font-size:13px;margin:9px 2px 0}
+#st-error{margin:12px 0;padding:12px;color:#7b2d14;background:#fff0e3;border-radius:8px}
+#st-presets{padding:18px 0;border-bottom:1px solid var(--s-line)}
+#st-presets b{font-weight:600}
+.stScenarios{margin:20px 0 22px}
+.stScenarios .stActions{margin:10px 0}
+.stScenarios button[data-drill]:before{content:"+";font-size:16px}
+.stScenarios button[aria-pressed=true]:before{content:"✓"}
+#st-groups{margin:10px 0 8px}
+.stGroup,.stLine,#st-list>div{display:grid;align-items:center;gap:13px 22px;border-top:1px solid var(--s-line);padding:16px 0}
+.stGroup{grid-template-columns:minmax(0,1fr) 120px minmax(175px,auto)}
+.stGroup .stText{justify-self:end}
+.stGroup p{margin-top:4px}
+.stGroup small{color:var(--s-rust);font-weight:600}
+.stLine{grid-template-columns:1fr 1.3fr 1.8fr;align-items:start}
+.stLine b,.stGroup span{font-size:14px;font-weight:600}
+#st-list>div{grid-template-columns:1fr 1.4fr auto}
+.stRoot details.stPanel,.stSummary{margin-top:13px}
+.stRoot details.stPanel{padding-block:0}
+.stRoot details.stPanel[open]{padding-bottom:24px}
+.stRoot details.stPanel>summary{margin:0;padding:19px 0;font-size:17px;line-height:1.35;cursor:pointer;color:var(--s-ink);font-weight:650;letter-spacing:-.018em;background:transparent}
+.stRoot details.stPanel>summary span{float:right;font-size:14px;letter-spacing:0;font-weight:550;color:#496356}
+.stRoot details.stPanel>summary:hover{color:var(--s-green)}
+.stRoot details.stPanel>summary:after{content:"";display:block;clear:both}
+.stRoot details.stPanel>:not(summary,summary+*),.stImport>*+*,.stSummary>*+*,.stMethod p{margin-top:14px}
+.stFilters{align-items:end}
+.stFilters label{flex:1 1 160px;max-width:370px}
+.stService{display:grid;grid-template-columns:1.08fr 1.1fr 1.3fr 1fr 1fr .75fr;align-items:center;gap:12px;padding:13px 0;border-block-start:1px solid var(--s-line)}
+.stService b{align-self:end;line-height:1.35;min-height:40px;display:flex;align-items:center;font-size:14px}
+.stService select,.stService input{font-size:14px}
+#st-backup{max-width:430px}
+.stMethod{border:0;padding:16px 0}
+.stMethod summary{cursor:pointer;color:var(--s-green)}
+.stMethod p{max-width:95ch}
+.stImport{margin-bottom:18px}
+.stNumbers{grid-template-columns:repeat(5,minmax(0,1fr));padding:14px 0;margin:10px 0;border-block:1px solid var(--s-line)}
+#st-diff{background:#eff6ed;border-radius:9px;padding:18px}
+@media screen and (max-width:1040px){
+  .stService{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .stService b{min-height:36px}
+  .stDots{grid-template-columns:repeat(25,minmax(0,1fr))}
+}
+@media screen and (max-width:830px){
+  .stHead>div:first-child{flex:1 1 470px}
+  .stFields,#st-costs,.stNumbers{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stGroup{grid-template-columns:1fr auto}
+  .stGroup>div{grid-column:1/-1}
+  .stGroup>*{align-self:center}
+  .stPair{grid-template-columns:1fr}
+  .stDots{grid-template-columns:repeat(30,minmax(0,1fr));gap:5px}
+  .stDots i{max-width:11px}
+  .stRoot{margin:24px 0}
+  .stFinancial .stTwo{margin-top:0}
+  .stHead{margin-bottom:18px}
+  .stTag{font-size:10px}
+}
+@media screen and (max-width:620px){
+  .stService{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .stService b{grid-column:1/-1;min-height:26px;font-size:16px}
+  .stService :is(select,input){font-size:16px}
+  .stLine,#st-list>div{grid-template-columns:1fr;gap:6px}
+  .stRoot .stGroup{gap:5px}
+  .stRoot details.stPanel>summary span{float:none;display:block;margin-top:5px}
+  .stVerdict{padding:17px}
+  .stRoot .stActions{gap:8px}
+  .stRoot button{font-size:13.5px;padding-inline:11px}
+  .stRoot h2{font-size:18px}
+  .stHead p{font-size:15px}
+  .stDots{grid-template-columns:repeat(25,minmax(0,1fr));gap:4px}
+  .stLegend{gap:4px 10px;font-size:12px}
+  .stTwo,.stFields{gap:12px}
+  .stRoot .stTwo label,.stFields label{display:flex;flex-direction:column;justify-content:space-between}
+  .stRoot input,.stRoot select{font-size:16px}
+  .stRoot .stActions:has([data-drill]),#st-presets .stActions{display:grid;grid-template-columns:1fr 1fr;width:100%}
+  #st-presets .stActions{grid-template-columns:1fr}
+  .stScore{margin:9px 0 4px}
+}
+@media screen and (max-width:380px){
+  .stService,.stFields{grid-template-columns:1fr}
+  .stRoot .stActions:has([data-drill]){grid-template-columns:1fr}
+}
+@media print{
+  body:has(.stRoot:not([hidden])) :is(header,footer,.siteFiles,.feedbackBand,.stScreen,.skip,.top){display:none!important}
+  .stRoot{margin:0 auto;max-width:none;color:#152e27}
+  .stRoot .stPaper{display:block;font-size:12px;line-height:1.35}
+  .stPaper .stFlex,.stPaper h2{border-bottom:1px solid #92ac9f;padding-bottom:5px}
+  .stPaper h1{font-size:30px;margin:13px 0 10px}
+  .stPaper h2{font-size:15px;margin-top:12px}
+  .stPaper p,.stPaper .stTask,.stPaper .stNumbers span{font-size:12px;margin:5px 0 0;color:#203c32;line-height:1.35}
+  .stPaper .stNumbers{gap:5px 15px;border-top:0;margin:4px 0;padding:4px 0 10px;grid-template-columns:repeat(5,minmax(0,1fr))}
+  .stPaper .stNumbers b{font-size:15px}
+  .stPaper .stNumbers div{gap:2px}
+  .stPaper .stTask p{margin-top:0}
+  .stPaper .stTask{margin:8px 0}
+}
+</style>
 </head>
 <body data-view="map">
 <a class="skip" href="#content">Skip to the calculator</a>
@@ -1034,6 +1192,7 @@ footer a{color:inherit;text-underline-offset:3px}
     <button data-view="map" aria-current="page">Mileage map</button>
     <button data-view="fleet">Fleet<span> planner</span></button>
     <button data-view="renewal">Renewal<span> check</span></button>
+    <button data-view="switch">Switch<span> test</span></button>
     <button data-view="pilot">Pilot<span> review</span></button>
   </nav>
   <div class="actions">
@@ -1176,7 +1335,10 @@ footer a{color:inherit;text-underline-offset:3px}
           <h2>Renewing Motus?</h2>
           <p>Enter one invoice fee to see how much you could spend running the program with driver pay unchanged.</p>
         </div>
-        <button class="outline" id="checkInvoice">Check an invoice →</button>
+        <div class="actions">
+          <button class="outline" id="checkInvoice">Check an invoice →</button>
+          <button class="primary" data-view="switch">Run without Motus →</button>
+        </div>
       </section>
       <details class="mapMethod">
         <summary>How these estimates work and where the data comes from</summary>
@@ -1303,8 +1465,8 @@ footer a{color:inherit;text-underline-offset:3px}
         <span><b>What changes for each driver?</b><small>Compare a roster with rates for 25 vehicles across the 50 states and DC.</small></span>
         <span aria-hidden="true">→</span>
       </button>
-      <button class="nextLink" data-view="pilot">
-        <span><b>What would it take to switch?</b><small>Check coverage for contracted services and test two payroll closes.</small></span>
+      <button class="nextLink" data-view="switch">
+        <span><b>Run without Motus</b><small>Test one month without vendor inputs and price the work your team takes on.</small></span>
         <span aria-hidden="true">→</span>
       </button>
     </section>
@@ -1409,6 +1571,7 @@ footer a{color:inherit;text-underline-offset:3px}
     <p>Keep payments in your current system while you rehearse two monthly closes. Test mileage capture, approvals, insurance checks and payroll reconciliation. The self-hosted OpenFAVR app can export an Excel workbook (.xlsx) and optionally read scanned documents with local Ollama.</p>
   </details>
   </div>
+  <div id="switchView" hidden></div>
   <div id="pilotView" hidden>
     <div class="reviewHeading">
       <div><h1>Can we run this ourselves?</h1>
@@ -1426,6 +1589,7 @@ footer a{color:inherit;text-underline-offset:3px}
       <div><small>Operating review</small><b id="serviceStatus"></b></div>
     </div>
     <p id="reviewStatus" role="status"></p>
+    <button class="link" data-view="switch">Run without Motus · Check your sources and budget →</button>
     <div class="panel pilotSection">
       <div class="row pilotTitle">
         <h2>Reconcile two monthly closes</h2>
@@ -1826,7 +1990,7 @@ const Planner = (() => {
     }
     return {rate: low, total: cost(low)};
   }
-  return {maxRate, sample, number, records, parseRows, parse, compare, fit, monthPay, settlement};
+  return {maxRate, maxRows, sample, number, records, parseRows, parse, compare, fit, monthPay, settlement};
 })();
 
 if (typeof module !== "undefined") module.exports = Planner;
@@ -2023,6 +2187,1070 @@ const Decision = (() => {
   return {example, sampleDrivers, containsExample, maxAnnual, annualFee, costs, calculate, protectedImpact, outlook};
 })();
 if (typeof module !== "undefined") module.exports = Decision;
+
+// Data boundary for the local switch test. Only the minimum monthly amounts,
+// identifiers and evidence references enter a case. No saved decision is trusted.
+const SwitchInputs = ((model, decision) => {
+  "use strict";
+  const version = "openfavr-switch-test-v1";
+  const maximum = 1000000000000;
+  const idPattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+  const monthPattern = /^20\d\d-(?:0[1-9]|1[0-2])$/;
+  const services = {
+    roster:["Roster & access","HR","Confirm the active cohort against HR records. Test a hire and a termination."],
+    mileage:["Mileage & approvals","Operations","Recover the original trip log. Have an independent reviewer approve late entries and corrections."],
+    rates:["Rates & supplements","Fleet","Rebuild fixed pay, rates and any supplements from approved records. Trace spreadsheet formulas."],
+    eligibility:["Eligibility & tax","Tax","Obtain the eligibility decision and approved taxable amount from the tax owner. Review exceptions."],
+    coverage:["Insurance evidence","Risk","Get current proof directly from the carrier or broker. Check dates and limits."],
+    monitoring:["Ongoing safety checks","Risk","Test the alert route with an independent monitoring service or document why it is outside scope."],
+    operations:["Support & approvals","Fleet","Name a backup approver and run a correction without the fleet lead."],
+    payroll:["Payroll & accounting","Controller","Test the remaining payroll route, earning codes, funding, reversals and duplicate prevention."],
+    recovery:["Retention & recovery","IT","Retrieve the historical files, restore a backup and test rollback without the vendor."]
+  };
+  const inputs = {
+    roster:["Roster","roster"], mileage:["Approved miles","mileage"], fixed:["Fixed payment","rates"],
+    rate:["Per-mile rate","rates"], supplement:["Supplement","rates"], taxable:["Taxable amount","eligibility"],
+    eligibility:["Eligibility","eligibility"], coverage:["Insurance","coverage"], register:["Payroll report","payroll"]
+  };
+  const routes = {unknown:"Undecided", retain:"Keep existing", team:"In-house", partner:"New partner", motus:"Needs Motus", exclude:"Out of scope"};
+  const origins = {unknown:"Unverified",company:"Company",partner:"Independent provider",motus:"Motus","sheet>motus":"Copied from Motus"};
+  const drills = {outage:"Payroll offline", expired:"Policy expires", fuel:"Fuel +30%", absent:"Fleet lead away",
+    late:"20% late logs", duplicate:"Duplicate payment"};
+  const costs = {
+    fee:"Annual fees avoided", base:"Other annual costs", setup:"One-time costs", pay:"Extra annual driver pay",
+    hours:"Extra hours per month", hourly:"Loaded hourly cost", fuel:"Fuel cost per mile"
+  };
+  const limits = {hours:1000000, hourly:10000000, fuel:100000};
+  const columns = ["period","employee_id","business_miles","monthly_fixed","variable_rate","approved_taxable","paid_tax_free","paid_taxable"];
+  const evidence = ["period","employee_id","input","source","reference"];
+  const check = (ok,msg) => { if (!ok) throw Error(msg); };
+  const own = (obj,key) => typeof key==="string" && Object.hasOwn(obj,key);
+  const label = (s,max=80) => typeof s==="string" && s.length<=max && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(s);
+  const bounded = (n, max=maximum) => Number.isSafeInteger(n) && n>=0 && n<=max;
+  function exact(obj, keys, message="Check the saved case format. Use an unedited OpenFAVR switch test.") {
+    check(obj && typeof obj==="object" && !Array.isArray(obj) && Object.keys(obj).length===keys.length &&
+          keys.every(k=>Object.hasOwn(obj,k)), message);
+  }
+  function parseAmount(value,key) {
+    if (value.trim()==="") return null;
+    if (key==="hours") check(!value.includes("$"), "Use a number of hours.");
+    return model.number(value,key==="fuel"?4:2,limits[key]??maximum,costs[key]||"Annual price");
+  }
+  function empty() {
+    return {format:version, kind:"plan", period:"", provider:"", review:"", critical:0, rows:[], outside:[],
+      costs:Object.fromEntries(Object.keys(costs).map(k=>[k,null])), contract:"", backup:"",
+      services:Object.fromEntries(Object.keys(services).map(k=>[k,{route:"unknown",origin:"unknown",owner:"",ref:"",annual:null}])),
+      exceptions:[], drills:[]};
+  }
+  function sample(style="mixed") {
+    const s=empty();
+    s.kind="sample";
+    s.period="2026-01";
+    s.provider="Illustrative payroll";
+    // The existing annual example uses $450/month plus $0.21 per mile.
+    // Use one twelfth of the annual miles, rounded to hundredths.
+    s.rows=decision.sampleDrivers().map(d=>{
+      const miles=Math.round(d.miles*100/12);
+      const gross=45000+Math.floor((miles*21+50)/100);
+      return {id:d.id,miles,fixed:45000,rate:2100,variable:gross-45000,baseline:gross,supplement:0,
+        taxable:0,paidFree:gross,paidTax:0,flags:[]};
+    });
+    const ex=decision.example;
+    s.contract="Illustrative renewal and staffing budget";
+    s.costs={fee:decision.annualFee(ex.fee,ex.frequency),base:ex.operations-1200000,
+      setup:ex.setup,pay:0,hours:1100,hourly:6000,fuel:1200};
+    const options={
+      mixed:{mileage:["retain",600000],coverage:["partner",240000],monitoring:["retain",360000]},
+      team:{mileage:["team",0],coverage:["team",0],monitoring:["retain",360000]},
+      partner:{mileage:["partner",900000],coverage:["partner",540000],monitoring:["partner",540000],operations:["partner",300000]}
+    };
+    check(own(options,style),"Choose an example configuration.");
+    s.costs.hours=({mixed:1100,team:3400,partner:450})[style];
+    for (const [k,v] of Object.entries(s.services)) {
+      const [route,annual]=options[style][k]??[["payroll","roster"].includes(k)?"retain":"team",0];
+      Object.assign(v,{route,annual,origin:route==="team"?"company":"partner",owner:services[k][1],ref:"Example "+k+" file"});
+    }
+    s.exceptions=[
+      {id:"DEMO008",input:"coverage",source:"motus",ref:"Policy record"},
+      {id:"DEMO052",input:"coverage",source:"broker-list>motus",ref:"Imported list"},
+      {id:"DEMO121",input:"eligibility",source:"worksheet>monthly-export>motus",ref:"Copied status"}
+    ];
+    return s;
+  }
+  function unique(rows, seen=new Set()) {
+    for (const {id} of rows) {
+      check(typeof id==="string" && idPattern.test(id),"Use 1–64 letters, digits, hyphens or underscores for each ID. Start with a letter or digit.");
+      check(!seen.has(id.toLowerCase()),"Duplicate driver ID. Keep one row per driver and preserve leading zeros.");
+      seen.add(id.toLowerCase());
+    }
+    return seen;
+  }
+  function validateMonth(s) {
+    check(monthPattern.test(s.period) && s.rows.length>=1 && s.rows.length<=model.maxRows && s.outside.length<=model.maxRows,
+      "Use one month with 1 to 10,000 drivers.");
+    unique(s.outside,unique(s.rows));
+    for (const o of s.outside) {
+      exact(o,["id","amount"]);
+      check(bounded(o.amount),"Check payroll rows outside the roster.");
+    }
+    for (const [i,r] of s.rows.entries()) {
+      const msg="Check the monthly figures on row "+(i+2)+".";
+      exact(r,["id","miles","fixed","rate","variable","baseline","supplement","taxable","paidFree","paidTax","flags"],msg);
+      check(bounded(r.miles,100000000) && bounded(r.fixed,9999999999) && bounded(r.supplement,19999999998) &&
+        (r.rate===null || bounded(r.rate,100000)) && bounded(r.variable,9999999999) &&
+        bounded(r.baseline,19999999998) && bounded(r.taxable,r.baseline),msg);
+      check(r.paidFree===null && r.paidTax===null || bounded(r.paidFree,9999999999) && bounded(r.paidTax,9999999999),msg);
+      check(Array.isArray(r.flags) && r.flags.length<=3 &&
+            r.flags.every(f=>["coverage","eligibility","adjustment"].includes(f)),msg);
+    }
+    s.rows.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+    return s;
+  }
+  function fromPayroll(report) {
+    check(report.format==="openfavr-payroll-review-v1" && report.mode==="REVIEW_ONLY" && !report.sample,
+      "Use your private payroll comparison.");
+    const s=empty();
+    Object.assign(s,{kind:"payroll",period:report.period,provider:report.provider_name,review:report.review_id,
+      critical:report.critical_alerts});
+    for (const r of report.rows) {
+      if (r.issue==="extra") {
+        s.outside.push({id:r.employee_id,amount:r.actual_free+r.actual_taxable});
+        continue;
+      }
+      s.rows.push({id:r.employee_id,miles:model.number(String(r.miles),2,100000000,"Approved miles"),
+        fixed:r.fixed,rate:r.rate,variable:r.variable,baseline:r.expected_free+r.expected_taxable,supplement:r.supplement,
+        taxable:r.expected_taxable,paidFree:r.actual_free,paidTax:r.actual_taxable,flags:r.flags||[]});
+    }
+    check(s.rows.length===report.employees && s.rows.reduce((n,r)=>n+r.baseline,0)===report.totals.expected,
+      "The roster or expected pay disagrees with your payroll review. Run it again.");
+    return validateMonth(s);
+  }
+  function csvRows(source,headers) {
+    const [head,...rows]=model.records(source);
+    check(head.length===headers.length && headers.every((name,i)=>head[i]===name),
+      "Use the template columns in order — "+headers.join(", ")+".");
+    check(rows.length>0 && rows.length<=model.maxRows*Object.keys(inputs).length, "Check the number of rows in the file.");
+    check(rows.every(r=>r.length===headers.length),"Check the column count. Quote any value that contains a comma.");
+    return rows;
+  }
+  function fromCSV(source) {
+    const s=empty(), data=csvRows(source,columns);
+    s.kind="month";
+    s.period=data[0][0];
+    check(data.length<=model.maxRows,"Use at most 10,000 drivers.");
+    s.rows=data.map(([month,id,miles,base,rate,tax,free,wages],i)=>{
+      const label="Row "+(i+2)+" — ";
+      check(month===s.period,label+"use the same month on every row.");
+      check(!miles.includes("$"),label+"use miles without a currency symbol.");
+      const units=model.number(miles,2,100000000,label+"Miles");
+      const fixed=model.number(base,2,9999999999,label+"Fixed payment");
+      const perMile=model.number(rate,4,100000,label+"Rate per mile");
+      const variable=model.monthPay({units},0,perMile);
+      const taxable=model.number(tax,2,fixed+variable,label+"Approved taxable pay");
+      check(Boolean(free)===Boolean(wages),label+"include both payroll amounts, or leave both blank for a missing payment.");
+      return {id,miles:units,fixed,rate:perMile,variable,baseline:fixed+variable,taxable,supplement:0,
+        paidFree:free?model.number(free,2,9999999999,label+"Non-taxable pay"):null,
+        paidTax:wages?model.number(wages,2,9999999999,label+"Taxable pay"):null,flags:[]};
+    });
+    return validateMonth(s);
+  }
+  // Source paths are read from the current record back to its origin. A
+  // spreadsheet or intermediate report never changes the underlying source.
+  function sourceRoot(path) {
+    check(typeof path==="string" && path.length<=160,"Use a short source path.");
+    const steps=path.split(">");
+    const last=steps.pop();
+    const roots=["motus","unknown","company","partner","expired","late","duplicate"];
+    check(steps.length<=6 && steps.every(t=>idPattern.test(t)&&!roots.includes(t.toLowerCase())) &&
+      roots.includes(last),"Use a source ending in company, partner, motus, unknown, expired, late or duplicate. Example: worksheet>motus.");
+    return last;
+  }
+  function validateSources(s,items) {
+    check(Array.isArray(items) && items.length<=s.rows.length*Object.keys(inputs).length,"Check the number of source exceptions.");
+    const ids=new Set(s.rows.map(r=>r.id)), seen=new Set();
+    for (const x of items) {
+      exact(x,["id","input","source","ref"]);
+      check(ids.has(x.id) && own(inputs,x.input) && label(x.ref),"Check driver IDs, inputs and evidence references in the source file.");
+      const root=sourceRoot(x.source);
+      check((root!=="expired" || x.input==="coverage") && (root!=="late" || x.input==="mileage") &&
+        (root!=="duplicate" || x.input==="register"),"Use expired with coverage, late with mileage and duplicate with register.");
+      const key=x.id+"/"+x.input;
+      check(!seen.has(key),"Duplicate source for a driver and input. Resolve the conflict before continuing.");
+      seen.add(key);
+    }
+    return items;
+  }
+  function sources(s,source) {
+    return validateSources(s,csvRows(source,evidence).map(([month,id,input,path,ref])=>{
+      check(month===s.period,"Source records must use the same month as the replay.");
+      return {id,input,source:path,ref};
+    }));
+  }
+  function restore(s) {
+    exact(s,Object.keys(empty()));
+    check(s.format===version && ["plan","month","payroll","sample"].includes(s.kind) &&
+      label(s.period,7) && label(s.provider) && label(s.contract) && label(s.backup) &&
+      Array.isArray(s.rows) && Array.isArray(s.outside) && bounded(s.critical,10000000),
+      "Check the saved case and its version.");
+    check(typeof s.review==="string" && (s.kind==="payroll"?/^[a-f0-9]{64}$/.test(s.review):!s.review),"Check the payroll review ID.");
+    if (s.kind==="plan") check(!s.period && !s.rows.length && !s.outside.length && !s.critical,"Use a blank budget or supply your month.");
+    else validateMonth(s);
+    exact(s.costs,Object.keys(costs));
+    for (const [k,v] of Object.entries(s.costs)) check(v===null || bounded(v,limits[k]??maximum),"Check the saved amounts.");
+    exact(s.services,Object.keys(services));
+    for (const [k,v] of Object.entries(s.services)) {
+      exact(v,["route","origin","ref","owner","annual"]);
+      check(own(routes,v.route) && (v.route!=="exclude" || k==="monitoring") && own(origins,v.origin) &&
+        label(v.owner,48) && label(v.ref) && (v.annual===null || bounded(v.annual)), "Check the service choices.");
+    }
+    validateSources(s,s.exceptions);
+    check(Array.isArray(s.drills) && new Set(s.drills).size===s.drills.length && s.drills.every(k=>own(drills,k)),
+      "Check the saved scenarios.");
+    return s;
+  }
+  const fictional=s=>s.kind==="sample" || s.rows.some(r=>/^(?:DEMO\d{3}|OPENFAVR-DEMO-)/i.test(r.id)) ||
+    s.rows.length===3 && s.rows.map(r=>r.id+":"+r.baseline).join(",")==="001:34943,002:41364,003:27500";
+  function pilotLog(s) {
+    check(!fictional(s),"Start a private case to prepare the pilot review.");
+    const mapping={contract:null,rates:"rates",tax:"eligibility",travel:"mileage",coverage:"coverage",
+      integrations:"roster",risk:"monitoring",operations:"operations",privacy:"recovery",payments:"payroll"};
+    const items=Object.entries(mapping).map(([id,k])=>{
+      const v=k?s.services[k]:{owner:"",ref:s.contract};
+      return {id,owner:v.owner,reference:v.ref,date:"",status:"open"};
+    });
+    return {format:"openfavr-service-review-v1",saved:new Date().toISOString(),items};
+  }
+  function canReuse(s) {
+    return s.rows.length>0 && !fictional(s) && !s.contract && !s.backup && Object.values(s.services).every(v=>
+      v.route==="unknown" && v.origin==="unknown" && !v.owner && !v.ref && v.annual===null);
+  }
+  function reuse(s,previous) {
+    // Never import driver records or treat last month's evidence as current.
+    check(canReuse(s),"Start from a new month with an empty service plan.");
+    const prior=restore(previous);
+    check(!fictional(prior),"Use a private case. Example prices cannot carry over.");
+    for (const k of Object.keys(services)) {
+      const {route,owner,annual}=prior.services[k];
+      Object.assign(s.services[k],{route,owner,annual});
+    }
+    for (const k of ["base","setup","hours","hourly"]) s.costs[k]??=prior.costs[k];
+  }
+  return {empty,sample,fromCSV,fromPayroll,restore,parseAmount,sourceRoot,sources,validateSources,fictional,pilotLog,canReuse,reuse,
+    routes,origins,services,inputs,costs,columns,evidence,drills};
+})(typeof module==="undefined"?Planner:require("./model"),typeof module==="undefined"?Decision:require("./decision"));
+if (typeof module!=="undefined") module.exports=SwitchInputs;
+
+// Counterfactual, review only. Recompute the month after removing each
+// unavailable input. The original payroll remains a comparison, never a fallback.
+const Continuity = ((schema, model, decision) => {
+  "use strict";
+  const {services,inputs}=schema;
+  const paths={
+    roster:"Roster → eligibility", mileage:"Miles → variable pay", fixed:"Fixed pay → gross",
+    rate:"Rate → variable pay", supplement:"Supplement → gross", taxable:"Tax decision → pay split", eligibility:"Eligibility → pay split",
+    coverage:"Insurance → eligibility", register:"Register → payroll check"
+  };
+  const stageFor=k=>["monitoring","recovery"].includes(k)?"plan":
+    ["payroll","operations"].includes(k)?"check":"rebuild";
+  const issue=(service,why,title,trace="",action=services[service][2],stage=stageFor(service))=>
+    ({key:service+"/"+why,service,title,trace,action,stage});
+  function dependency(k,v) {
+    const title=services[k][0];
+    if (v.route==="motus") return issue(k,"route","Replace Motus for "+title.toLowerCase(),"Motus → "+title);
+    if (v.route==="unknown") return issue(k,"route","Choose a plan for "+title.toLowerCase());
+    if (v.route!=="exclude") {
+      const root=schema.sourceRoot(v.origin);
+      if (root==="motus") return issue(k,"origin","Find an independent source for "+title.toLowerCase(),chain(v.origin)+" → "+title);
+      if (root==="unknown") return issue(k,"unknown","Verify "+title.toLowerCase(),"Unknown → "+title);
+    }
+    if (!v.owner.trim() || !v.ref.trim()) return issue(k,"record","Document "+title.toLowerCase(),"",
+      v.route==="exclude"?"Record who approved the exclusion and why.":"Record an owner and a document reference. "+services[k][2]);
+    return null;
+  }
+  function chain(source) {
+    return source.split(">").reverse().map(s=>s==="motus"?"Motus":s.replaceAll("-"," ")).join(" → ");
+  }
+  function restriction(x) {
+    let root=schema.sourceRoot(x.source);
+    if (root==="partner" || root==="company") {
+      if (x.ref.trim()) return null;
+      root="unknown";
+    }
+    const [label,service]=inputs[x.input];
+    const plural=x.input==="mileage";
+    const suffix={motus:plural?"depend on Motus":"depends on Motus",unknown:plural?"need a source":"needs a source",
+      expired:"has expired",late:"arrived late",duplicate:"shows a duplicate"};
+    return issue(service,x.input+"-"+root,label+" "+suffix[root],chain(x.source)+" → "+paths[x.input]);
+  }
+  function economics(s,fuel) {
+    const c=s.costs, items=Object.values(s.services);
+    const short=items.filter(v=>v.annual===null).length;
+    const annualFees=short?null:items.reduce((total,v)=>total+v.annual,0);
+    const labor=c.hours===null || c.hourly===null?null:Math.floor((c.hours*c.hourly*12+50)/100);
+    const fixed=c.base===null || annualFees===null?null:c.base+annualFees;
+    const stress=fuel===null?null:fuel*12;
+    const pay=c.pay===null || stress===null?null:c.pay+stress;
+    const complete=pay!==null && [c.fee,c.setup,fixed,labor].every(n=>n!==null);
+    const overLimit=complete && (fixed+labor>decision.maxAnnual || pay>decision.maxAnnual);
+    // Retaining an incumbent service invalidates the full exit assumption.
+    const retained=items.some(v=>v.route==="motus");
+    const result=complete && !overLimit && !retained?decision.calculate({frequency:"annual",fee:c.fee,operations:fixed+labor,setup:c.setup,payChange:pay}):null;
+    const beforeLabor=result?result.year1+labor:null;
+    // Hours to the last whole hundredth that fits the pre-labor budget.
+    const maxHours=beforeLabor===null || beforeLabor<0 || !c.hourly?null:Math.floor(beforeLabor*100/(12*c.hourly));
+    const room=maxHours===null?null:maxHours-c.hours;
+    return {short,overLimit,retained,annualFees,labor,fixed,stress,pay,beforeLabor,maxHours,room,net:result?.year1??null,
+      year3:result?.year3??null,annual:result?.annual??null,payback:result?.payback??null,offer:result?.offer??null};
+  }
+  function recommend(s,results) {
+    const {money,groups,held,uncovered}=results, net=money.net;
+    if (net!==null && net<=0) return {title:"Keep Motus",text:net<0?
+      "Renewal costs less in year one. "+(money.year3>0?"The alternative pulls ahead over three years. Confirm how long you can wait for payback.":"Reprice the work or negotiate before committing."):
+      "The switch breaks even in year one. Check the operational risk before committing."};
+    if (uncovered) return {title:"Keep Motus for now",text:"A required service or source still depends on Motus. Secure an independent replacement before a pilot."};
+    if (money.overLimit) return {title:"Check the totals",text:"Annual operating costs or payment increases exceed the calculator limit."};
+    if (results.fuelIssue) return {title:"Check the fuel estimate",text:results.fuelIssue};
+    if (net===null) return {title:"Complete the budget",text:"Enter each cost once. Use an explicit zero for services already included in the base budget."};
+    if (!s.rows.length) return {title:"Test a payroll month",text:"This is a budget estimate. Bring one month of driver records to find out what would stop working."};
+    if (groups.length || held || !s.contract.trim()) return {title:"Conditional pilot",text:
+      held?"Keep the current payment route active. Fix the holds and repeat this month in parallel.":
+      "Resolve the open service and contract checks before a parallel trial."};
+    return {title:"Pilot candidate",text:"Run two independent closes in parallel. Confirm reversals, recovery and both approvals before any change."};
+  }
+  function run(s) {
+    const groups=new Map(), rows=[],plan=[],batch=[],common=[], selected=new Set(s.drills);
+    let exposure=0, baseline=0, rebuilt=0, ready=0, rebuiltPay=0, fuel=0, duplicateRisk=0, uncovered=false;
+    const count=s.rows.length;
+    const exceptions=new Map();
+    for (const x of s.exceptions) {
+      const blocked=restriction(x);
+      if (blocked) {
+        if (!exceptions.has(x.id)) exceptions.set(x.id,[]);
+        exceptions.get(x.id).push(blocked);
+      }
+    }
+    function aggregate(item,r) {
+      if (!groups.has(item.key)) groups.set(item.key,{...item,owner:s.services[item.service].owner.trim() || services[item.service][1],
+        count:0,amount:0,unlocks:0,example:""});
+      const group=groups.get(item.key);
+      if (r) {
+        group.count++;
+        group.amount+=r.baseline;
+        if (!group.example) group.example=r.id;
+      }
+    }
+    for (const [k,v] of Object.entries(s.services)) {
+      const item=dependency(k,v);
+      if (!item) continue;
+      if (v.route==="motus" || (v.route!=="exclude" && schema.sourceRoot(v.origin)==="motus")) uncovered=true;
+      if (item.stage==="plan" || !count) plan.push(item);
+      else common.push(item);
+    }
+    for (const item of plan) aggregate(item);
+    if (s.critical) batch.push(issue("eligibility","alert","Critical close alerts","","Resolve "+s.critical+" critical alert(s) in the private close preview.","check"));
+    if (s.outside.length) batch.push(issue("payroll","extra","Payroll includes people outside the roster","",
+      "Reconcile hires, exits and all "+s.outside.length+" unexpected register row(s) before retrying."));
+    if (selected.has("outage")) batch.push(issue("payroll","outage","Payroll route is offline","",
+      "Use the fallback approved by payroll. Check for a prior receipt before resending anything."));
+    if (selected.has("absent") && !s.backup.trim()) batch.push(issue("operations","absent","No backup approver","",
+      "Test a handoff to a second approver. Record the drill reference in the service plan."));
+    const late=selected.has("late")?Math.ceil(count/5):0;
+    const fuelOn=selected.has("fuel");
+    let fuelIssue=!fuelOn?"":!count?"Load a payroll month to test a fuel increase.":
+      s.costs.fuel===null?"Enter the fuel cost per mile in Budget to estimate the 30% increase.":"";
+    const deltaRate=fuelIssue || !fuelOn?0:Math.floor((s.costs.fuel*30+50)/100);
+    let missing=0, aboveRate=0;
+    for (const [i,r] of s.rows.entries()) {
+      const causes=[...common,...batch,...(exceptions.get(r.id)||[])];
+      if (selected.has("expired") && i===0) causes.push(restriction({input:"coverage",source:"expired"}));
+      if (i<late) causes.push(restriction({input:"mileage",source:"late"}));
+      if (selected.has("duplicate") && i===Math.min(1,count-1)) {
+        duplicateRisk=r.baseline;
+        causes.push(issue("payroll","duplicate","Possible duplicate payment","Second request → payroll check",
+          "Quarantine the second request and check the original receipt. Test a retry with the same batch ID."));
+      }
+      for (const flag of r.flags) {
+        if (flag==="adjustment") causes.push(issue("rates","adjustment","Additional pay needs review","",
+          "Reconcile true-ups, high-mileage pay and adjustments in the detailed close."));
+        else causes.push(issue(flag,"policy","Open "+services[flag][0].toLowerCase()+" exception"));
+      }
+      if (r.rate===null) causes.push(issue("rates","absent","Original rate unavailable","",
+        "Use an independent rate file or an open preview. A stored total cannot establish the original rate."));
+      // Never use missing vendor-derived operands to generate a new payment.
+      let amount=null, nonTaxable=null;
+      if (!causes.some(b=>b.stage==="rebuild")) {
+        const gross=model.monthPay({units:r.miles},r.fixed,r.rate)+r.supplement;
+        if (r.fixed+r.variable+r.supplement!==gross || gross!==r.baseline || r.taxable>gross) {
+          causes.push(issue("rates","adjustment","Additional pay needs review","",
+            "Compare fixed, variable and adjustment lines with the detailed close."));
+        } else {
+          amount=gross;
+          nonTaxable=gross-r.taxable;
+          rebuilt++;
+          rebuiltPay+=amount;
+        }
+      }
+      if (r.paidFree===null) causes.push(issue("payroll","missing","Payroll report missing"));
+      else if (amount!==null && (r.paidFree!==nonTaxable || r.paidTax!==r.taxable)) {
+        causes.push(issue("payroll","mismatch","Pay categories differ","Rebuilt amount → payroll check",
+          "Check the original payment and the taxable split separately for every driver."));
+      }
+      // A budget sensitivity only. Do not invent a tax split for changed pay.
+      if (fuelOn && !fuelIssue && r.miles>0) {
+        const blocked=causes.some(b=>b.stage==="rebuild" && ["roster","rates","mileage"].includes(b.service));
+        if (blocked || r.rate===null) missing++;
+        else if (s.costs.fuel>r.rate) aboveRate++;
+        else fuel+=model.monthPay({units:r.miles},0,r.rate+deltaRate)-r.variable;
+      }
+      const blocks=[...new Map(causes.map(b=>[b.key,b])).values()];
+      for (const b of blocks) aggregate(b,r);
+      if (blocks.length===1) groups.get(blocks[0].key).unlocks++;
+      baseline+=r.baseline;
+      if (blocks.length) exposure+=r.baseline;
+      else ready++;
+      rows.push({id:r.id,baseline:r.baseline,amount,nonTaxable,taxable:amount===null?null:r.taxable,blocks});
+    }
+    const priorities=[...groups.values()].sort((a,b)=>b.count-a.count || b.amount-a.amount || a.key.localeCompare(b.key));
+    if (!fuelIssue && (missing || aboveRate)) {
+      const people=n=>n.toLocaleString("en-US")+(n===1?" driver":" drivers");
+      fuelIssue=[missing?"Verify the roster, miles and rates for "+people(missing)+".":"",
+        aboveRate?"Fuel cost per mile exceeds the approved rate for "+people(aboveRate)+".":"",
+        "Clear the fuel scenario to see the original budget."].filter(Boolean).join(" ");
+    }
+    const result={count,rebuilt,rebuiltPay,ready,held:count-ready,exposure,baseline,groups:priorities,rows,
+      duplicateRisk,late,uncovered,plan:plan.length,outside:s.outside.reduce((n,v)=>n+v.amount,0),
+      fuelIssue,fuel:fuelIssue?null:fuel,money:economics(s,fuelIssue?null:fuel),fictional:schema.fictional(s)};
+    result.verdict=recommend(s,result);
+    return result;
+  }
+  return {run,dependency,paths};
+})(typeof module==="undefined"?SwitchInputs:require("./switch-inputs"),
+   typeof module==="undefined"?Planner:require("./model"),typeof module==="undefined"?Decision:require("./decision"));
+if (typeof module!=="undefined") module.exports=Continuity;
+
+// Shared by the offline planner and the authenticated private payroll result.
+// User strings go into textContent / value, or through html() at interpolation.
+const SwitchPanel = (() => {
+  "use strict";
+  const schema=SwitchInputs;
+  const {services,inputs,drills,routes,origins,costs}=schema;
+  const usd=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
+  const money=n=>n==null?"—":usd.format(n/100).replace(/\.00$/,"");
+  const net=n=>n==null?"—":(n>0?"+":n<0?"−":"")+money(Math.abs(n));
+  const pretty=n=>n.toLocaleString("en-US");
+  const hours=n=>pretty(n/100);
+  const number=(value,key)=>value===null?"":String(value/(key==="fuel"?10000:100));
+  const html=t=>String(t).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
+  const options=items=>Object.entries(items).map(([k,v])=>`<option value="${html(k)}">${html(v)}</option>`).join("");
+  const size=n=>pretty(n)+(n===1?" driver":" drivers");
+  const amountField=(k,label=costs[k])=>`<label>${label}<input type="text" inputmode="decimal" maxlength="20" placeholder="${k==="hours"?"Hours":"USD"}" id="st-${k}" data-cost="${k}" autocomplete="off"></label>`;
+  function serviceForm() {
+    return Object.entries(services).map(([k,[name,owner]])=>`<div class="stService" role="group" aria-label="${name}">
+      <b>${name}</b>
+      <label>How to cover<select data-k="${k}" data-field="route">${options(Object.fromEntries(Object.entries(routes).filter(([id])=>k==="monitoring"||id!=="exclude")))}</select></label>
+      <label>Original source<select data-k="${k}" data-field="origin">${options(origins)}</select></label>
+      <label>Owner<input maxlength="48" autocomplete="off" data-k="${k}" data-field="owner" placeholder="${owner}"></label>
+      <label>Evidence ref.<input maxlength="80" autocomplete="off" data-k="${k}" data-field="ref" placeholder="File or ticket"></label>
+      <label>Annual $<input maxlength="20" autocomplete="off" type="text" inputmode="decimal" data-k="${k}" data-field="annual" placeholder="USD"></label>
+    </div>`).join("");
+  }
+  function layout(privateRun) {
+    return `<div class="stScreen">
+      <div class="stFlex stHead">
+        <div><div class="stKicker" id="st-context"></div>
+          <h1 id="st-title" tabindex="-1">Could we run without Motus?</h1>
+          <p>Replay a month without Motus data. See which drivers need help and what the work would cost.</p></div>
+        <div class="stActions">${privateRun?'<button data-action="back">← Payroll review</button>':
+        '<button data-action="start" class="stStrong" id="st-start">Use my numbers →</button>'}</div>
+      </div>
+      <div class="stPanel stImport" id="st-open" hidden>
+        <div class="stFlex"><h2>Start your own review</h2><button data-action="close" class="stText">Close</button></div>
+        <p>Choose one starting point. A new case replaces this view. Save any work you want to keep first.</p>
+        <div class="stActions">
+          <button data-action="budget" id="st-blank">Blank budget</button>
+          <button data-action="renewal" id="st-renewal" hidden>Use renewal figures</button>
+          <button data-action="month" id="st-month" class="stStrong">Open one month · CSV</button>
+          <button data-action="resume">Resume a case · JSON</button>
+          <button data-action="sample" class="stText">Restore example</button>
+        </div>
+        <p>For a local replay, use one row per driver. Include the complete roster and independent payroll amounts. Preserve leading zeros. Files stay in this tab.</p>
+        <div class="stActions"><button data-action="template" class="stText">Download monthly template ↓</button>
+          <button data-action="exampleCsv" class="stText">See filled example ↓</button></div>
+        <p>For Workday, ADP or another payroll system, run the private pilot kit. Choose <b>Run without Motus</b> on your payroll result.</p>
+      </div>
+      <p role="alert" id="st-error" tabindex="-1" hidden></p>
+      <div role="status" aria-atomic="true" class="stSr" id="st-live"></div>
+      <div class="stPair">
+        <section class="stBoard" aria-labelledby="st-progress">
+          <div class="stFlex"><h2 id="st-progress">Payroll replay</h2><span class="stTag" id="st-mode"></span></div>
+          <div class="stScore"><strong id="st-ready"></strong><span id="st-outOf"></span></div>
+          <p id="st-whole"></p>
+          <div id="st-grid" aria-hidden="true"></div>
+          <div class="stLegend" id="st-legend"></div>
+          <div class="stFoot" id="st-exposure"></div>
+        </section>
+        <section class="stPanel stFinancial" aria-labelledby="st-change">
+          <div class="stFlex"><h2 id="st-change">First-year difference</h2><button data-action="price" class="stText">Edit budget ↓</button></div>
+          <strong id="st-net"></strong><p id="st-meaning"></p>
+          <div id="st-equation"></div>
+          <div class="stTwo">${amountField("hours") }${amountField("hourly")}</div>
+          <p id="st-limit"></p>
+        </section>
+      </div>
+      <div class="stFlex stVerdict"><div><h2 id="st-verdict"></h2><p id="st-why"></p></div>
+        <div class="stActions"><button data-action="fix" class="stStrong" id="st-fix" hidden>Try independent records →</button>
+          <button data-action="drivers" id="st-showRows">Review drivers ↓</button>
+          <button data-action="configure" id="st-configure" class="stStrong" hidden>Set up services ↓</button></div></div>
+      <p id="st-warning"></p>
+      <div id="st-presets" class="stFlex" hidden><b>Compare example plans</b>
+        <div class="stActions" role="group" aria-label="Fictional service plans"></div></div>
+      <section class="stScenarios" id="st-scenarios" aria-labelledby="st-stress">
+        <div class="stFlex"><h2 id="st-stress">What if something goes wrong?</h2><button data-action="resetDrills" class="stText">Clear scenarios</button></div>
+        <div class="stActions">${Object.entries(drills).map(([k,name])=>`<button data-drill="${k}" aria-pressed="false">${name}</button>`).join("")}</div>
+        <p id="st-impact"></p>
+      </section>
+      <section id="st-next" class="stPanel" aria-labelledby="st-actionTitle">
+        <div class="stFlex"><h2 id="st-actionTitle">What to fix first</h2><button data-action="csv" id="st-csv" class="stText">Private action list ↓</button></div>
+        <div id="st-groups"></div><p id="st-groupsNote"></p>
+      </section>
+      <details class="stPanel" id="st-drivers">
+        <summary>Trace each driver’s payment</summary>
+        <div class="stFilters stActions">
+          <label>Find a driver<input type="search" id="st-search" maxlength="64" autocomplete="off" placeholder="Driver ID"></label>
+          <label>Show<select id="st-filter"></select></label>
+          <button data-action="prev" id="st-prev">Previous</button><button data-action="next" id="st-nextPage">Next</button>
+        </div>
+        <p id="st-results" role="status"></p><div id="st-lines"></div>
+      </details>
+      <details class="stPanel" id="st-budget">
+        <summary>Budget &amp; break-even point <span id="st-subtotal"></span></summary>
+        <p>Use avoidable subscription fees only. Keep current driver pay intact and fund any increases. Enter staff time above the base budget in the first-year panel.</p>
+        <div class="stFields">${["fee","base","setup","pay"].map(k=>amountField(k)).join("")}</div>
+        <p>Include overlap, implementation and exit costs once. Itemize services below or confirm your base budget includes them. Count only staff time above that budget.</p>
+        <button data-action="included" id="st-included" hidden>My base budget covers all unpriced services</button>
+        <div class="stTwo">
+          <label>Invoice, prices &amp; exit terms (reference)<input maxlength="80" id="st-contract" autocomplete="off" placeholder="Verified order form or review ID"></label>
+          ${amountField("fuel","Fuel USD per mile · for stress test")}
+        </div>
+        <div id="st-costs"></div><p id="st-payback"></p>
+      </details>
+      <details class="stPanel" id="st-services">
+        <summary>Service plan &amp; sources <span id="st-serviceStatus"></span></summary>
+        <div id="st-reusePlan" hidden>
+          <button data-action="reuse" id="st-reuse">Reuse a previous plan · JSON</button>
+          <p>Bring in proposed services, owners and prices. Fill blank operating, setup and staffing estimates. Confirm the current invoice, pay changes and evidence separately.</p>
+        </div>
+        <p role="status" id="st-reuseNotice" hidden></p>
+        <p>For each service, choose who will provide it and who produced the underlying records. Enter the role responsible, a reference to independent evidence and the annual cost. A copied Motus report still depends on Motus.</p>
+        <p>Each source covers all drivers and inputs for that service unless you record a driver exception. For rates, verify both fixed and variable pay and any supplements. For tax, verify eligibility and the approved taxable amount.</p>
+        <p>Include operating and payroll coverage, even when the same team handles both. For monitoring outside your scope, document the decision. A new provider needs its own quote and evidence.</p>
+        <div class="stServices">${serviceForm()}</div>
+        <label>Backup approval drill (reference)<input maxlength="80" id="st-backup" autocomplete="off" placeholder="Leave blank if untested"></label>
+      </details>
+      <details class="stPanel" id="st-sources">
+        <summary>Driver exceptions <span id="st-sourceCount"></span></summary>
+        <p>Add exceptions where an individual record has a different source or a problem. An independent exception needs a reference. Service-wide holds always apply.</p>
+        <div class="stFields">
+          <label>Driver ID<input id="st-id" list="st-ids" autocomplete="off" maxlength="64" placeholder="Exact ID"></label>
+          <datalist id="st-ids"></datalist>
+          <label>Input<select id="st-input">${options(Object.fromEntries(Object.entries(inputs).map(([k,[l]])=>[k,l])))}</select></label>
+          <label>Source or path<input list="st-paths" id="st-path" autocomplete="off" maxlength="160" placeholder="worksheet>motus"></label>
+          <datalist id="st-paths">${[...Object.keys(origins),"expired","late","duplicate"].map(k=>`<option value="${html(k)}"></option>`).join("")}</datalist>
+          <label>Evidence reference<input id="st-ref" maxlength="80" autocomplete="off" placeholder="Document ID"></label>
+        </div>
+        <p>Trace a copy back to its origin, for example <code>worksheet&gt;export&gt;motus</code>. End with company, partner, motus or unknown. For insurance use expired, for miles use late and for a payroll report use duplicate.</p>
+        <div class="stActions">
+          <button data-action="exception" id="st-add" class="stStrong">Add or update</button>
+          <button data-action="sourceFile">Import exceptions · CSV</button>
+          <button data-action="saveSources" class="stText">Download current list ↓</button>
+        </div>
+        <p id="st-sourceNote" role="status"></p><div id="st-list"></div>
+      </details>
+      <div class="stPanel stSummary">
+        <div class="stFlex"><h2>Take this to Finance</h2><div class="stActions">
+          <button data-action="print" class="stStrong" id="st-print">Print brief</button>
+          <button data-action="save" id="st-save">Save private case ↓</button>
+          <button data-action="pin" id="st-pin">Compare changes</button></div></div>
+        <p>The printed brief omits driver IDs and free text. The private case contains the month, amounts, roles and references. Keep it in approved storage. Reopen it from Switch test in the offline calculator.</p>
+        <div id="st-diff" hidden></div>
+        <p id="st-basis"></p>
+        <p>Before changing payment routes, review contract terms and driver eligibility. Match two independent payroll closes, test reversals and recovery, then get payroll and controller sign-off.</p>
+        <div class="stActions"><button data-action="log" id="st-log">Save pilot checklist ↓</button><button data-action="pilot" class="stText">Go to pilot review →</button><button data-action="top" class="stText">Back to results ↑</button></div>
+        <p id="st-logHint">In Pilot review, choose Load review and open the private checklist. It carries owners and references only. All checks start open.</p>
+      </div>
+      <details class="stMethod"><summary>How this test works</summary>
+        <p>One month, USD. For each driver we trace the roster, approved miles, fixed payment, mileage rate, supplements, insurance, eligibility and approved tax split. Unknown or unavailable inputs stop the calculation. A matching register alone cannot supply the missing evidence.</p>
+        <p>Gross pay equals fixed pay plus approved miles times the rate, rounded half up to cents, plus any recorded supplements from the private preview. Both payroll amounts must match. Service exceptions, a payroll outage or duplicate risk can hold an otherwise calculable payment. A hold here only identifies a review task.</p>
+        <p>Year-one difference equals avoidable fees less operating costs, service prices, extra labor, pay increases and upfront costs. The three-year estimate assumes flat annual costs and no inflation or financing. Fuel sensitivity applies a 30% increase only to the stated fuel component, rounded to four decimals per mile. The modeled monthly increase repeats twelve times. Review tax treatment separately.</p>
+        <p>Inputs, evidence references and owner assignments are self-reported. Check them against original records. This exercise cannot detect an undeclared supplier, establish legal eligibility, authorize a switch or send money.</p>
+      </details>
+      <input id="st-file" type="file" hidden aria-label="Open switch test file">
+    </div><div class="stPaper"></div>`;
+  }
+
+  const finish=(trigger,filename,content,mime)=>{
+    const link=document.createElement("a");
+    link.href=URL.createObjectURL(new Blob([content],{type:mime||"text/csv;charset=utf-8"}));
+    link.download=filename;
+    trigger.append(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+  };
+  const csv=list=>list.map(row=>row.map(cell=>{
+    const v=String(cell??"");
+    return '"'+(/^\s*[=+@-]/.test(v)?"'":"")+v.replaceAll('"','""')+'"';
+  }).join(",")).join("\r\n")+"\r\n";
+  const cents=n=>n===null?"":(n/100).toFixed(2);
+  const priceLabels=(s,r)=>[
+    ["Fees avoided",s.costs.fee],["Base operations",s.costs.base],["Services",r.money.annualFees],
+    ["Extra labor",r.money.labor],["Added pay",s.costs.pay],...s.drills.includes("fuel")?[["Fuel impact",r.money.stress]]:[],
+    ["Upfront costs",s.costs.setup],["Year one",r.money.net]];
+  function metrics(list){
+    return list.map(([label,val])=>`<div><span>${html(label)}</span><b>${html(val)}</b></div>`).join("");
+  }
+  function threshold(s,r) {
+    const m=r.money;
+    if (m.retained) return "Choose independent services before counting the full subscription as avoidable.";
+    if (m.overLimit) return "Use annual costs and payment increases within $100 billion.";
+    if (r.fuelIssue) return "Break-even requires an estimate of the fuel increase.";
+    if (m.net===null) return m.short?`Enter ${m.short} missing service ${m.short===1?"price":"prices"} to finish the budget.`:"Complete the budget to see the staffing limit.";
+    if (m.beforeLabor<0) return "Renewal costs less even with no extra labor.";
+    if (s.costs.hourly===0) return "No cost assigned to extra hours. Verify the loaded rate.";
+    return `Break-even at ${hours(m.maxHours)} hours/month. ${m.room===0?"At the limit.":hours(Math.abs(m.room))+" hours "+(m.room>0?"left.":"over budget.")}`;
+  }
+  function description(s,r) {
+    const m=r.money;
+    if (m.retained) return "The plan still requires Motus.";
+    if (r.fuelIssue) return "Year-one estimate unavailable until fuel costs are known.";
+    if (m.net===null) return "Fill in missing costs to compare the plans.";
+    return `${money(m.net<0?-m.net:m.net)} ${m.net<0?"more than renewing.":m.net>0?"less than renewing.":"difference in year one."}`;
+  }
+  function next(s,r) {
+    const missing=[];
+    if (!s.contract.trim()) missing.push("Verify avoidable fees, staffing, exit terms and any contract minimums.");
+    if (r.plan) missing.push(`Resolve ${r.plan} program-wide ${r.plan===1?"check":"checks"}.`);
+    if (s.outside.length) missing.push(`Outside the roster: ${size(s.outside.length)}, ${money(r.outside)} reported separately.`);
+    if (r.fictional) missing.push("Fictional example. Replace all figures with your own records.");
+    if (s.kind==="month") missing.push("Self-supplied month. Verify the full cohort against HR and the return against payroll.");
+    return missing.join(" ");
+  }
+  function paper(s,r) {
+    const status=r.fictional?"Fictional example":s.kind==="plan"?"Budget only":"Private review";
+    const serviceSummary=Object.entries(routes).map(([k,name])=>[name,Object.keys(services)
+      .filter(id=>s.services[id].route===k).map(id=>services[id][0])]).filter(([,list])=>list.length);
+    const tests=s.drills.map(k=>drills[k]).join(" · ");
+    return `<div class="stFlex"><b>OpenFAVR / ${status} ${html(s.period)}</b><b>USD · Review only</b></div>
+      <h1>Could we run without Motus?</h1>
+      <h2>${r.verdict.title}</h2><p>${r.verdict.text}</p>
+      <p>${html(next(s,r))} ${tests?"Scenarios in effect — "+html(tests):""}</p>
+      ${r.count?`<div class="stNumbers">${metrics([["In scope",pretty(r.count)],["Rebuilt",pretty(r.rebuilt)],["Checked",pretty(r.ready)],["On hold",pretty(r.held)],["Tied to holds",money(r.exposure)]])}</div>
+      <p>Monthly reference ${money(r.baseline)}. Rebuilt ${money(r.rebuiltPay)}. Held amounts count each driver once and never count as savings.</p>`:"<p>No payroll month tested.</p>"}
+      <h2>First-year budget</h2>
+      <div class="stNumbers">${metrics(priceLabels(s,r).map(([k,v])=>[k,money(v)]))}</div>
+      <p>${s.costs.hours===null||s.costs.hourly===null?"Staffing unknown.":hours(s.costs.hours)+" additional hours/month at "+money(s.costs.hourly)+"/hour."}
+        ${threshold(s,r)} Three-year difference ${net(r.money.year3)}. A dash means unknown.</p>
+      <p>Recurring costs held flat. No savings from cutting pay.</p>
+      <h2>Proposed service plan</h2>
+      ${serviceSummary.map(([name,list])=>`<p><b>${name}</b> &nbsp; ${list.join(" · ")}</p>`).join("")}
+      <h2>Operating priorities</h2>
+      ${r.groups.slice(0,4).map(g=>`<div class="stTask"><b>${services[g.service][1]} · ${g.title} ${g.count?"("+pretty(g.count)+")":""}</b>
+      <p>${g.action}</p></div>`).join("")||"<p>No modeled holds. Confirm the sources and complete a parallel pilot.</p>"}
+      ${r.groups.length>4?`<p>Plus ${r.groups.length-4} other issues. See the private action list.</p>`:""}
+      <h2>Before a switch</h2>
+      <p>Verify source records, eligibility, tax treatment and service contracts. Match two independent closes, prove recovery and reversals, and obtain controller and payroll approval. Keep the existing payment route active.</p>
+      <p>Planning assumptions only. The reviewer supplied evidence references. No provider was disconnected and no money was sent.</p>`;
+  }
+  function mount(container,config={}) {
+    const privateRun=!!config.payroll;
+    let state=privateRun?schema.fromPayroll(config.payroll):schema.sample(),result,baseline=null,page=0,active=true;
+    let preset=privateRun?"":"mixed", fileAction="",serial=0;
+    const invalid=new Map();
+    const $=id=>container.querySelector("#st-"+id);
+    const set=(id,v)=>$(id).textContent=v;
+    const all=sel=>Array.from(container.querySelectorAll(sel));
+    const error=msg=>{
+      $("error").hidden=!msg;
+      set("error",msg||"");
+    };
+    const showError=e=>{
+      error(e.message||"Check your inputs and try again.");
+      $("error").focus();
+    };
+    function jump(id,focus) {
+      const target=$(id);
+      if (target.tagName==="DETAILS") target.open=true;
+      const where=focus?$(focus):target.querySelector("summary")||target;
+      where.focus({preventScroll:true});
+      target.scrollIntoView({block:"start"});
+    }
+    container.classList.add("stRoot");
+    container.innerHTML=layout(privateRun);
+    function controls() {
+      for (const el of all("[data-field]")) {
+        const {field,k}=el.dataset,v=state.services[k];
+        el.value=field==="annual"?number(v.annual):v[field];
+        el.disabled=field==="origin" && v.route==="exclude";
+      }
+      for (const el of all("[data-cost]")) el.value=number(state.costs[el.dataset.cost],el.dataset.cost);
+      for (const id of ["backup","contract"]) $(id).value=state[id];
+      for (const el of all("[aria-invalid]")) {el.removeAttribute("aria-invalid");el.setCustomValidity("");}
+      invalid.clear();
+      $("search").value="";
+      for (const key of ["id","path","ref"]) $(key).value="";
+      $("ids").innerHTML=state.rows.slice(0,500).map(r=>`<option value="${html(r.id)}"></option>`).join("");
+      $("filter").replaceChildren();
+      set("sourceNote","");
+      page=0;
+    }
+    function renderGrid(r) {
+      const counts=[r.ready,r.rebuilt-r.ready,r.count-r.rebuilt];
+      const labels=["Checked","Payroll holds","Input holds"];
+      const colors=["good","check","stop"];
+      const n=r.count;
+      set("ready",n?pretty(r.ready):"—");
+      set("outOf",n?"of "+size(n):"No month loaded");
+      const reasons=r.groups.filter(g=>g.count).slice(0,2);
+      const pair=r.groups.length===2 && reasons.every(g=>["coverage/coverage-motus","eligibility/eligibility-motus"].includes(g.key));
+      const detail=pair?reasons.map(g=>size(g.count)+(g.count===1?" needs ":" need ")+(g.service==="coverage"?"proof of insurance.":"an eligibility decision.")).join(" "):
+        reasons.map(g=>g.title+" ("+pretty(g.count)+")").join(" · ");
+      set("whole",!n?"Start with a budget, then load a payroll month to test independence.":
+        r.ready!==r.rebuilt?pretty(r.rebuilt)+" rebuilt. "+pretty(r.ready)+" passed the payroll check.":
+          !r.held?"Every payment was rebuilt and matched payroll.":detail);
+      // Render one mark per driver for small fleets. Exact totals stay in the legend for larger ones.
+      if (n<=240) {
+        $("grid").className="stDots";
+        $("grid").innerHTML=r.rows.map(row=>`<i class="${row.amount===null?"stop":row.blocks.length?"check":"good"}"></i>`).join("");
+      } else {
+        $("grid").className="stBar";
+        $("grid").innerHTML=counts.map((q,i)=>`<i class="${colors[i]}" style="width:${q*100/n}%"></i>`).join("");
+      }
+      $("legend").innerHTML=n?counts.map((q,i)=>`<span><i class="${colors[i]}"></i>${pretty(q)} ${labels[i].toLowerCase()}</span>`).join(""):"";
+      $("exposure").innerHTML=n?`<b>${size(r.held)} on hold</b><span>${money(r.exposure)} this month</span>`:
+        '<button data-action="month">Open one month · CSV</button>';
+    }
+    function renderMoney(r) {
+      const m=r.money;
+      set("net",net(m.net));
+      $("net").classList.toggle("stLoss",m.net<0);
+      set("meaning",m.net===null?description(state,r):m.net>0?"Potential savings after extra staff time.":m.net<0?"Extra cost compared with renewal.":"The two plans break even in year one.");
+      $("included").hidden=!m.short || state.costs.base===null;
+      $("included").disabled=!!invalid.size;
+      $("equation").innerHTML=metrics([["Before extra labor",net(m.beforeLabor)],["Extra labor / year",money(m.labor)]]);
+      set("limit",threshold(state,r));
+      set("subtotal",m.net===null?"Incomplete":net(m.net)+" in year one");
+      $("costs").innerHTML=metrics(priceLabels(state,r).map(([k,v])=>[k,money(v)]));
+      set("payback",m.net===null?r.fuelIssue||"Blank amounts are unknown. Enter a zero only when confirmed.":`Three-year difference ${net(m.year3)}. ${m.payback===null?"No payback from recurring savings.":m.payback?"Upfront costs recovered in month "+m.payback+".":"No upfront cost."} Renewal at or below ${money(m.offer)} per year costs no more over three years.`);
+    }
+
+    function renderGroups(r) {
+      $("groups").innerHTML=r.groups.map(g=>`<div class="stGroup">
+        <div><h3>${html(g.title)}</h3><p>${html(g.action)}</p>
+          ${g.trace?`<small>${html(g.trace)}</small>`:""}
+          ${g.unlocks<g.count?`<small>${size(g.count-g.unlocks)} with another hold.</small>`:""}</div>
+        <span>${html(g.owner)}</span>
+        ${g.count?`<button data-group="${html(g.key)}" class="stText">${size(g.count)} · ${money(g.amount)} →</button>`:
+        '<button data-action="configure" class="stText">Service plan →</button>'}</div>`).join("")||
+        "<p>No modeled holds. Test another month, coverage expiry and payment recovery before changing providers.</p>";
+      set("groupsNote",r.groups.length?"Largest groups first. Each person counts once in the total. Check again after each fix.":"");
+      const old=$("filter").value;
+      const list={held:"Holds only",all:"All drivers",ok:"Passed both checks",...Object.fromEntries(r.groups.filter(g=>g.count).map(g=>[g.key,g.title]))};
+      $("filter").innerHTML=options(list);
+      $("filter").value=Object.hasOwn(list,old)?old:r.held?"held":"all";
+      set("serviceStatus",Object.entries(state.services).filter(([k,v])=>Continuity.dependency(k,v)).length+" unconfirmed");
+      set("sourceCount",pretty(state.exceptions.length)+" records");
+      $("list").innerHTML=state.exceptions.slice(0,20).map(x=>`<div><span>${html(x.id)} · ${inputs[x.input][0]}</span>
+        <span>${html(x.source)} · ${html(x.ref||"No reference")}</span>
+        <button data-edit="${html(x.id)}" data-name="${x.input}" class="stText">Edit</button></div>`).join("")+
+        (state.exceptions.length>20?"<p>First 20 shown. Download the complete list to review all entries.</p>":"");
+    }
+    function showRows() {
+      const {rows}=result, filter=$("filter").value, search=$("search").value.trim().toLowerCase();
+      const matched=rows.filter(r=>r.id.toLowerCase().includes(search) && (filter==="all" ||
+        (filter==="held"?r.blocks.length:filter==="ok"?!r.blocks.length:r.blocks.some(b=>b.key===filter))));
+      const limit=15;
+      page=Math.min(page,Math.max(0,Math.ceil(matched.length/limit)-1));
+      const start=page*limit;
+      set("results",matched.length?`Showing ${pretty(start+1)}–${pretty(Math.min(start+limit,matched.length))} of ${pretty(matched.length)}. Reference amounts are never used to fill a missing calculation.`:"No drivers match this filter.");
+      $("prev").disabled=page===0;
+      $("nextPage").disabled=start+limit>=matched.length;
+      const index=new Map(state.rows.map(x=>[x.id,x]));
+      $("lines").innerHTML=matched.slice(start,start+limit).map(r=>{
+        const d=index.get(r.id);
+        return `<div class="stLine"><div><b>${html(r.id)}</b><small>Reference ${money(r.baseline)}</small></div>
+          <div><b>${r.amount===null?"Cannot rebuild":money(r.amount)+" rebuilt"}</b>
+          ${r.amount===null?"":`<small>${money(d.fixed)} + ${pretty(d.miles/100)} mi × $${(d.rate/10000).toFixed(4)}${d.supplement?" + "+money(d.supplement)+" supplement":""}</small><small>${money(r.nonTaxable)} non-taxable · ${money(r.taxable)} taxable</small>`}</div>
+          <div>${r.blocks.map(b=>`<b>${html(b.title)}</b><small>${html(b.trace||b.action)}</small>`).join("")||"<b>Both checks passed</b>"}</div></div>`;
+      }).join("");
+    }
+    function renderScenario(r) {
+      const selected=state.drills, copy=[];
+      for (const btn of all("[data-drill]")) btn.setAttribute("aria-pressed",String(selected.includes(btn.dataset.drill)));
+      if (selected.includes("outage")) copy.push("Payroll is unavailable. Calculations can continue while the handoff waits.");
+      if (selected.includes("expired")) copy.push("The first driver’s policy has expired.");
+      if (selected.includes("fuel")) copy.push(r.fuel===null?
+        "Fuel impact unknown. "+r.fuelIssue:
+        `If $${number(state.costs.fuel,"fuel")}/mile of each rate is fuel, the increase adds ${money(r.fuel)} this month and ${money(r.money.stress)} over 12 similar months. Historical pay stays unchanged.`);
+      if (selected.includes("absent")) copy.push(state.backup.trim()?"A backup approval drill is recorded.":"The fleet lead is unavailable and no backup drill is recorded.");
+      if (selected.includes("late")) copy.push("The first "+size(r.late)+" by ID missed the mileage deadline.");
+      if (selected.includes("duplicate")) copy.push("A second request for "+money(r.duplicateRisk)+" is held for review. No duplicate is counted as an expense.");
+      set("impact",copy.join(" ")||"Select one or more scenarios to see the impact. No payments or provider settings will change.");
+    }
+    function comparePlans() {
+      $("diff").hidden=!baseline;
+      if (!baseline) return;
+      const now=result.money.net;
+      $("diff").innerHTML=`<h3>Compared with the saved baseline</h3><div class="stNumbers">${metrics([
+        ["Previous year one",net(baseline.net)],["Now",net(now)],["Change",baseline.net===null||now===null?"—":net(now-baseline.net)],
+        ["Previous holds",pretty(baseline.held)],["Now",pretty(result.held)]])}</div>
+        <p>Changes to services, pricing, staffing and scenarios are included.</p>
+        <button data-action="unpin" class="stText">Clear baseline</button>`;
+    }
+    function render() {
+      const r=result=Continuity.run(state);
+      set("context",(r.fictional?"Fictional example":privateRun?"Private payroll review":r.count?"Local payroll review":"Budget only")+
+        (state.period?"   /   "+state.period:"")+(state.provider && state.kind==="payroll"?"   /   "+state.provider:""));
+      set("mode",r.fictional?"Example":"Simulation");
+      set("verdict",r.verdict.title);
+      set("why",r.verdict.text);
+      set("warning",next(state,r));
+      set("basis",state.review?"Based on payroll review "+state.review+". Verify any changed sources with payroll.":"This simulation uses your chosen inputs. No provider connection or payment authority is required.");
+      $("showRows").hidden=$("scenarios").hidden=$("drivers").hidden=$("sources").hidden=!r.count;
+      $("csv").hidden=!r.groups.length;
+      $("log").hidden=$("logHint").hidden=r.fictional;
+      $("reusePlan").hidden=!schema.canReuse(state);
+      $("reuse").disabled=!!invalid.size;
+      const demo=state.kind==="sample";
+      $("presets").hidden=!demo;
+      $("fix").hidden=!demo;
+      $("configure").hidden=demo;
+      if (demo) {
+        set("fix",state.exceptions.some(x=>schema.sourceRoot(x.source)==="motus")?"Try independent records →":"Restore sample holds");
+        $("presets").querySelector(".stActions").innerHTML=Object.entries({mixed:"Mixed",team:"More in-house",partner:"More outsourced"}).map(([k,v])=>{
+          const figures=Continuity.run(schema.sample(k)).money;
+          return `<button data-preset="${k}" aria-pressed="${preset===k}">${v} · ${net(figures.net)}</button>`;
+        }).join("");
+        if (state.drills.length || !preset) set("warning",next(state,r)+" Example plan prices below use the original assumptions before scenarios.");
+      }
+      renderGrid(r);
+      renderMoney(r);
+      renderScenario(r);
+      renderGroups(r);
+      if ($("drivers").open) showRows();
+      comparePlans();
+      container.querySelector(".stPaper").innerHTML=paper(state,r);
+      set("live",r.verdict.title+". "+size(r.held)+" on hold. "+description(state,r));
+      $("save").disabled=$("pin").disabled=!!invalid.size;
+    }
+    function replace(data,style="",keep=false) {
+      state=schema.restore(data);
+      if (!keep) baseline=null;
+      preset=style;
+      serial++;
+      for (const el of all("details")) el.open=false;
+      $("open").hidden=true;
+      $("reuseNotice").hidden=true;
+      controls();
+      render();
+      if (!state.rows.length) jump("budget","fee");
+      else jump("title");
+    }
+    function update(el) {
+      const {field,k,cost}=el.dataset;
+      if (!field && !cost && !["st-backup","st-contract"].includes(el.id)) return;
+      const target=cost?state.costs:k?state.services[k]:state;
+      const key=cost||field||el.id.slice(3);
+      if (field==="route" || field==="origin") {
+        // Changing the proposed provider invalidates its quote and confirmation.
+        // The source of a historical input is independent of this choice.
+        if (field==="route") target.annual=null;
+        target.ref="";
+        for (const other of all("[data-k='"+k+"']")) {
+          if (other.dataset.field==="ref" || field==="route" && other.dataset.field==="annual") {
+            other.value="";
+            other.removeAttribute("aria-invalid");
+            other.setCustomValidity("");
+            invalid.delete(other);
+          }
+          if (other.dataset.field==="origin") other.disabled=el.value==="exclude";
+        }
+      }
+      try {
+        target[key]=(cost || field==="annual")?schema.parseAmount(el.value,key):el.value;
+        invalid.delete(el);
+        el.removeAttribute("aria-invalid");
+        el.setCustomValidity("");
+      } catch(e) {
+        target[key]=null;
+        invalid.set(el,e.message);
+        el.setAttribute("aria-invalid","true");
+        el.setCustomValidity(e.message);
+      }
+      preset="";
+      error(invalid.values().next().value);
+      render();
+    }
+
+    function saveActions() {
+      const rows=[["mode","period","scope","employee_id","area","owner","obstacle","dependency","next_action"]];
+      const mode=result.fictional?"EXAMPLE_REVIEW_ONLY":"REVIEW_ONLY";
+      for (const g of result.groups) if (!g.count) rows.push([mode,state.period,"program","",services[g.service][0],g.owner,g.title,g.trace,g.action]);
+      for (const r of result.rows) for (const b of r.blocks)
+        rows.push([mode,state.period,"driver",r.id,services[b.service][0],state.services[b.service].owner.trim()||services[b.service][1],b.title,b.trace,b.action]);
+      for (const extra of state.outside) rows.push([mode,state.period,"outside_roster",extra.id,"Payroll","Controller","Outside the roster","","Reconcile hires and exits."]);
+      finish(container,"OpenFAVR-Private-Actions.csv",csv(rows));
+    }
+    function exception(x) {
+      const current=state.exceptions.findIndex(v=>v.id===x.id && v.input===x.input);
+      const items=state.exceptions.slice();
+      if (current<0) items.push(x);else items[current]=x;
+      state.exceptions=schema.validateSources(state,items);
+      set("sourceNote","Updated the record for "+x.id+".");
+      render();
+    }
+    const pick=what=>{
+      fileAction=what;
+      $("file").accept=["resume","reuse"].includes(what)?".json":".csv";
+      $("file").value="";
+      $("file").click();
+    };
+    async function readFile() {
+      const id=++serial, file=$("file").files[0], action=fileAction;
+      if (!file) return;
+      try {
+        const json=["resume","reuse"].includes(action);
+        if (file.size>(json?32:4)*1024*1024) throw Error("File too large. Use at most 4 MB of CSV or 32 MB of JSON.");
+        const text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+        if (!active || id!==serial) return;
+        error("");
+        if (json) {
+          let parsed;
+          try {parsed=JSON.parse(text)}catch{throw Error("Open a saved switch test JSON file.");}
+          if(action==="reuse"){
+            if(invalid.size)throw Error("Correct invalid estimates before reusing a plan.");
+            schema.reuse(state,parsed);
+            controls();
+            render();
+            $("reuseNotice").hidden=false;
+            set("reuseNotice","Plan loaded. Verify each source and record current evidence. No previous driver data or approvals carried over.");
+          }else replace(parsed);
+        } else if (action==="month") {
+          const s=schema.fromCSV(text);
+          if (state.kind==="plan" && !schema.fictional(s)) {
+            s.costs=state.costs;s.contract=state.contract;s.services=state.services;s.backup=state.backup;
+          }
+          replace(s);
+        } else if (action==="sourceFile") {
+          // A partial import must not silently remove an existing hold.
+          const merged=new Map(state.exceptions.map(x=>[x.id+"/"+x.input,x]));
+          const items=schema.sources(state,text);
+          for (const x of items) merged.set(x.id+"/"+x.input,x);
+          state.exceptions=[...merged.values()];
+          set("sourceNote",pretty(items.length)+" entries updated. Other records kept.");
+          render();
+        }
+      } catch(e) {
+        if (active && id===serial) showError(e);
+      } finally {
+        if (active && id===serial) $("file").value="";
+      }
+    }
+    const actions={
+      back:()=>config.back(),
+      start:()=>{
+        $("open").hidden=false;
+        $("renewal").hidden=!config.renewal?.();
+        jump("open","blank");
+      },
+      close:()=>{$("open").hidden=true;$("start").focus();},
+      budget:()=>replace(schema.empty()),
+      renewal:()=>{
+        const v=config.renewal?.();
+        if (!v) throw Error("Enter your own fees and costs in Renewal check first.");
+        const fresh=schema.empty();
+        Object.assign(fresh.costs,{fee:v.fees,base:v.overhead,setup:v.setup,pay:v.payChange});
+        replace(fresh);
+      },
+      sample:()=>replace(schema.sample(),"mixed"),
+      month:()=>pick("month"), resume:()=>pick("resume"), reuse:()=>pick("reuse"), sourceFile:()=>pick("sourceFile"),
+      template:()=>finish(container,"OpenFAVR-Month.csv",csv([schema.columns])),
+      exampleCsv:()=>finish(container,"OpenFAVR-Example-Month.csv",csv([schema.columns,...schema.sample().rows.map(r=>
+        ["2026-01",r.id,cents(r.miles),cents(r.fixed),(r.rate/10000).toFixed(4),cents(r.taxable),cents(r.paidFree),cents(r.paidTax)])])),
+      price:()=>jump("budget","fee"), configure:()=>jump("services"),
+      included:()=>{
+        if(state.costs.base===null||invalid.size)return;
+        for(const el of all('[data-field="annual"]')){
+          const service=state.services[el.dataset.k];
+          if(service.annual===null){service.annual=0;el.value="0";}
+        }
+        render();
+        jump("budget","fee");
+      },
+      resetDrills:()=>{state.drills=[];render();},
+      drivers:()=>{$("filter").value=result.held?"held":"all";$("search").value="";page=0;showRows();jump("drivers");},
+      prev:()=>{page=Math.max(0,page-1);showRows();}, next:()=>{page++;showRows();},
+      fix:()=>{
+        if (state.kind!=="sample") return;
+        const demo=schema.sample().exceptions;
+        const fix=state.exceptions.some(x=>schema.sourceRoot(x.source)==="motus");
+        const changed=state.exceptions.filter(x=>!demo.some(y=>x.id===y.id && x.input===y.input));
+        state.exceptions=[...changed,...demo.map(x=>fix?{...x,source:x.input==="coverage"?"partner":"company",
+          ref:x.input==="coverage"?"Simulated broker verification":"Simulated HR determination"}:x)];
+        render();
+        if (fix) set("warning","Fictional fix. Risk obtains both policies from the broker and HR supplies original eligibility evidence. Their work is included in the example budget.");
+      },
+      exception:()=>exception({id:$("id").value.trim(),input:$("input").value,source:$("path").value.trim(),ref:$("ref").value.trim()}),
+      saveSources:()=>finish(container,"OpenFAVR-Private-Sources.csv",csv([schema.evidence,...state.exceptions.map(x=>[state.period,x.id,x.input,x.source,x.ref])])),
+      csv:saveActions, print:()=>window.print(),
+      log:()=>finish(container,"OpenFAVR-Private-Pilot-Checklist.json",JSON.stringify(schema.pilotLog(state),null,2)+"\n","application/json"),
+      save:()=>finish(container,"OpenFAVR-"+(result.fictional?"Example":"Private")+"-Switch.json",JSON.stringify(schema.restore(state))+"\n","application/json"),
+      pin:()=>{baseline={net:result.money.net,held:result.held};comparePlans();},
+      unpin:()=>{baseline=null;comparePlans();},
+      pilot:()=>config.pilot(), top:()=>jump("title")
+    };
+    function click(e) {
+      const btn=e.target.closest("button");
+      if (!btn) return;
+      const {action,drill,group,preset:style,edit,name}=btn.dataset;
+      error(invalid.values().next().value);
+      try {
+        if (action) actions[action]();
+        if (drill) {
+          state.drills=state.drills.includes(drill)?state.drills.filter(x=>x!==drill):[...state.drills,drill];
+          render();
+        }
+        if (group) {
+          $("filter").value=group;$("search").value="";page=0;showRows();jump("drivers");
+        }
+        if (style) {
+          replace(schema.sample(style),style,true);
+          container.querySelector("[data-preset='"+style+"']").focus({preventScroll:true});
+        }
+        if (edit) {
+          const v=state.exceptions.find(x=>x.id===edit && x.input===name);
+          $("id").value=v.id;$("input").value=v.input;$("path").value=v.source;$("ref").value=v.ref;
+          $("path").focus();
+        }
+      } catch(e) {showError(e);}
+    }
+    container.onclick=click;
+    container.oninput=e=>{
+      if (e.target===$("search") || e.target===$("filter")) {page=0;showRows();return;}
+      if (e.target.matches("input")) update(e.target);
+    };
+    container.onchange=e=>{if(e.target.matches("[data-field]:is(select)"))update(e.target);};
+    $("file").onchange=readFile;
+    $("drivers").ontoggle=()=>{if(active && $("drivers").open)showRows();};
+    controls();
+    render();
+    return {destroy:()=>{
+      active=false;
+      container.onclick=container.oninput=container.onchange=null;
+      container.replaceChildren();
+    }};
+  }
+  return {mount};
+})();
 
 // Offline payroll control. Browser and CommonJS usage are identical.
 //   const {approved, returned, roster, corrected} = CloseCheck.sample;
@@ -2826,6 +4054,7 @@ const Review = (() => {
 
   let fleet = null, linked = false, importedFee = false, current = null, breakdown = null;
   let exampleFields = new Set(), view = "map";
+  let switchPanel;
   const fields = ["bill","runCost","setupCost"];
   const inputs = {bill:"Provider fee", seats:"Billed drivers", runCost:"Operating cost", setupCost:"One-time cost"};
   const paybackLabel = m => m.year1 == null ? "—" : m.payback === null ?
@@ -2836,7 +4065,13 @@ const Review = (() => {
     if (move && view !== to && location.hash !== "#"+to) location.hash = to;
     view = to;
     document.body.dataset.view = view;
-    for (const id of ["map","renewal","fleet","pilot"]) $(id+"View").hidden = id !== view;
+    for (const id of ["map","renewal","fleet","pilot","switch"]) $(id+"View").hidden = id !== view;
+    if (view === "switch" && !switchPanel) {
+      switchPanel=SwitchPanel.mount($("switchView"),{
+        renewal:()=>!sampleMode() && current?.fees!=null ? current : null,
+        pilot:()=>jump("pilot")
+      });
+    }
     document.querySelectorAll("nav [data-view]").forEach(btn => {
       if (btn.dataset.view === view) btn.setAttribute("aria-current","page");
       else btn.removeAttribute("aria-current");
@@ -3218,9 +4453,9 @@ const Review = (() => {
     reset(true);
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(()=>plot(current)).observe($("trajectory"));
     window.addEventListener("beforeprint",()=>{plot(current);Pilot.refresh();});
-    const fromHash = () => ["#renewal","#pilot","#fleet"].includes(location.hash) ? location.hash.slice(1) : "map";
+    const fromHash = () => ["#renewal","#pilot","#fleet","#switch"].includes(location.hash) ? location.hash.slice(1) : "map";
     window.addEventListener("hashchange",()=>{
-      if ((["","#map","#renewal","#fleet","#pilot"].includes(location.hash) || location.hash.startsWith("#map/"))
+      if ((["","#map","#renewal","#fleet","#pilot","#switch"].includes(location.hash) || location.hash.startsWith("#map/"))
           && view!==fromHash()) jump(fromHash(),false);
     });
     jump(fromHash(),false);
